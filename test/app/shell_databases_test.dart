@@ -23,7 +23,7 @@ void main() {
     final chapter = app.parts.session.chapter;
     app.requests.switchTo(Mode.databases);
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(FilledButton, 'Import PGN…'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Import PGN'), findsOneWidget);
     expect(app.parts.session.chapter, same(chapter));
     await app.requests.back();
     await tester.pumpAndSettle();

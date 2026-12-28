@@ -456,7 +456,7 @@ final _readingLabels = RegExp(
   r'^(Start|Back|Forward|End|Actions|Cancel|Close|Dismiss|Settings|'
   r'Hide|Show|Flip|Search|Engine|Expectimax settings|Explorer|Moves|'
   r'Chapters|Repertoires|Read|Edit|Train|Open tools|Find a mode|All players|Groups|'
-  r'Previous player|Next player|Positions|Games|Findings|As White|As Black|'
+  r'Previous player|Next player|Positions|Games|Findings|White|Black|'
   r'Filters|About)\b',
 );
 

@@ -5,15 +5,13 @@ import 'package:path/path.dart' as p;
 
 import '../../chess/tactics/game_ids.dart';
 import '../../storage/my_accounts.dart';
-import '../../ui/app_action.dart';
 import '../../ui/app_icons.dart';
 import '../../ui/form_dialog.dart';
+import '../../ui/list_fold.dart';
 import '../../ui/list_sizes.dart';
 import '../../ui/longest_fit.dart';
-import '../../ui/menu_entry.dart';
 import '../../ui/pane_header.dart';
 import '../../ui/problem_line.dart';
-import '../../ui/row_actions.dart';
 import '../../ui/theme.dart';
 import '../../ui/toggle_chip.dart';
 import '../../ui/tool_button.dart';
@@ -22,16 +20,14 @@ import 'my_games.dart';
 import 'my_games_words.dart';
 
 /// The top of the My games column: its name with the button that fetches and
-/// reviews the games, its `⋯` with whose games these are, the way in for a PGN
-/// and the opening book they are read against, and the [action] at the end;
-/// then, once there is something to say, where the fetching stands. With no
+/// reviews the games, and the [action] at the end; whose games these are, a
+/// PGN of more and the opening book are in the File menu. Then, once there is something to say, where the fetching stands. With no
 /// username yet it is only the way to add one.
 class MyGamesBlock extends StatelessWidget {
   const MyGamesBlock({
     super.key,
     required this.games,
     this.primary = true,
-    this.tools = const [],
     this.action,
   });
 
@@ -40,9 +36,6 @@ class MyGamesBlock extends StatelessWidget {
   /// Whether saying whose games these are is the thing to do in the column:
   /// it is not where there are puzzles to play.
   final bool primary;
-
-  /// Rows for the end of the `⋯`: what to do with the opening book.
-  final List<Widget> tools;
 
   /// The one thing to do with all of it, a [ColumnAction]; null for nothing.
   final Widget? action;
@@ -58,28 +51,16 @@ class MyGamesBlock extends StatelessWidget {
           LayoutBuilder(
             builder: (context, room) => PaneHeader(
               'My games',
-              actions: [
-                if (setUp) ...[
-                  _Transport(games: games),
-                  RowActions(
-                    tooltip: 'More actions',
-                    extent: const Size(rowMenuWidth, columnButtonSize),
-                    children: [
-                      ...menuEntries([
-                        if (games.files != null) _addPgn(context),
-                        _accounts(context),
-                      ]),
-                      ...tools,
-                    ],
-                  ),
-                ],
-              ],
+              actions: [if (setUp) _Transport(games: games)],
               trailing: switch (action) {
                 // What the buttons before it leave, so that its label is the
                 // short one before anything is cut.
                 final action? => ConstrainedBox(
                   constraints: BoxConstraints(
-                    maxWidth: room.maxWidth - (setUp ? _buttons : _edges),
+                    maxWidth:
+                        room.maxWidth -
+                        (setUp ? _buttons : _edges) -
+                        ListFold.widthOf(context),
                   ),
                   child: action,
                 ),
@@ -100,21 +81,7 @@ class MyGamesBlock extends StatelessWidget {
 
   /// The room around the name and the action, and the buttons between them.
   static const _edges = Space.m + 2 * Space.xs;
-  static const _buttons = _edges + Space.xs + columnButtonSize + rowMenuWidth;
-
-  AppAction _addPgn(BuildContext context) => AppAction(
-    'Add PGN…',
-    games.running || games.savingAccounts
-        ? null
-        : () => unawaited(addPgnGames(context, games)),
-  );
-
-  AppAction _accounts(BuildContext context) => AppAction(
-    'My accounts…',
-    games.running || games.savingAccounts
-        ? null
-        : () => unawaited(editAccounts(context, games)),
-  );
+  static const _buttons = _edges + Space.xs + columnButtonSize;
 
   Widget _setUp(BuildContext context) => Padding(
     padding: const EdgeInsets.fromLTRB(Space.m, Space.s, Space.m, Space.s),
@@ -138,7 +105,7 @@ class MyGamesBlock extends StatelessWidget {
               onPressed: games.savingAccounts
                   ? null
                   : () => unawaited(editAccounts(context, games)),
-              label: 'Add accounts…',
+              label: 'Add accounts',
             ),
             if (games.files != null) _AddPgn(games: games),
           ],
@@ -316,7 +283,7 @@ class _AddPgn extends StatelessWidget {
       onPressed: games.running || games.savingAccounts
           ? null
           : () => unawaited(addPgnGames(context, games)),
-      label: 'Add PGN…',
+      label: 'Add PGN',
     ),
   );
 }

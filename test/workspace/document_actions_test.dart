@@ -27,7 +27,7 @@ void main() {
     editing: editing,
     editSwitch: editSwitch,
     onSaveCopy: () {},
-    board: [AppAction('Edit position…', () {}, menu: TopMenu.board)],
+    board: [AppAction('Edit position', () {}, menu: TopMenu.board)],
   );
   List<String> labels({bool editSwitch = false}) => [
     for (final action in actions(editSwitch: editSwitch))
@@ -36,9 +36,9 @@ void main() {
 
   test('a copy, the board, and Edit where the card has no switch for it', () {
     expect(labels(), [
-      'Save a copy…',
+      'Save a copy',
       'Flip board',
-      'Edit position…',
+      'Edit position',
       'Copy FEN',
       'Copy game PGN',
       'Edit moves',

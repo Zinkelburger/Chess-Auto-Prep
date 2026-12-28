@@ -23,10 +23,10 @@ running-task button while a tournament holds the engine job, and from an open
 request. Without tournament storage the screen reads `Tournament storage is
 unavailable.`
 
-- **Top row**: `New tournament…` (filled), `Engines…`, and while a run plays `Stop` (`Stopping
+- **Top row**: `New tournament` (filled), `Engines`, and while a run plays `Stop` (`Stopping
   after this move…` once pressed). After a failed save, `Retry save`. The
   mode's name is the top bar's, so the row repeats no heading.
-  `New tournament…` is disabled while a run plays or a save waits for retry.
+  `New tournament` is disabled while a run plays or a save waits for retry.
 - **Problem line**: the last failure in the error colour (all of it on
   hover), then one line per unreadable tournament (`Cannot read tournament
   <id>: …`).
@@ -40,8 +40,8 @@ unavailable.`
   once it ended, and `unfinished` when it never ended and nothing is known to
   play it, as after its app was killed. A file that says `cancelled` reads
   `stopped`. An unfinished run keeps its games;
-  `Run again…` starts a new one with its settings.
-- **Detail** (right): blank when nothing is selected. Otherwise the name with `Run again…` and a bin icon (`Delete tournament…`),
+  `Run again` starts a new one with its settings.
+- **Detail** (right): blank when nothing is selected. Otherwise the name with `Run again` and a bin icon (`Delete tournament`),
   one muted line `<Status> · 4/10 games · Blitz · 60 s + 0.6 s · Round robin ·
   10 games per pairing`, and any stored error.
 - **Live game** (selected tournament running): `Game 3 · 41 plies · Nf6` above
@@ -62,15 +62,15 @@ unavailable.`
 
 ## Actions
 
-The page's `New tournament…` and `Engines…` are also in the File menu, with
+The page's `New tournament` and `Engines` are also in the File menu, with
 `Refresh`, which reads the list again.
 
-**Register an engine** — `Engines…` → `Tournament engines` dialog: a fixed
+**Register an engine** — `Engines` → `Tournament engines` dialog: a fixed
 `Bundled Stockfish` entry (`Always available`), one
 row per registered engine (`<cores> cores · <MB> MB · <path or Bundled
-Stockfish>`) with edit and remove icons, `Add UCI engine…`, `Close`. Add and
+Stockfish>`) with edit and remove icons, `Add UCI engine`, `Close`. Add and
 edit open an editor: `Name`, `Executable (empty = bundled)` with
-`Choose file…`, `Cores` (1–1024), `Hash (MB)` (1–65536), `Arguments (one per
+`Choose file`, `Cores` (1–1024), `Hash (MB)` (1–65536), `Arguments (one per
 line)`, `UCI options (name=value, one per line)`, then `Test and save`
 (`Testing…`). A new engine's name follows the picked file's name, then the
 engine's own `id name` once tested, until the user types one. Refusals: `Write
@@ -82,15 +82,15 @@ ready; legal move verified.` Failing shows the start failure, `<name> played an
 illegal move: <uci>`, `<name> crashed while searching`, or `<name> sent no
 bestmove within 20 s`, above the first 40 lines the process printed. Edits are
 refused while a run plays (`Wait for the tournament to finish.`).
-**Remove an engine** — the bin icon (`Remove <name>…`) → confirm `Remove
+**Remove an engine** — the bin icon (`Remove <name>`) → confirm `Remove
 “<name>”?` (`Saved runs keep their engine settings.`) / `Remove`.
-**Set up a run** — `New tournament…` (or `Run again…`, titled `Configure next
+**Set up a run** — `New tournament` (or `Run again`, titled `Configure next
 run` and prefilled from that run) opens one dialog: `Name`; `Engines` (two
 seats default, `Stockfish A` and `Stockfish B`; each a typeable choice of the
 bundled Stockfish and the registry; `Add engine`; remove disabled at two);
 `Starting FEN` beside a preview board greyed while illegal (`Use a legal
 starting FEN.`), with `Start position`, `Current board` (the workspace board)
-and `Edit position…` (the shared board editor); `Format` (`Round robin` /
+and `Edit position` (the shared board editor); `Format` (`Round robin` /
 `Gauntlet`); `Games per pairing` (10, 1–1000); `Simultaneous games` (1, 1–64);
 `Alternate colors` (on); time presets `1 s / move`, `2 s / move`, `5 s / move`,
 `Bullet`, `Blitz`, `Rapid`, `Classical`, `Depth 12`, `1M nodes`, a preset lit

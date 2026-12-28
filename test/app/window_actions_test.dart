@@ -34,7 +34,7 @@ void main() {
 
   /// File ▸ Save a copy…, named [name].
   Future<void> saveCopy(WidgetTester tester, String name) async {
-    await chooseAction(tester, TopMenu.file, 'Save a copy…');
+    await chooseAction(tester, TopMenu.file, 'Save a copy');
     await tester.enterText(
       find.descendant(
         of: find.byType(Dialog),
@@ -84,7 +84,7 @@ void main() {
     await w.pumpShell(tester);
     await w.requests.open(kidMain);
     await tester.pumpAndSettle();
-    await chooseAction(tester, TopMenu.file, 'Save a copy…');
+    await chooseAction(tester, TopMenu.file, 'Save a copy');
     await tester.enterText(
       find.descendant(
         of: find.byType(Dialog),
@@ -117,7 +117,7 @@ void main() {
     await w.pumpShell(tester);
     await w.requests.open(kidMain);
     await tester.pumpAndSettle();
-    await chooseAction(tester, TopMenu.file, 'Save a copy…');
+    await chooseAction(tester, TopMenu.file, 'Save a copy');
     await tester.enterText(
       find.descendant(
         of: find.byType(Dialog),
@@ -184,13 +184,13 @@ void main() {
     await w.requests.open(kidMain);
     w.requests.toTrain();
     await tester.pumpAndSettle();
-    if (find.byTooltip('Training actions').evaluate().isEmpty) {
+    if (find.byTooltip('Training options').evaluate().isEmpty) {
       await tester.tap(find.text('Train'));
       await tester.pumpAndSettle();
     }
-    await tester.tap(find.byTooltip('Training actions'));
+    await tester.tap(find.byTooltip('Training options'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Training settings…'));
+    await tester.tap(find.text('Training settings'));
     await tester.pumpAndSettle();
     expect(find.text('Training'), findsWidgets);
     expect(find.text('Look'), findsNothing);
@@ -286,7 +286,7 @@ void main() {
       expect(names, {
         Mode.repertoires: ['File', 'Board', 'Repertoire', 'View'],
         Mode.pgnViewer: ['File', 'Board', 'Game', 'View'],
-        Mode.study: ['File', 'Board', 'Game', 'View'],
+        Mode.study: ['File', 'Board', 'Study', 'View'],
         Mode.players: ['File', 'View'],
         Mode.myGames: ['File', 'Board', 'View'],
         // Empty here, so there is no board on it.
@@ -301,20 +301,32 @@ void main() {
       await menus(tester);
       await w.requests.openStudy(study);
       await tester.pumpAndSettle();
-      expect((await menus(tester))['File'], [
-        'New study…',
-        'New chapter…',
-        'Open PGN file…',
-        'Save a copy…',
+      final ofStudy = await menus(tester);
+      expect(ofStudy['File'], [
+        'New study',
+        'Open PGN file',
+        'Import chapters',
+        'Export study PGN',
+        'Copy study PGN',
+        'Deleted studies',
         'Open in PGN Viewer',
-        'Close file',
+      ]);
+      expect(ofStudy['Study'], [
+        'Analyze game',
+        'Rename',
+        'PGN tags',
+        'Set starting position',
+        'Face Black',
+        'Move chapter',
+        'Clear chapter',
+        'Delete',
       ]);
       await w.requests.readInViewer(study, game: 0);
       await tester.pumpAndSettle();
       expect((await menus(tester))['File'], [
-        'Open PGN file…',
-        'Export games…',
-        'Add games to study…',
+        'Open PGN file',
+        'Export games',
+        'Add games to study',
         'Open in Study',
         'Close file',
       ]);
@@ -343,7 +355,7 @@ void main() {
   ) async {
     await w.pumpShell(tester);
     expect(w.session.isScratch, isTrue);
-    expect((await menus(tester))['File'], contains('Save to repertoire…'));
+    expect((await menus(tester))['File'], contains('Save to repertoire'));
     for (final chapter in [false, true]) {
       if (chapter) await w.requests.open(kidMain);
       await tester.pumpAndSettle();
@@ -355,7 +367,7 @@ void main() {
       expect(w.parts.workspace.inspection!.active, isTrue);
       expect(
         (await menus(tester))['File'],
-        isNot(contains('Save to repertoire…')),
+        isNot(contains('Save to repertoire')),
       );
       await openMenu(tester, TopMenu.file);
       expect(find.text('Paste PGN as repertoire'), findsOneWidget);

@@ -20,9 +20,10 @@ bool matchesSearch(CheckedGame checked, String query) => [
 
 /// A row's short form of the verdict: the move it is about, when there is
 /// one, and a few words — `6.f3` `left book` — so a narrow column still
-/// shows the move.
+/// shows the move. A book with nothing for that side is no news of a game:
+/// every row would say the same, so none does and the Book tab has it.
 (String, String) verdictTag(CheckedGame checked) => switch (checked.verdict) {
-  NoBook() => ('', 'no ${sideName(checked.game.side)} in book'),
+  NoBook() => ('', ''),
   OtherOpening() => ('', 'another opening'),
   InBookThroughout() => ('', 'in book to the end'),
   LeftBook(kind: Deviation.mine, :final played) => (played, 'left book'),

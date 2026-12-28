@@ -108,10 +108,13 @@ def perform(line: str) -> bool:
         if any(i["kind"] == kind and i["value"] == value for i in call("dump")["items"]):
             return perform(line.removeprefix("try "))
     elif cmd == "mode":
-        call("tap", x=150, y=20)
-        # The menu's rows, not a tab or a heading that says the same.
-        rows = [i["rect"] for i in call("dump")["items"]
-                if i["kind"] == "text" and i["value"] == " ".join(plain) and i["rect"][0] == 150]
+        # The button after Back and Forward, whatever mode it names.
+        call("tap", x=110, y=20)
+        # The menu's rows, not a tab or a heading that says the same: they
+        # start where its first one does.
+        items = [i for i in call("dump")["items"] if i["kind"] == "text"]
+        edge = next((i["rect"][0] for i in items if i["value"] == "Find a mode"), None)
+        rows = [i["rect"] for i in items if i["value"] == " ".join(plain) and i["rect"][0] == edge]
         if not rows:
             raise Missed(f"no mode {plain}")
         call("tap", x=rows[-1][0], y=rows[-1][1] + rows[-1][3] / 2)

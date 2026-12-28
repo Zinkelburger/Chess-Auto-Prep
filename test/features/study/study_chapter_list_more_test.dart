@@ -4,10 +4,13 @@
 
 import 'package:chess_auto_prep/chess/pgn/study.dart';
 import 'package:chess_auto_prep/features/study/study_chapter_list.dart';
+import 'package:chess_auto_prep/ui/app_action.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../support/menus.dart';
 
 List<StudyChapter> _chapters(int count) => [
   for (var i = 0; i < count; i++)
@@ -31,22 +34,6 @@ void main() {
     bool busy = false,
     double height = 400,
   }) async {
-    ChapterActions actionsFor(StudyChapter chapter) {
-      void say(String what) => asked.add('$what ${chapter.index}');
-      return (
-        rename: () => say('rename'),
-        tags: () => say('tags'),
-        root: () => say('root'),
-        clearAnnotations: () => say('clearAnnotations'),
-        clearVariations: () => say('clearVariations'),
-        face: (side) => say('face ${side.name}'),
-        move: (by) => say('move $by'),
-        copyPgn: () => say('copyPgn'),
-        remove: () => say('remove'),
-        moveTo: () => say('moveTo'),
-      );
-    }
-
     await tester.pumpWidget(
       MaterialApp(
         theme: darkTheme(),
@@ -61,7 +48,12 @@ void main() {
                 active: active,
                 busy: busy,
                 onOpen: (index) => asked.add('open $index'),
-                actionsFor: actionsFor,
+                menuFor: (chapter) => [
+                  AppAction(
+                    'Rename',
+                    () => asked.add('rename ${chapter.index}'),
+                  ),
+                ],
                 onReorder: (from, to) => asked.add('reorder $from $to'),
               ),
             ),
@@ -69,21 +61,6 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
-  }
-
-  Future<void> rowAction(WidgetTester tester, int row, String label) async {
-    await tester.tap(
-      find.descendant(
-        of: find.ancestor(
-          of: find.text('Chapter $row'),
-          matching: find.byType(ChapterRow),
-        ),
-        matching: find.byTooltip('Chapter actions'),
-      ),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(label));
     await tester.pumpAndSettle();
   }
 
@@ -106,33 +83,12 @@ void main() {
     );
   });
 
-  testWidgets('a chapter facing White offers only Face Black', (tester) async {
-    await pump(tester, chapters: _chapters(3));
-    await rowAction(tester, 0, 'Face White');
-    expect(asked, isEmpty);
-    await tester.tapAt(Offset.zero);
-    await tester.pumpAndSettle();
-    await rowAction(tester, 0, 'Face Black');
-    expect(asked, ['face black 0']);
-  });
-
-  testWidgets('a chapter facing Black offers only Face White', (tester) async {
-    await pump(tester, chapters: _chapters(3));
-    await rowAction(tester, 1, 'Face Black');
-    expect(asked, isEmpty);
-    await tester.tapAt(Offset.zero);
-    await tester.pumpAndSettle();
-    await rowAction(tester, 1, 'Face White');
-    expect(asked, ['face white 1']);
-  });
-
-  testWidgets('Move up and Move down move the chapter one place', (
+  testWidgets('a right click on a row offers what is done to that chapter', (
     tester,
   ) async {
     await pump(tester, chapters: _chapters(3));
-    await rowAction(tester, 1, 'Move up');
-    await rowAction(tester, 1, 'Move down');
-    expect(asked, ['move -1 1', 'move 1 1']);
+    await chooseFromRow(tester, find.text('Chapter 1'), 'Rename');
+    expect(asked, ['rename 1']);
   });
 
   testWidgets('rows can be dragged only while the whole list shows and '

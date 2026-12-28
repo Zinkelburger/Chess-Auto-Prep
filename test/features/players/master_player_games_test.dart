@@ -349,22 +349,20 @@ void main() {
       await w.pumpShell(tester, openFolders: false);
       w.parts.players.choose(stored());
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Add master games…'));
+      await tester.tap(find.text('Add master games'));
       await tester.pumpAndSettle();
     }
 
     testWidgets('names everybody it could be with their games, and adds '
         'the ones ticked', (tester) async {
       await open(tester);
+      expect(find.text('Carlsen,M / Carlsen, Magnus'), findsOneWidget);
       expect(
-        find.text(
-          'Carlsen,M / Carlsen, Magnus · 2 games · 2019–2024 · up to 2882 · '
-          'FIDE 1503014',
-        ),
+        find.text('2 games · 2019–2024 · up to 2882 · FIDE 1503014'),
         findsOneWidget,
       );
-      expect(find.text('Carlsen,M · 1 game · FIDE 42'), findsOneWidget);
-      await tester.tap(find.text('Carlsen,M · 1 game · FIDE 42'));
+      expect(find.text('1 game · FIDE 42'), findsOneWidget);
+      await tester.tap(find.text('Carlsen,M'));
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(FilledButton, 'Add 3 games'));
       await tester.pumpAndSettle();
@@ -384,14 +382,7 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(
-        tester
-            .widget<FilledButton>(
-              find.widgetWithText(FilledButton, 'Add games'),
-            )
-            .onPressed,
-        isNull,
-      );
+      expect(find.text('Add games'), findsNothing);
       await tester.tap(find.text('Open Databases'));
       await tester.pumpAndSettle();
       expect(w.requests.mode, Mode.databases);

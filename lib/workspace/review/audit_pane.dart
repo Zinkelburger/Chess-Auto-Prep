@@ -261,41 +261,43 @@ class _FindingRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    return InkWell(
-      onTap: onOpen,
-      child: Padding(
-        padding: const EdgeInsets.only(left: Space.m, right: Space.xs),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text.rich(
-                    TextSpan(
-                      children: [
-                        TextSpan(
-                          text: auditMoveText(finding),
-                          style: monoText.copyWith(color: scheme.onSurface),
-                        ),
-                        TextSpan(text: '  ${auditKind(finding)}'),
-                      ],
+    return RowLine(
+      child: InkWell(
+        onTap: onOpen,
+        child: Padding(
+          padding: const EdgeInsets.only(left: Space.m, right: Space.xs),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: auditMoveText(finding),
+                            style: monoText.copyWith(color: scheme.onSurface),
+                          ),
+                          TextSpan(text: '  ${auditKind(finding)}'),
+                        ],
+                      ),
+                      style: theme.textTheme.bodyMedium,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    style: theme.textTheme.bodyMedium,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  _numbers(theme.textTheme.labelSmall),
-                ],
+                    _numbers(theme.textTheme.labelSmall),
+                  ],
+                ),
               ),
-            ),
-            ToolButton(
-              icon: AppIcons.close,
-              tooltip: 'Hide this finding',
-              onPressed: onDismiss,
-            ),
-          ],
+              ToolButton(
+                icon: AppIcons.close,
+                tooltip: 'Hide this finding',
+                onPressed: onDismiss,
+              ),
+            ],
+          ),
         ),
       ),
     );

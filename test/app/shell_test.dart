@@ -10,7 +10,10 @@ import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/storage/recent_pgn_files.dart';
 import 'package:chess_auto_prep/ui/app_action.dart';
+import 'package:chess_auto_prep/ui/app_icons.dart';
 import 'package:chess_auto_prep/ui/app_keys.dart';
+import 'package:chess_auto_prep/ui/list_fold.dart';
+import 'package:chess_auto_prep/ui/list_sizes.dart';
 import 'package:chess_auto_prep/ui/navigation_pages.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:chess_auto_prep/workspace/action_panes.dart';
@@ -29,6 +32,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/menus.dart';
 import '../support/my_games_parts.dart';
 import '../support/repertoire_sides.dart';
 import '../support/scripted_store.dart';
@@ -495,15 +499,7 @@ void main() {
       reason: 'the focus is on a row of the outline column',
     );
 
-    await tester.tap(
-      find.descendant(
-        of: find.byType(LineRow).last,
-        matching: find.byTooltip('Actions'),
-      ),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Rename line…'));
-    await tester.pumpAndSettle();
+    await chooseFromRow(tester, find.byType(LineRow).last, 'Rename line');
     await tester.enterText(find.byType(TextField).last, 'Closed');
     await tester.tap(find.widgetWithText(FilledButton, 'Rename'));
     await tester.pumpAndSettle();
@@ -576,10 +572,12 @@ void main() {
 
     expect(w.session.isScratch, isTrue);
     expect(await offered(TopMenu.file), [
-      'New repertoire…',
-      'Open PGN file…',
+      'New repertoire',
+      'Open PGN file',
       'Paste PGN as repertoire',
-      'Save to repertoire…',
+      'Save to repertoire',
+      'Deleted chapters',
+      'Edit opening books',
     ]);
     expect(await offered(TopMenu.repertoire), ['Expectimax from here']);
 
@@ -587,17 +585,22 @@ void main() {
     await tester.tap(inLibrary(find.text('Main')).last);
     await tester.pumpAndSettle();
     expect(await offered(TopMenu.file), [
-      'New repertoire…',
-      'New chapter…',
-      'Open PGN file…',
+      'New repertoire',
+      'New chapter',
+      'Open PGN file',
       'Paste PGN as repertoire',
-      'Save a copy…',
+      'Save a copy',
+      'Deleted chapters',
+      'Edit opening books',
     ]);
     expect(await offered(TopMenu.repertoire), [
       'Expectimax from here',
       'Next gap',
       'Audit this chapter',
       'Play as White',
+      'Rename',
+      'Move',
+      'Delete',
     ]);
   });
 
@@ -669,7 +672,7 @@ void main() {
     expect(find.byType(TrainingHome), findsOneWidget);
   });
 
-  testWidgets('Close file in Study takes off the chapter its own list '
+  testWidgets('Ctrl+W in Study takes off the chapter its own list '
       'opened', (tester) async {
     final study = studyRef('Endgames');
     w.store.documents[study] = Opened(
@@ -681,7 +684,10 @@ void main() {
     await tester.pumpAndSettle();
     await w.requests.open(study, game: 0);
     await tester.pumpAndSettle();
-    await chooseAction(tester, TopMenu.file, 'Close file');
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyW);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
     expect(w.session.source, isNull);
   });
 
@@ -745,23 +751,54 @@ void main() {
     expect(find.text('Which side is Main for?'), findsNothing);
   });
 
-  testWidgets('the list toggle keeps its place, shown or not', (tester) async {
+  testWidgets('the list is hidden from the end of its own top line, and the '
+      'whole rail it leaves brings it back', (tester) async {
     await pump(tester);
     final hide = find.byTooltip('Hide the list');
-    expect(hide, findsOneWidget);
-    expect(find.byTooltip('Show the list'), findsNothing);
-    final place = tester.getRect(hide);
-    expect(place.left, lessThan(Space.l));
+    final show = find.byTooltip('Show the list');
+    final list = tester.getRect(find.byType(LibraryPanel));
+    final button = tester.getRect(hide);
+    expect(button.right, closeTo(list.right, Space.xs));
+    expect(show, findsNothing);
     await tester.tap(hide);
     await tester.pumpAndSettle();
-    final show = find.byTooltip('Show the list');
-    expect(show, findsOneWidget);
     expect(hide, findsNothing);
-    expect(tester.getRect(show), place);
     expect(find.text('Your repertoires'), findsNothing);
-    await tester.tap(show);
+    final rail = tester.getRect(find.byType(ListRail));
+    expect(rail.left, 0);
+    expect(rail.width, listRailWidth);
+    expect(rail.bottom, list.bottom);
+    expect(
+      tester.getCenter(find.byIcon(AppIcons.showList)).dy,
+      button.center.dy,
+    );
+    // Far from the symbol, near the foot of the window.
+    await tester.tapAt(rail.bottomCenter - const Offset(0, Space.l));
     await tester.pumpAndSettle();
+    expect(show, findsNothing);
     expect(find.text('Your repertoires'), findsOneWidget);
+  });
+
+  testWidgets('every mode with a list hides it from there, once, and a page '
+      'of its own has nothing to hide', (tester) async {
+    await pump(tester);
+    for (final mode in [
+      Mode.repertoires,
+      Mode.pgnViewer,
+      Mode.study,
+      Mode.myGames,
+    ]) {
+      w.requests.switchTo(mode);
+      await tester.pumpAndSettle();
+      expect(
+        find.byTooltip('Hide the list'),
+        findsOneWidget,
+        reason: mode.label,
+      );
+    }
+    w.requests.switchTo(Mode.bughouse);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Hide the list'), findsNothing);
   });
 }
 

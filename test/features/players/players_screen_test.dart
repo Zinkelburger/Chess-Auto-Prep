@@ -8,14 +8,14 @@ import 'package:chess_auto_prep/chess/players/player.dart';
 import 'package:chess_auto_prep/features/players/players.dart';
 import 'package:chess_auto_prep/features/players/players_screen.dart';
 import 'package:chess_auto_prep/storage/document_ref.dart';
-import 'package:chess_auto_prep/storage/pending_writes.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/storage/player_files.dart';
-import 'package:chess_auto_prep/ui/menu_entry.dart';
+import 'package:chess_auto_prep/ui/list_row.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/menus.dart';
 import '../../support/players_fixture.dart';
 import '../../support/scripted_store.dart';
 import '../../support/window_fixture.dart';
@@ -47,11 +47,12 @@ final class _FlakyPlayers implements PlayerStore {
 void main() {
   late _FlakyPlayers store;
   late WindowFixture w;
-  final deletes = <Player>[], opened = <Player>[];
+  final deletes = <Player>[], opened = <Player>[], added = <Player>[];
 
   setUp(() {
     deletes.clear();
     opened.clear();
+    added.clear();
     store = _FlakyPlayers();
     w = WindowFixture(players: store);
   });
@@ -92,10 +93,9 @@ void main() {
               },
             ),
             onOpen: opened.add,
+            onAdded: added.add,
             onGroupStudy: (_) {},
             onTrainGroup: (_) {},
-            onExport: (_) {},
-            onCopy: (_) {},
           ),
         ),
       ),
@@ -103,28 +103,13 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  /// The entries of the `⋯` menu named [tooltip], opened and shut again.
-  Future<Map<String, VoidCallback?>> menu(
-    WidgetTester tester, [
-    String tooltip = 'More actions',
-  ]) async {
-    await tester.tap(find.byTooltip(tooltip));
-    await tester.pumpAndSettle();
-    final entries = {
-      for (final entry in tester.widgetList<MenuEntry>(find.byType(MenuEntry)))
-        entry.label: entry.run,
-    };
-    await tester.tap(find.byTooltip(tooltip));
-    await tester.pumpAndSettle();
-    return entries;
-  }
-
-  Future<void> choose(WidgetTester tester, String tooltip, String entry) async {
-    await tester.tap(find.byTooltip(tooltip));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(entry));
-    await tester.pumpAndSettle();
-  }
+  /// [entry] of the menu of the one row whose menu is called [name].
+  Future<void> choose(WidgetTester tester, String name, String entry) =>
+      chooseFromRow(
+        tester,
+        find.byWidgetPredicate((w) => w is ListRow && w.menuTooltip == name),
+        entry,
+      );
 
   testWidgets('Groups lists the groups, narrowed by the search, and one '
       'opens; Back returns to them', (tester) async {
@@ -142,7 +127,6 @@ void main() {
     });
     await tester.pumpAndSettle();
     expect(find.text('Club Open'), findsOneWidget);
-    expect(find.text('1 round · 0 players · 0 prepared'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'zz');
     await tester.pumpAndSettle();
     expect(find.text('Nothing matches "zz".'), findsOneWidget);
@@ -152,6 +136,7 @@ void main() {
     await tester.tap(find.text('Club Open'));
     await tester.pumpAndSettle();
     expect(directory().group?.name, 'Club Open');
+    expect(find.text('1 round · 0 players'), findsOneWidget);
     expect(find.text('Nobody in this group yet.'), findsOneWidget);
     await tester.tap(find.byTooltip('Back to groups'));
     await tester.pumpAndSettle();
@@ -167,19 +152,19 @@ void main() {
   testWidgets('a player added is opened, since getting their games comes '
       'next', (tester) async {
     await show(tester);
-    await tester.tap(find.text('Add player…'));
+    await tester.tap(find.text('Add player'));
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextFormField, 'Name'), 'Alex');
-    await tester.tap(find.text('Save player'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Add'));
     await settle(tester);
-    expect(opened.map((p) => p.name), ['Alex']);
+    expect(added.map((p) => p.name), ['Alex']);
   });
 
-  testWidgets('New group… makes a group and opens it', (tester) async {
+  testWidgets('New group makes a group and opens it', (tester) async {
     await show(tester);
     await tester.tap(find.text('Groups'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('New group…'));
+    await tester.tap(find.text('New group'));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.widgetWithText(TextFormField, 'Group name'),
@@ -188,7 +173,7 @@ void main() {
     await tester.tap(find.text('Save group'));
     await settle(tester);
     expect(directory().group?.name, 'Club Open');
-    expect(find.text('5 rounds · 0 players · 0 prepared'), findsOneWidget);
+    expect(find.text('5 rounds · 0 players'), findsOneWidget);
   });
 
   testWidgets('a person is taken from a group only once the question is '
@@ -201,13 +186,13 @@ void main() {
     });
     directory().showGroup(group.id);
     await show(tester);
-    await choose(tester, 'Player actions', 'Remove from group…');
+    await choose(tester, 'Player actions', 'Remove from group');
     expect(find.text('Remove “Alex” from “Club”?'), findsOneWidget);
     await tester.tap(find.text('Cancel'));
     await settle(tester);
     expect(directory().group!.contains(alex.id), isTrue);
 
-    await choose(tester, 'Player actions', 'Remove from group…');
+    await choose(tester, 'Player actions', 'Remove from group');
     await tester.tap(find.widgetWithText(FilledButton, 'Remove'));
     await settle(tester);
     expect(directory().group!.contains(alex.id), isFalse);
@@ -220,43 +205,46 @@ void main() {
     await run(tester, () => directory().saveGroup(PlayerGroup.create('Club')));
     directory().showGroups(true);
     await show(tester);
-    await choose(tester, 'Group actions', 'Remove group…');
+    await choose(tester, 'Group actions', 'Remove group');
     expect(find.text('Remove group “Club”?'), findsOneWidget);
     await tester.tap(find.text('Cancel'));
     await settle(tester);
     expect(directory().groups, hasLength(1));
 
-    await choose(tester, 'Group actions', 'Remove group…');
+    await choose(tester, 'Group actions', 'Remove group');
     await tester.tap(find.widgetWithText(FilledButton, 'Remove'));
     await settle(tester);
     expect(directory().groups, isEmpty);
   });
 
-  testWidgets('Add players… offers only the people not in the group, and '
-      'adds the one chosen', (tester) async {
-    final alex = Player.create('Alex');
-    final bea = Player.create('Bea');
-    final group = PlayerGroup.create('Club').member(alex.id);
-    await run(tester, () async {
-      await directory().save(alex);
-      await directory().save(bea);
-      await directory().saveGroup(group);
-    });
-    directory().showGroup(group.id);
-    await show(tester);
-    await tester.tap(find.text('Add players…'));
-    await tester.pumpAndSettle();
-    expect(find.text('Add to Club'), findsOneWidget);
-    final dialog = find.byType(Dialog);
-    expect(
-      find.descendant(of: dialog, matching: find.text('Alex')),
-      findsNothing,
-    );
-    await tester.tap(find.descendant(of: dialog, matching: find.text('Bea')));
-    await settle(tester);
-    expect(directory().group!.contains(bea.id), isTrue);
-    expect(directory().group!.contains(alex.id), isTrue);
-  });
+  testWidgets(
+    'Add player in a group offers only the people not in the group, and '
+    'adds the one chosen',
+    (tester) async {
+      final alex = Player.create('Alex');
+      final bea = Player.create('Bea');
+      final group = PlayerGroup.create('Club').member(alex.id);
+      await run(tester, () async {
+        await directory().save(alex);
+        await directory().save(bea);
+        await directory().saveGroup(group);
+      });
+      directory().showGroup(group.id);
+      await show(tester);
+      await tester.tap(find.text('Add player'));
+      await tester.pumpAndSettle();
+      expect(find.text('Add to Club'), findsOneWidget);
+      final dialog = find.byType(Dialog);
+      expect(
+        find.descendant(of: dialog, matching: find.text('Alex')),
+        findsNothing,
+      );
+      await tester.tap(find.descendant(of: dialog, matching: find.text('Bea')));
+      await settle(tester);
+      expect(directory().group!.contains(bea.id), isTrue);
+      expect(directory().group!.contains(alex.id), isTrue);
+    },
+  );
 
   testWidgets('while a failed save waits, nothing is added and the save can '
       'be retried or let go', (tester) async {
@@ -269,17 +257,11 @@ void main() {
     expect(directory().needsRetry, isTrue);
     expect(directory().busy, isFalse);
     await show(tester);
-    for (final label in ['Add player…', 'Paste players…']) {
-      final button = find.ancestor(
-        of: find.text(label),
-        matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
-      );
-      expect(
-        tester.widget<ButtonStyleButton>(button.first).onPressed,
-        isNull,
-        reason: label,
-      );
-    }
+    final add = find.ancestor(
+      of: find.text('Add player'),
+      matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+    );
+    expect(tester.widget<ButtonStyleButton>(add.first).onPressed, isNull);
     expect(find.text('Retry save'), findsOneWidget);
     expect(find.text('Discard failed edit and reload'), findsOneWidget);
     await tester.tap(find.text('Retry save'));
@@ -301,7 +283,7 @@ void main() {
     );
     await show(tester);
     await settle(tester);
-    await choose(tester, 'Player actions', 'Delete saved games…');
+    await choose(tester, 'Player actions', 'Delete saved games');
     await settle(tester);
     expect(
       find.text(
@@ -315,43 +297,57 @@ void main() {
     expect(deletes.map((p) => p.name), ['Alex']);
   });
 
-  testWidgets('ratings are offered only where there is a service to ask', (
-    tester,
-  ) async {
-    await show(tester);
-    expect(
-      (await menu(tester)).keys,
-      isNot(contains('Update US Chess ratings')),
-    );
-    final rated = Players(
-      MemoryPlayers(),
-      PendingWrites(),
-      lookupRating: (id) async => (name: 'Alex', rating: 1500),
-    );
-    addTearDown(rated.dispose);
-    await show(tester, players: rated);
-    expect((await menu(tester))['Update US Chess ratings'], isNotNull);
-  });
-
-  testWidgets('a group study is offered to unlink only when there is one, '
-      'and unlinking keeps the group', (tester) async {
-    final group = PlayerGroup.create('Club');
-    await run(tester, () => directory().saveGroup(group));
+  testWidgets('a name nobody has becomes a new player of the group, who is '
+      'asked about first', (tester) async {
+    final alex = Player.create('Alex');
+    final group = PlayerGroup.create('Club').member(alex.id);
+    await run(tester, () async {
+      await directory().save(alex);
+      await directory().saveGroup(group);
+    });
     directory().showGroup(group.id);
     await show(tester);
-    expect((await menu(tester)).keys, isNot(contains('Unlink group study')));
-
-    await run(
-      tester,
-      () => directory().saveGroup(
-        directory().group!.edited({'study': '/studies/Club.pgn'}),
-        expected: directory().group,
+    await tester.tap(find.text('Add player'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(Dialog),
+        matching: find.byType(TextField),
       ),
+      'Bea Lu',
     );
     await tester.pumpAndSettle();
-    await choose(tester, 'More actions', 'Unlink group study');
+    await tester.tap(find.text('New player “Bea Lu”'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextFormField, 'Bea Lu'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Add'));
     await settle(tester);
-    expect(directory().group!.study, isEmpty);
-    expect(directory().group!.name, 'Club');
+    final bea = directory().players.singleWhere((p) => p.name == 'Bea Lu');
+    expect(directory().group!.contains(bea.id), isTrue);
+    expect(directory().group!.contains(alex.id), isTrue);
+    expect(added, isEmpty, reason: 'the group is being filled');
+    expect(find.text('Bea Lu'), findsOneWidget);
+  });
+
+  testWidgets('the table names its columns, with Prepared only in a group', (
+    tester,
+  ) async {
+    final alex = Player.create('Alex');
+    final group = PlayerGroup.create('Club').member(alex.id);
+    await run(tester, () async {
+      await directory().save(alex);
+      await directory().saveGroup(group);
+    });
+    await show(tester);
+    for (final heading in ['Player', 'Rating', 'Accounts', 'Games']) {
+      expect(find.text(heading), findsOneWidget);
+    }
+    expect(find.text('Prepared'), findsNothing);
+    directory().showGroup(group.id);
+    await tester.pumpAndSettle();
+    expect(find.text('Prepared'), findsOneWidget);
+    await tester.tap(find.byType(Checkbox));
+    await settle(tester);
+    expect(directory().group!.prepared(alex.id), isTrue);
   });
 }

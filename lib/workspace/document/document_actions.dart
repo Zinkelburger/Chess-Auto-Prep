@@ -27,7 +27,7 @@ List<AppAction> documentActions({
   VoidCallback? whenOpen(VoidCallback run) => open ? run : null;
   return [
     if (onSaveCopy != null && session.source != null)
-      AppAction('Save a copy…', onSaveCopy, menu: TopMenu.file),
+      AppAction('Save a copy', onSaveCopy, menu: TopMenu.file),
     AppAction(
       AppKey.flip.action,
       open && !session.cursorStays ? session.flip : null,

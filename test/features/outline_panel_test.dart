@@ -8,7 +8,6 @@ import 'package:chess_auto_prep/features/library/outline_rows.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart'
     show IoFailure, Opened;
-import 'package:chess_auto_prep/ui/list_sizes.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:chess_auto_prep/workspace/document/chapter_commands.dart';
 import 'package:flutter/material.dart';
@@ -16,6 +15,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/library_fixture.dart';
+import '../support/menus.dart';
 import '../support/scripted_files.dart';
 import '../support/scripted_store.dart';
 
@@ -80,11 +80,9 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  /// The `⋯` of a line's row, the first or the last.
-  Finder lineMenu({bool first = false}) => find.descendant(
-    of: first ? find.byType(LineRow).first : find.byType(LineRow).last,
-    matching: find.byTooltip('Actions'),
-  );
+  /// A line's row, the first or the last.
+  Finder lineRow({bool first = false}) =>
+      first ? find.byType(LineRow).first : find.byType(LineRow).last;
 
   testWidgets('a chapter that starts after some moves says so under its '
       'name, and a draft says Proposed', (tester) async {
@@ -215,13 +213,12 @@ void main() {
     expect(find.text('$name\n1.d4 d5 2.c4 e6'), findsOneWidget);
   });
 
-  testWidgets('the ⋯ menu moves a line to a chapter picked by name', (
+  testWidgets('its menu moves a line to a chapter picked by name', (
     tester,
   ) async {
     await show(tester);
-    await tester.tap(lineMenu());
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Move to chapter…'));
+    await openRowMenu(tester, lineRow());
+    await tester.tap(find.text('Move to chapter'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Sidelines').last);
     await tester.pumpAndSettle();
@@ -241,9 +238,8 @@ void main() {
   ) async {
     await show(tester);
     fixture.store.saves.add(const IoFailure('read-only disk'));
-    await tester.tap(lineMenu());
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Move to chapter…'));
+    await openRowMenu(tester, lineRow());
+    await tester.tap(find.text('Move to chapter'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Sidelines').last);
     await tester.pumpAndSettle();
@@ -255,15 +251,14 @@ void main() {
     expect(fixture.library.hasPendingLineMove, isFalse);
   });
 
-  testWidgets('the ⋯ menu moves a line to a new chapter named there', (
+  testWidgets('its menu moves a line to a new chapter named there', (
     tester,
   ) async {
     await show(tester);
-    await tester.tap(lineMenu());
+    await openRowMenu(tester, lineRow());
+    await tester.tap(find.text('Move to chapter'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Move to chapter…'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('New chapter…'));
+    await tester.tap(find.text('New chapter'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, 'Indian');
     await tester.tap(find.text('Move'));
@@ -373,7 +368,7 @@ void main() {
     final panel = tester.getRect(find.byType(OutlinePanel));
     for (final ending in [' #7', ' #8']) {
       final shown = tester.getRect(find.text(ending));
-      expect(shown.right, lessThanOrEqualTo(panel.right - rowMenuWidth));
+      expect(shown.right, lessThanOrEqualTo(panel.right - Space.m));
       expect(shown.width, greaterThan(10));
     }
   });
@@ -402,9 +397,8 @@ void main() {
   ) async {
     await show(tester);
 
-    await tester.tap(lineMenu(first: true));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Rename line…'));
+    await openRowMenu(tester, lineRow(first: true));
+    await tester.tap(find.text('Rename line'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, 'Exchange');
     await tester.tap(find.widgetWithText(FilledButton, 'Rename'));
@@ -419,8 +413,7 @@ void main() {
   ) async {
     await show(tester);
 
-    await tester.tap(lineMenu());
-    await tester.pumpAndSettle();
+    await openRowMenu(tester, lineRow());
     await tester.tap(find.text('Delete line'));
     await tester.pumpAndSettle();
 
@@ -449,8 +442,7 @@ void main() {
         .any((row) => row.selected);
     expect(anyPicked(), isTrue);
 
-    await tester.tap(lineMenu(first: true));
-    await tester.pumpAndSettle();
+    await openRowMenu(tester, lineRow(first: true));
     await tester.tap(find.text('Delete line'));
     await tester.pumpAndSettle();
 
@@ -566,8 +558,7 @@ void main() {
     await fixture.session.open(main);
     await tester.pumpAndSettle();
 
-    await tester.tap(lineMenu());
-    await tester.pumpAndSettle();
+    await openRowMenu(tester, lineRow());
     await tester.tap(find.text('Delete line'));
     await tester.pumpAndSettle();
 
@@ -598,7 +589,7 @@ void main() {
   testWidgets('a new chapter can be made from the column', (tester) async {
     await show(tester);
 
-    await tester.tap(find.byTooltip('New chapter…'));
+    await tester.tap(find.byTooltip('New chapter'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, 'Advance');
     await tester.tap(find.widgetWithText(FilledButton, 'Create'));

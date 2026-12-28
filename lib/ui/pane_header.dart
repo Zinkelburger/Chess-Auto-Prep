@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 
+import 'list_fold.dart';
 import 'list_sizes.dart';
 import 'theme.dart';
 
-/// The top row of a list column: what the list is, the menu of what can be
-/// done to the whole of it, and at the end of the line the one thing to do
-/// with all of it.
+/// The top row of a list column: what the list is, and at the end of the line
+/// the one thing to do with all of it. The rest of what can be done to the
+/// whole of it is in the top bar's menus.
 ///
 /// One shape and one height for every column, so a name and its controls are
 /// always in the same place whatever mode is open. What narrows the list and
@@ -24,10 +25,11 @@ class PaneHeader extends StatelessWidget {
   /// Before the name: the way back to the list this one was opened from.
   final Widget? leading;
 
-  /// Right after the name: what is done to the whole list (`⋯`).
+  /// Right after the name: the control that brings the list in or narrows it.
   final List<Widget> actions;
 
-  /// At the end of the line, after [actions].
+  /// At the end of the line, after [actions]; only the `«` that hides the
+  /// column ([ListFold]) comes after it.
   final Widget? trailing;
 
   @override
@@ -66,6 +68,7 @@ class PaneHeader extends StatelessWidget {
             const SizedBox(width: Space.xs),
             trailing,
           ],
+          const ListFoldButton(),
         ],
       ),
     ),

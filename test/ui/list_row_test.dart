@@ -3,13 +3,16 @@
 import 'package:chess_auto_prep/ui/choice_dialog.dart';
 import 'package:chess_auto_prep/ui/list_row.dart';
 import 'package:chess_auto_prep/ui/list_sizes.dart';
+import 'package:chess_auto_prep/ui/menu_entry.dart';
 import 'package:chess_auto_prep/ui/pane_header.dart';
-import 'package:chess_auto_prep/ui/row_actions.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../support/menus.dart';
 
 Future<void> _show(WidgetTester tester, Widget child) => tester.pumpWidget(
   MaterialApp(
@@ -47,24 +50,41 @@ void main() {
       expect(fill(tester), scheme.secondaryContainer);
     });
 
-    testWidgets('its words start a step in, and end one before the edge or '
-        'a small one before the menu', (tester) async {
-      await _show(tester, const ListRow(child: SizedBox.expand()));
-      final row = tester.getRect(find.byType(ListRow));
-      final words = tester.getRect(find.byType(SizedBox).last);
-      expect(words.left - row.left, Space.m);
-      expect(row.right - words.right, Space.m);
-      await _show(
-        tester,
-        ListRow(
-          menu: [rowAction('Rename…', () {})],
-          child: const SizedBox.expand(),
-        ),
-      );
-      expect(
-        row.right - tester.getRect(find.byType(RowActions)).right,
-        Space.xs,
-      );
+    testWidgets('its words start a step in and end one before the edge, with '
+        'a menu or without, and nothing on it says there is one', (
+      tester,
+    ) async {
+      for (final menu in [
+        null,
+        [rowAction('Rename', () {})],
+      ]) {
+        await _show(
+          tester,
+          ListRow(menu: menu, child: const SizedBox.expand()),
+        );
+        final row = tester.getRect(find.byType(ListRow));
+        final words = tester.getRect(find.byType(SizedBox).last);
+        expect(words.left - row.left, Space.m);
+        expect(row.right - words.right, Space.m);
+        expect(find.byType(IconButton), findsNothing);
+      }
+    });
+
+    testWidgets('its words stand in the middle of it, with a menu or '
+        'without', (tester) async {
+      for (final menu in [
+        null,
+        [rowAction('Rename', () {})],
+      ]) {
+        await _show(tester, ListRow(menu: menu, child: const Text('Najdorf')));
+        expect(
+          tester.getCenter(find.text('Najdorf')).dy,
+          moreOrLessEquals(
+            tester.getCenter(find.byType(ListRow)).dy,
+            epsilon: 0.5,
+          ),
+        );
+      }
     });
 
     testWidgets('a right click opens its menu where the pointer is', (
@@ -73,16 +93,16 @@ void main() {
       await _show(
         tester,
         ListRow(
-          menu: [rowAction('Rename…', () {})],
+          menu: [rowAction('Rename', () {})],
           child: const Text('Najdorf'),
         ),
       );
       final at = tester.getCenter(find.text('Najdorf'));
       await tester.tapAt(at, buttons: kSecondaryButton);
       await tester.pumpAndSettle();
-      expect(find.text('Rename…'), findsOneWidget);
+      expect(find.text('Rename'), findsOneWidget);
       expect(
-        (tester.getTopLeft(find.text('Rename…')) - at).distance,
+        (tester.getTopLeft(find.text('Rename')) - at).distance,
         lessThan(60),
       );
     });
@@ -99,160 +119,85 @@ void main() {
       expect(find.byType(MenuItemButton), findsNothing);
     });
 
-    group('its ⋯', () {
-      List<Widget> menu() => [rowAction('Rename…', () {})];
-      bool shown(WidgetTester tester, String name) =>
-          tester
-              .widget<Opacity>(
-                find.descendant(
-                  of: find.widgetWithText(ListRow, name),
-                  matching: find.byType(Opacity),
-                ),
-              )
-              .opacity ==
-          1;
-
-      Future<TestGesture> two(WidgetTester tester, {bool open = false}) async {
-        await _show(
-          tester,
-          Column(
-            children: [
-              ListRow(onTap: () {}, menu: menu(), child: const Text('Najdorf')),
-              ListRow(
-                selected: open,
-                onTap: () {},
-                menu: menu(),
-                child: const Text('Dragon'),
-              ),
-            ],
-          ),
-        );
-        final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
-        await mouse.addPointer(location: const Offset(700, 500));
-        addTearDown(mouse.removePointer);
-        await tester.pump();
-        return mouse;
-      }
-
-      testWidgets('shows on the row under the pointer, and moves nothing', (
+    testWidgets('its menu goes when the row has none any more', (tester) async {
+      Future<void> row({required bool withMenu}) => _show(
         tester,
-      ) async {
-        final mouse = await two(tester);
-        expect(shown(tester, 'Najdorf'), isFalse);
-        expect(shown(tester, 'Dragon'), isFalse);
-        final name = tester.getRect(find.text('Najdorf'));
-        await mouse.moveTo(name.center);
-        await tester.pump();
-        expect(shown(tester, 'Najdorf'), isTrue);
-        expect(shown(tester, 'Dragon'), isFalse);
-        expect(tester.getRect(find.text('Najdorf')), name);
-        await mouse.moveTo(tester.getCenter(find.text('Dragon')));
-        await tester.pump();
-        expect(shown(tester, 'Najdorf'), isFalse);
-        expect(shown(tester, 'Dragon'), isTrue);
-      });
-
-      testWidgets('shows on the selected row', (tester) async {
-        await two(tester, open: true);
-        expect(shown(tester, 'Najdorf'), isFalse);
-        expect(shown(tester, 'Dragon'), isTrue);
-      });
-
-      testWidgets('shows on the row the keyboard is on, and on its button', (
-        tester,
-      ) async {
-        await two(tester);
-        for (final (first, second) in [
-          (true, false),
-          (true, false),
-          (false, true),
-        ]) {
-          await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-          await tester.pump();
-          expect(shown(tester, 'Najdorf'), first);
-          expect(shown(tester, 'Dragon'), second);
-        }
-      });
-
-      testWidgets('stays while its menu is open', (tester) async {
-        final mouse = await two(tester);
-        // The keys are the board's, say, and go back there after the menu.
-        final board = FocusNode();
-        addTearDown(board.dispose);
-        await tester.pumpWidget(const SizedBox());
-        await _show(
-          tester,
-          Column(
-            children: [
-              Focus(focusNode: board, autofocus: true, child: const Text('e4')),
-              ListRow(onTap: () {}, menu: menu(), child: const Text('Najdorf')),
-            ],
-          ),
-        );
-        await tester.pump();
-        await tester.tap(find.text('Najdorf'), buttons: kSecondaryButton);
-        await mouse.moveTo(const Offset(700, 500));
-        await tester.pumpAndSettle();
-        expect(find.text('Rename…'), findsOneWidget);
-        expect(shown(tester, 'Najdorf'), isTrue);
-        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-        await tester.pumpAndSettle();
-        expect(shown(tester, 'Najdorf'), isFalse);
-      });
-
-      testWidgets('forgets the pointer and the menu when the row has none for '
-          'a while', (tester) async {
-        final mouse = await two(tester);
-        Future<void> row({required bool withMenu}) => _show(
-          tester,
-          ListRow(
-            onTap: () {},
-            menu: withMenu ? menu() : null,
-            child: const Text('Najdorf'),
-          ),
-        );
-        await row(withMenu: true);
-        await tester.tap(find.text('Najdorf'), buttons: kSecondaryButton);
-        await mouse.moveTo(tester.getCenter(find.text('Najdorf')));
-        await tester.pumpAndSettle();
-        expect(shown(tester, 'Najdorf'), isTrue);
-        await row(withMenu: false);
-        await tester.pumpAndSettle();
-        await mouse.moveTo(const Offset(700, 500));
-        await row(withMenu: true);
-        await tester.pumpAndSettle();
-        expect(find.text('Rename…'), findsNothing);
-        expect(shown(tester, 'Najdorf'), isFalse);
-      });
-
-      testWidgets('is there for a screen reader on every row', (tester) async {
-        final semantics = tester.ensureSemantics();
-        await two(tester);
-        expect(
-          find.semantics.byPredicate((node) => node.tooltip == 'Actions'),
-          findsExactly(2),
-        );
-        semantics.dispose();
-      });
+        ListRow(
+          onTap: () {},
+          menu: withMenu ? [rowAction('Rename', () {})] : null,
+          child: const Text('Najdorf'),
+        ),
+      );
+      await row(withMenu: true);
+      await openRowMenu(tester, find.text('Najdorf'));
+      expect(find.text('Rename'), findsOneWidget);
+      await row(withMenu: false);
+      await tester.pumpAndSettle();
+      await row(withMenu: true);
+      await tester.pumpAndSettle();
+      expect(find.text('Rename'), findsNothing);
+      await openRowMenu(tester, find.text('Najdorf'));
+      expect(find.text('Rename'), findsOneWidget);
     });
 
-    testWidgets('Shift+F10 on the row opens its menu', (tester) async {
+    testWidgets('a screen reader opens its menu from the row', (tester) async {
+      final semantics = tester.ensureSemantics();
       await _show(
         tester,
         ListRow(
           onTap: () {},
-          menu: [rowAction('Rename…', () {})],
+          menu: [rowAction('Rename', () {})],
+          menuTooltip: 'Chapter actions',
           child: const Text('Najdorf'),
         ),
       );
-      Focus.of(tester.element(find.text('Najdorf'))).requestFocus();
-      await tester.pump();
-      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
-      await tester.sendKeyEvent(LogicalKeyboardKey.f10);
-      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      final row = find.semantics.byLabel('Najdorf');
+      expect(
+        row,
+        isSemantics(
+          hasTapAction: true,
+          customActions: [
+            const CustomSemanticsAction(label: 'Chapter actions'),
+          ],
+        ),
+      );
+      tester.semantics.customAction(
+        row,
+        const CustomSemanticsAction(label: 'Chapter actions'),
+      );
       await tester.pumpAndSettle();
-      expect(find.text('Rename…'), findsOneWidget);
+      expect(find.text('Rename'), findsOneWidget);
+      semantics.dispose();
     });
+
+    for (final (name, keys) in [
+      ('Shift+F10', [LogicalKeyboardKey.shiftLeft, LogicalKeyboardKey.f10]),
+      ('the Menu key', [LogicalKeyboardKey.contextMenu]),
+    ]) {
+      testWidgets('$name on the row opens its menu under it', (tester) async {
+        await _show(
+          tester,
+          ListRow(
+            onTap: () {},
+            menu: [rowAction('Rename', () {})],
+            child: const Text('Najdorf'),
+          ),
+        );
+        Focus.of(tester.element(find.text('Najdorf'))).requestFocus();
+        await tester.pump();
+        for (final key in keys) {
+          await tester.sendKeyDownEvent(key);
+        }
+        for (final key in keys.reversed) {
+          await tester.sendKeyUpEvent(key);
+        }
+        await tester.pumpAndSettle();
+        expect(
+          tester.getTopLeft(find.text('Rename')).dy,
+          greaterThanOrEqualTo(tester.getBottomLeft(find.byType(ListRow)).dy),
+        );
+      });
+    }
   });
 
   group('a column header', () {

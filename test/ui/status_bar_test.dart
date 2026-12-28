@@ -84,8 +84,6 @@ void main() {
                   mode: Mode.pgnViewer,
                   onMode: (_) {},
                   onSettings: () {},
-                  listShown: true,
-                  onToggleList: () {},
                   menus: () => const [TopMenu.file, TopMenu.view],
                   actions: () => const [],
                   actionsChange: ChangeNotifier(),

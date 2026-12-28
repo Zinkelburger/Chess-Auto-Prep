@@ -2,6 +2,7 @@
 // player or list in hand; a game opened from the analysis at its start, at
 // the board's position or where it goes into the book, and nothing for a game
 // that is not there; and a group's prep sheet copied.
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:chess_auto_prep/app/mode.dart';
@@ -10,7 +11,6 @@ import 'package:chess_auto_prep/app/player_views.dart';
 import 'package:chess_auto_prep/chess/players/player.dart';
 import 'package:chess_auto_prep/features/players/analysis_panel.dart';
 import 'package:chess_auto_prep/features/players/player_tree_pane.dart';
-import 'package:chess_auto_prep/features/players/players_screen.dart';
 import 'package:chess_auto_prep/storage/document_ref.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/storage/player_files.dart';
@@ -105,6 +105,26 @@ void main() {
     return menu;
   }
 
+  test('panes arranged before there was an About tab gain it once, and it '
+      'stays closed once the user closes it', () {
+    final layout = playersView().layout;
+    expect(layout.openIn(0), contains(WorkspaceTab.about));
+    final data = jsonDecode(layout.snapshot()) as Map<String, Object?>
+      ..remove('about');
+    final pane = (data['panes']! as Map)['0'] as Map;
+    pane['open'] = [
+      for (final name in pane['open'] as List)
+        if (name != WorkspaceTab.about.name) name,
+    ];
+    expect(layout.restore(jsonEncode(data)), isTrue);
+    expect(layout.openIn(0), contains(WorkspaceTab.about));
+
+    layout.pane(0).close(WorkspaceTab.about);
+    final closed = layout.snapshot();
+    expect(layout.restore(closed), isTrue);
+    expect(layout.openIn(0), isNot(contains(WorkspaceTab.about)));
+  });
+
   AppAction? entry(List<AppAction> actions, String label) =>
       actions.where((action) => action.label == label).firstOrNull;
   bool on(List<AppAction> actions, String label) =>
@@ -137,10 +157,14 @@ void main() {
 
   group('someone open', () {
     const forAPlayer = [
-      'Add PGN…',
+      'Add PGN',
       'Analyze with engine',
       'Train these lines',
-      'Add line to prep study',
+      'Refresh',
+      'Prep study',
+      'Link study',
+      'Edit player',
+      'Remove player',
     ];
 
     testWidgets('until the directory is read, offers nothing to do to '
@@ -148,11 +172,11 @@ void main() {
       final view = analysis();
       w.parts.players.analysis.player = null;
       final actions = view.actions(await menu(tester));
-      for (final label in ['Add PGN…', 'Add master games…']) {
+      for (final label in ['Add PGN', 'Add master games']) {
         expect(on(actions, label), isFalse, reason: label);
       }
-      expect(entry(actions, 'Get games…'), isNull);
-      expect(entry(actions, 'Add line to prep study'), isNull);
+      expect(entry(actions, 'Get games'), isNull);
+      expect(entry(actions, 'Add to prep study'), isNull);
     });
 
     testWidgets('the column retries the pending save after entry reloads '
@@ -191,7 +215,9 @@ void main() {
       for (final label in forAPlayer) {
         expect(on(actions, label), isTrue, reason: label);
       }
-      expect(entry(actions, 'Get games…'), isNull);
+      expect(entry(actions, 'Get games'), isNull);
+      // Nothing is on the board to add yet.
+      expect(on(actions, 'Add to prep study'), isFalse);
       final now = w.parts.players.directory.players.single;
       final online = now.edited({'lichess': 'alex'});
       await tester.runAsync(
@@ -201,8 +227,8 @@ void main() {
       expect(w.parts.players.analysis.player?.accounts, isNotEmpty);
       await settle(tester);
       actions = view.actions(await menu(tester));
-      expect(on(actions, 'Get games…'), isTrue);
-      entry(actions, 'Get games…')!.run!();
+      expect(on(actions, 'Get games'), isTrue);
+      entry(actions, 'Get games')!.run!();
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(FilledButton, 'Get games'));
       await tester.pump();
@@ -290,10 +316,7 @@ void main() {
       const changed = '$_games\n';
       w.store.documents[ref] = Opened(changed, scriptedRevision(changed));
       await openLine(tester, view);
-      expect(
-        w.requests.status,
-        'Games changed. Reload this player before opening a result.',
-      );
+      expect(w.requests.status, 'These games changed on disk.');
       expect(w.session.cursor.value.isRoot, isTrue);
     });
   });
@@ -347,12 +370,12 @@ void main() {
     ) async {
       final view = playersView();
       var actions = view.actions(await menu(tester));
-      expect(on(actions, 'Add player…'), isTrue);
-      expect(on(actions, 'Paste players…'), isTrue);
+      expect(on(actions, 'Add player'), isTrue);
+      expect(on(actions, 'Paste players'), isTrue);
       w.parts.players.directory.busy = true;
       actions = view.actions(await menu(tester));
-      expect(on(actions, 'Add player…'), isFalse);
-      expect(on(actions, 'Paste players…'), isFalse);
+      expect(on(actions, 'Add player'), isFalse);
+      expect(on(actions, 'Paste players'), isFalse);
       w.parts.players.directory.busy = false;
     });
 
@@ -364,22 +387,52 @@ void main() {
       await tester.runAsync(() => directory.saveGroup(group));
       directory.showGroup(group.id);
       var actions = view.actions(await menu(tester));
-      expect(entry(actions, 'Add players…'), isNotNull);
+      expect(entry(actions, 'Add player'), isNotNull);
       directory.showGroups(true);
       actions = view.actions(await menu(tester));
-      expect(entry(actions, 'New group…'), isNotNull);
-      expect(entry(actions, 'Paste players…'), isNull);
+      expect(entry(actions, 'New group'), isNotNull);
+      expect(entry(actions, 'Paste players'), isNull);
+    });
+
+    testWidgets('what is done seldom to a group is in a menu of its own, and '
+        'its study is unlinked there only when it has one', (tester) async {
+      final directory = w.parts.players.directory;
+      final group = PlayerGroup.create('Club');
+      await tester.runAsync(() => directory.saveGroup(group));
+      directory.showGroup(group.id);
+      final view = playersView();
+      Future<List<String>> labels() async => [
+        for (final action in view.actions(await menu(tester)))
+          if (action.menu == TopMenu.group) action.label,
+      ];
+      expect(await labels(), [
+        'Edit group',
+        'Copy prep sheet',
+        'Export prep sheet',
+        'Remove group',
+      ]);
+      await tester.runAsync(
+        () => directory.saveGroup(
+          group.edited({'study': '/studies/Club.pgn'}),
+          expected: directory.group,
+        ),
+      );
+      expect(await labels(), contains('Unlink prep study'));
+      entry(view.actions(await menu(tester)), 'Unlink prep study')!.run!();
+      await settle(tester);
+      expect(directory.group!.study, isEmpty);
+      expect(directory.group!.name, 'Club');
     });
 
     testWidgets("a group's prep sheet is copied", (tester) async {
+      final directory = w.parts.players.directory;
       final group = PlayerGroup.create('Club');
-      // Room for a person's row as the app lays it out at full width.
-      tester.view
-        ..physicalSize = const Size(1400, 900)
-        ..devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      await show(tester, playersView().screen(const {})!);
-      tester.widget<PlayersScreen>(find.byType(PlayersScreen)).onCopy(group);
+      await tester.runAsync(() => directory.saveGroup(group));
+      final view = playersView();
+      expect(view.menus, isNot(contains(TopMenu.group)));
+      directory.showGroup(group.id);
+      expect(view.menus, contains(TopMenu.group));
+      entry(view.actions(await menu(tester)), 'Copy prep sheet')!.run!();
       await settle(tester);
       expect(w.requests.status, 'Prep sheet copied, including saved lines.');
     });

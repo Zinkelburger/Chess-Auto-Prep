@@ -2,16 +2,22 @@
 // and a No changes nothing; a study keeps its last chapter, and says so;
 // a chapter that is not "Chapter N" keeps its name when its players are
 // tagged; and the study menu offers nothing for a study not open.
+import 'package:chess_auto_prep/features/study/study_chapter_list.dart';
 import 'package:chess_auto_prep/features/study/study_panel.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
+import 'package:chess_auto_prep/ui/menu_entry.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
+import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/menus.dart';
 import '../../support/scripted_store.dart';
 import '../../support/status_host.dart';
 import '../../support/study_fixture.dart';
+import '../../support/study_menu.dart';
 
 const _oneChapter = '''
 [Event "Endgames: Rook endings"]
@@ -37,10 +43,14 @@ void main() {
               alignment: Alignment.topLeft,
               child: SizedBox(
                 width: 300,
-                child: StudyPanel(
-                  studies: study.studies,
-                  session: study.session,
+                child: StudyUnderMenu(
+                  study: study,
                   onOpen: (_, _) {},
+                  child: StudyPanel(
+                    studies: study.studies,
+                    session: study.session,
+                    onOpen: (_, _) {},
+                  ),
                 ),
               ),
             ),
@@ -52,9 +62,13 @@ void main() {
   }
 
   Future<void> chapterAction(WidgetTester tester, String label) async {
-    await tester.tap(find.byTooltip('Chapter actions').first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(label));
+    await chooseFromRow(tester, find.byType(ChapterRow).first, label);
+  }
+
+  /// What `Clear chapter` of the first chapter's row asks about first.
+  Future<void> clear(WidgetTester tester, String what) async {
+    await chapterAction(tester, 'Clear chapter');
+    await tester.tap(find.text(what));
     await tester.pumpAndSettle();
   }
 
@@ -62,11 +76,11 @@ void main() {
     tester,
   ) async {
     await show(tester, _oneChapter);
-    await chapterAction(tester, 'Clear comments, glyphs and shapes…');
+    await clear(tester, 'Comments, glyphs and shapes');
     expect(find.text('Clear annotations?'), findsOneWidget);
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
-    await chapterAction(tester, 'Clear variations…');
+    await clear(tester, 'Variations');
     expect(find.text('Clear variations?'), findsOneWidget);
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
@@ -77,7 +91,7 @@ void main() {
 
   testWidgets('a clear confirmed clears', (tester) async {
     await show(tester, _oneChapter);
-    await chapterAction(tester, 'Clear comments, glyphs and shapes…');
+    await clear(tester, 'Comments, glyphs and shapes');
     await tester.tap(find.text('Clear'));
     await tester.pumpAndSettle();
     await study.saver.flush();
@@ -101,15 +115,56 @@ void main() {
     expect(find.text('Italian'), findsOneWidget);
   });
 
-  testWidgets('a study keeps its last chapter, and says so', (tester) async {
+  testWidgets('a study keeps its last chapter: Delete is of the study alone', (
+    tester,
+  ) async {
     await show(tester, _oneChapter);
-    await chapterAction(tester, 'Delete chapter…');
-    expect(find.text('A study needs at least one chapter.'), findsOneWidget);
+    await openRowMenu(tester, find.byType(ChapterRow).first);
+    expect(find.text('Rename'), findsOneWidget);
+    expect(find.text('Delete chapter'), findsNothing);
+    expect(find.text('Move to position'), findsNothing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    await chooseOver(tester, 'Delete');
+    expect(find.textContaining('Delete study “'), findsOneWidget);
+  });
+
+  testWidgets('the Study menu asks which of the two is renamed, and does the '
+      'chapter on the board', (tester) async {
+    await show(tester, twoChapterStudy);
+    await study.session.open(study.ref, game: 1);
+    await tester.pumpAndSettle();
+    final second = study.studies.chapters[1].name;
+    await chooseOver(tester, 'Rename');
+    expect(find.text('Study: Endgames'), findsOneWidget);
+    await tester.tap(find.text('Chapter: $second'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'Lucena');
+    await tester.tap(find.widgetWithText(FilledButton, 'Rename'));
+    await tester.pumpAndSettle();
+    expect(
+      [for (final c in study.studies.chapters) c.name],
+      ['Rook endings', 'Lucena'],
+    );
+  });
+
+  testWidgets('a chapter faces the other side from its row or the Study menu, '
+      'and moves down and up', (tester) async {
+    await show(tester, twoChapterStudy);
+    await chapterAction(tester, 'Face Black');
+    expect(study.studies.chapters.first.orientation, Side.black);
+    await chooseOver(tester, 'Face White');
+    expect(study.studies.chapters.first.orientation, Side.white);
+    final names = [for (final c in study.studies.chapters) c.name];
+    await chapterAction(tester, 'Move down');
+    expect([for (final c in study.studies.chapters) c.name], names.reversed);
+    await chooseFromRow(tester, find.byType(ChapterRow).last, 'Move up');
+    expect([for (final c in study.studies.chapters) c.name], names);
   });
 
   testWidgets('of two chapters, one can go; No keeps it', (tester) async {
     await show(tester, twoChapterStudy);
-    await chapterAction(tester, 'Delete chapter…');
+    await chapterAction(tester, 'Delete chapter');
     expect(find.text('Delete chapter “Rook endings”?'), findsOneWidget);
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
@@ -120,7 +175,7 @@ void main() {
     tester,
   ) async {
     await show(tester, twoChapterStudy);
-    await chapterAction(tester, 'PGN tags…');
+    await chapterAction(tester, 'PGN tags');
     await tester.enterText(
       find.widgetWithText(TextField, 'Value').at(0),
       'Ann',
@@ -147,11 +202,17 @@ void main() {
     await study.session.open(other, game: 0);
     await tester.pumpAndSettle();
     expect(study.studies.open, isNull);
-    // The studies are listed, and there is no menu of an open one's actions.
+    // The studies are listed, and the menus have no open one's actions.
     expect(find.text('Your studies'), findsOneWidget);
-    expect(find.byTooltip('Study actions'), findsNothing);
-    await tester.tap(find.byTooltip('More actions'));
-    await tester.pumpAndSettle();
-    expect(find.text('Import chapters…'), findsOneWidget);
+    await openMenuOver(tester);
+    expect(
+      [
+        for (final entry in tester.widgetList<MenuEntry>(
+          find.byType(MenuEntry),
+        ))
+          entry.label,
+      ],
+      ['Import chapters', 'Deleted studies'],
+    );
   });
 }

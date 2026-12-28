@@ -1,6 +1,6 @@
+import 'package:chess_auto_prep/ui/app_menu.dart';
 import 'package:chess_auto_prep/ui/dialog_focus.dart';
 import 'package:chess_auto_prep/ui/menu_entry.dart';
-import 'package:chess_auto_prep/ui/row_actions.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -26,7 +26,13 @@ void main() {
             autofocus: true,
             child: Row(
               children: [
-                RowActions(children: [MenuEntry('Rename', () {})]),
+                AppMenu(
+                  children: [MenuEntry('Rename', () {})],
+                  builder: (_, menu, _) => TextButton(
+                    onPressed: menu.open,
+                    child: const Text('File'),
+                  ),
+                ),
                 Builder(
                   builder: (context) => TextButton(
                     onPressed: () => showDialog<void>(
@@ -58,7 +64,7 @@ void main() {
     tester,
   ) async {
     await window(tester, const AlertDialog(content: Text('Look')));
-    await tester.tap(find.byTooltip('Actions'));
+    await tester.tap(find.text('File'));
     await tester.pumpAndSettle();
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.pumpAndSettle();

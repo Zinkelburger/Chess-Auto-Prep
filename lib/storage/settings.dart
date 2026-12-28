@@ -38,6 +38,7 @@ final class Settings {
     this.puzzles = PuzzleFilter.defaults,
     this.autoAdvance = true,
     this.training = TrainingOptions.defaults,
+    this.quizMarkers = false,
     this.myGameSpeeds = allSpeeds,
     this.updates = UpdateChoices.defaults,
     this.workspaceLayouts = const {},
@@ -108,6 +109,10 @@ final class Settings {
   final bool autoAdvance;
 
   final TrainingOptions training;
+
+  /// Whether Study offers to mark the moves its training starts and stops
+  /// at. Markers a file already has count either way.
+  final bool quizMarkers;
 
   /// The time controls of the user's games that My games mines
   /// for puzzles and checks against the book. Never empty.
@@ -212,6 +217,7 @@ final class Settings {
     PuzzleFilter? puzzles,
     bool? autoAdvance,
     TrainingOptions? training,
+    bool? quizMarkers,
     Set<GameSpeed>? myGameSpeeds,
     UpdateChoices? updates,
     Map<String, String>? workspaceLayouts,
@@ -239,6 +245,7 @@ final class Settings {
     puzzles: puzzles ?? this.puzzles,
     autoAdvance: autoAdvance ?? this.autoAdvance,
     training: training ?? this.training,
+    quizMarkers: quizMarkers ?? this.quizMarkers,
     myGameSpeeds: myGameSpeeds ?? this.myGameSpeeds,
     updates: updates ?? this.updates,
     workspaceLayouts: workspaceLayouts ?? this.workspaceLayouts,
@@ -270,6 +277,7 @@ final class Settings {
     'puzzles': puzzles.toJson(),
     'autoAdvance': autoAdvance,
     'training': training.toJson(),
+    'quizMarkers': quizMarkers,
     'myGameSpeeds': [
       for (final speed in GameSpeed.values)
         if (myGameSpeeds.contains(speed)) speed.name,
@@ -336,6 +344,7 @@ final class Settings {
       puzzles: PuzzleFilter.fromJson(decoded['puzzles']),
       autoAdvance: pick('autoAdvance', defaults.autoAdvance),
       training: TrainingOptions.fromJson(decoded['training']),
+      quizMarkers: pick('quizMarkers', defaults.quizMarkers),
       myGameSpeeds: _speeds(decoded['myGameSpeeds']),
       updates: UpdateChoices.fromJson(decoded['updates']),
       workspaceLayouts: {
@@ -382,6 +391,7 @@ final class Settings {
     'puzzles',
     'autoAdvance',
     'training',
+    'quizMarkers',
     'myGameSpeeds',
     'updates',
     'workspaceLayouts',
@@ -424,6 +434,7 @@ final class Settings {
       other.puzzles == puzzles &&
       other.autoAdvance == autoAdvance &&
       other.training == training &&
+      other.quizMarkers == quizMarkers &&
       setEquals(other.myGameSpeeds, myGameSpeeds) &&
       other.updates == updates &&
       mapEquals(other.workspaceLayouts, workspaceLayouts) &&
@@ -449,7 +460,7 @@ final class Settings {
     explorer,
     puzzles,
     autoAdvance,
-    training,
+    Object.hash(training, quizMarkers),
     Object.hashAllUnordered(myGameSpeeds),
     updates,
     Object.hash(

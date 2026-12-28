@@ -5,22 +5,19 @@ import 'package:flutter/services.dart';
 
 import '../../storage/chapter_files.dart';
 import '../../ui/app_icons.dart';
-import '../../ui/choice_dialog.dart';
 import '../../ui/column_top.dart';
 import '../../ui/list_message.dart';
-import '../../ui/name_dialog.dart';
+import '../../ui/menu_entry.dart';
 import '../../ui/progress_line.dart';
-import '../../ui/row_actions.dart';
 import '../../ui/searched_scroll.dart';
-import '../../ui/status_bar.dart';
 import '../../ui/theme.dart';
-import '../../workspace/document/chapter_commands.dart';
 import '../../workspace/document/document_session.dart';
 import 'chapter_actions.dart';
 import 'chapter_outline.dart';
 import 'library.dart';
 import 'library_actions.dart';
 import 'library_messages.dart';
+import 'line_actions.dart';
 import 'outline_rows.dart';
 
 /// The chapters of the open repertoire and, under the open one, its lines.
@@ -28,9 +25,9 @@ import 'outline_rows.dart';
 /// Clicking a chapter opens it; clicking a line puts the cursor on its last
 /// move. Ctrl-click and Shift-click pick several lines, and picked lines go
 /// together: dragged onto a chapter they become lines of it, dragged onto a
-/// line they fold into it as variations, and the `⋯` menu moves them to a
+/// line they fold into it as variations, and a right click moves them to a
 /// chapter by name. That is also how proposed lines are accepted. The line
-/// a line's `⋯` menu acts on is that line, never the cursor's.
+/// a row's menu acts on is that line, never the cursor's.
 class OutlinePanel extends StatefulWidget {
   const OutlinePanel({
     super.key,
@@ -115,30 +112,14 @@ class _OutlinePanelState extends State<OutlinePanel> {
     widget.onMade,
   );
 
-  Future<void> _rename(OutlineLine line) async {
-    final name = await showNameDialog(
-      context,
-      title: 'Rename line',
-      label: 'Line name',
-      confirm: 'Rename',
-      initial: line.name,
-    );
-    if (name == null || name == line.name || !mounted) return;
-    // The chapter can have been edited while the dialog was up, and a game
-    // index names a place in the file rather than a line: renaming by the
-    // index alone could put the name on somebody else's line.
-    if (widget.outline.nameOf(line.game) != line.name) {
-      StatusScope.of(context)(
-        'That line changed while you were typing; nothing was renamed.',
-      );
-      return;
-    }
-    renameLine(widget.session, line.game, name);
-  }
-
-  /// Deletes the line, with no question first and nothing said after: the
-  /// line is gone from the list, and Ctrl+Z puts it back.
-  void _delete(OutlineLine line) => deleteLine(widget.session, line.game);
+  LineActions get _actions => LineActions(
+    library: widget.library,
+    outline: widget.outline,
+    session: widget.session,
+    onTaken: () {
+      if (mounted) setState(() => _selected = {});
+    },
+  );
 
   /// A plain click goes to the line and drops the selection; Ctrl adds or
   /// removes the line; Shift takes every line between the anchor and it.
@@ -181,97 +162,6 @@ class _OutlinePanelState extends State<OutlinePanel> {
       games,
       session: widget.session,
       label: games.length == 1 ? line.moves : '${games.length} lines',
-    );
-  }
-
-  /// Asks where the lines go: another chapter of the repertoire, or a new
-  /// one named here, which is made and takes them in one change.
-  Future<void> _moveTo(OutlineLine line) async {
-    final open = widget.session.source;
-    // Taken now: the games are the ones picked when the menu was used.
-    final drag = _dragOf(line);
-    final into = widget.outline.repertoire;
-    final to = await showChoiceDialog<_Destination>(
-      context,
-      title: 'Move to chapter',
-      options: [
-        if (into != null) const _NewChapter(),
-        for (final ref in into?.chapters ?? const <ChapterRef>[])
-          if (ref != open) _Existing(ref),
-      ],
-      label: (to) => switch (to) {
-        _NewChapter(name: null) => 'New chapter…',
-        _NewChapter(:final name?) => 'New chapter “$name”',
-        _Existing(:final ref) => ref.name,
-      },
-      hint: 'Type a chapter',
-      empty: 'This repertoire has no other chapter.',
-      // A name no chapter has is a new chapter by that name; the open
-      // chapter's own name is refused when the chapter is made.
-      typed: into == null ? null : _NewChapter.new,
-    );
-    if (to == null || !mounted) return;
-    switch (to) {
-      case _Existing(:final ref):
-        await _move(drag, ref);
-      case _NewChapter(:final name):
-        if (_stillPicked(drag)) await _moveToNew(drag, into!, named: name);
-    }
-  }
-
-  /// Whether the chapter still holds the lines [drag] picked; says why
-  /// nothing moves when it does not.
-  bool _stillPicked(LineDrag drag) {
-    if (drag.stillIn(widget.session)) return true;
-    StatusScope.of(context)('The chapter changed before its lines could move.');
-    return false;
-  }
-
-  /// Moves the lines into a new chapter called [named], asked for when
-  /// the name was not typed into the list.
-  Future<void> _moveToNew(
-    LineDrag drag,
-    RepertoireFolder into, {
-    String? named,
-  }) async {
-    final name =
-        named ??
-        await showNameDialog(
-          context,
-          title: 'New chapter',
-          label: 'Chapter name',
-          confirm: 'Move',
-        );
-    if (name == null || !mounted || !_stillPicked(drag)) return;
-    setState(() => _selected = {});
-    await announce(
-      context,
-      widget.library.moveLinesToNewChapter(
-        games: drag.games,
-        into: into,
-        name: name,
-      ),
-      thing: 'chapter',
-      name: name,
-      failed: 'Could not move the lines to a new chapter.',
-    );
-  }
-
-  Future<void> _move(LineDrag drag, ChapterRef to, {int? asSidelineOf}) async {
-    if (!mounted || !_stillPicked(drag)) return;
-    setState(() => _selected = {});
-    final result = await widget.library.moveLines(
-      games: drag.games,
-      to: to,
-      asSidelineOf: asSidelineOf,
-    );
-    if (!mounted) return;
-    await announce(
-      context,
-      Future.value(result),
-      thing: 'line',
-      name: drag.label,
-      failed: linesNotMoved(result),
     );
   }
 
@@ -344,7 +234,7 @@ class _OutlinePanelState extends State<OutlinePanel> {
         if (!empty)
           ColumnButton(
             icon: AppIcons.add,
-            tooltip: 'New chapter…',
+            tooltip: 'New chapter',
             onPressed: _newChapter,
           ),
       ],
@@ -369,7 +259,7 @@ class _OutlinePanelState extends State<OutlinePanel> {
             : OutlinedButton.icon(
                 onPressed: _newChapter,
                 icon: const Icon(AppIcons.add, size: IconSize.action),
-                label: const Text('New chapter…'),
+                label: const Text('New chapter'),
               ),
       );
     }
@@ -423,7 +313,7 @@ class _OutlinePanelState extends State<OutlinePanel> {
       // can take them and the open one cannot.
       onDrop: chapter.open || widget.fixed
           ? null
-          : (drag) => _move(drag, chapter.ref),
+          : (drag) => _actions.move(context, drag, chapter.ref),
     );
     if (widget.asking) return [row];
     if (!chapter.open) {
@@ -470,41 +360,28 @@ class _OutlinePanelState extends State<OutlinePanel> {
       selected: _selected.contains(line.game),
       drag: widget.fixed ? null : _dragOf(line),
       onTap: () => _pick(line),
-      onDrop: (drag) => _move(drag, open, asSidelineOf: line.game),
+      onDrop: (drag) =>
+          _actions.move(context, drag, open, asSidelineOf: line.game),
       actions: widget.fixed
           ? null
           : [
-              rowAction('Move to chapter…', () => _moveTo(line)),
               rowAction(
-                'Rename line…',
-                () => _rename(line),
+                'Move to chapter',
+                // The lines picked, when this is one of them.
+                () => _actions.moveTo(context, _dragOf(line)),
+              ),
+              rowAction(
+                'Rename line',
+                () => _actions.rename(context, line),
                 icon: AppIcons.edit,
               ),
               rowAction(
                 'Delete line',
-                () => _delete(line),
+                () => _actions.delete(line),
                 icon: AppIcons.delete,
               ),
-              rowAction('New chapter…', _newChapter),
+              rowAction('New chapter', _newChapter),
             ],
     );
   }
-}
-
-/// Where Move to chapter sends lines: a chapter already there, or a new one.
-sealed class _Destination {
-  const _Destination();
-}
-
-final class _NewChapter extends _Destination {
-  const _NewChapter([this.name]);
-
-  /// What it is to be called, when typed into the list; else asked for.
-  final String? name;
-}
-
-final class _Existing extends _Destination {
-  const _Existing(this.ref);
-
-  final ChapterRef ref;
 }

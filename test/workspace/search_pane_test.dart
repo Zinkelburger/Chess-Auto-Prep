@@ -224,20 +224,20 @@ void main() {
       'its lines are made in the chapter that becomes', (tester) async {
     var saved = 0;
     await pump(tester, onSaveBoard: () => saved++);
-    expect(find.text('Save to repertoire…'), findsNothing);
+    expect(find.text('Save to repertoire'), findsNothing);
     await tester.runAsync(
       () => fill.start(const FillRequest(elo: 2200, depthPlies: 2)),
     );
     await tester.pump();
     expect(fill.canMakeLines, isFalse);
     expect(find.text('Make lines'), findsNothing);
-    await tester.tap(find.text('Save to repertoire…'));
+    await tester.tap(find.text('Save to repertoire'));
     expect(saved, 1);
     // Saved: the same line, now a chapter of the side searched.
     await tester.runAsync(() => openChapter('White'));
     await tester.pump();
     expect(fill.canMakeLines, isTrue);
-    expect(find.text('Save to repertoire…'), findsNothing);
+    expect(find.text('Save to repertoire'), findsNothing);
     expect(find.text('Make lines'), findsOneWidget);
   });
 
@@ -256,7 +256,7 @@ void main() {
     await tester.pump();
     expect(fill.canMakeLines, isFalse);
     expect(find.text('Make lines'), findsNothing);
-    expect(find.text('Save to repertoire…'), findsNothing);
+    expect(find.text('Save to repertoire'), findsNothing);
   });
 
   testWidgets('the bar shows the Positions beside the gear', (tester) async {

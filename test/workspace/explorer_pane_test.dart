@@ -376,13 +376,13 @@ void main() {
     explorer.choose(explorer.choice.copyWith(source: ExplorerSource.twic));
     await tester.pumpAndSettle();
     final box = tester.getRect(find.byType(ChoiceField));
-    for (final tip in ['Download TWIC…', 'Filters']) {
+    for (final tip in ['Download TWIC', 'Filters']) {
       final button = tester.getRect(find.byTooltip(tip));
       expect(button.top, greaterThanOrEqualTo(box.top), reason: tip);
       expect(button.bottom, lessThanOrEqualTo(box.bottom), reason: tip);
       expect(button.right, lessThanOrEqualTo(246));
     }
-    await tester.tap(find.byTooltip('Download TWIC…'));
+    await tester.tap(find.byTooltip('Download TWIC'));
     expect(downloads, 1);
     await tester.tap(find.byTooltip(RegExp('^Search in Databases')));
     expect(asked, [GameFilter.none]);
@@ -503,9 +503,9 @@ void main() {
           return true;
         },
       );
-      expect(find.text('Log in to Lichess…'), findsOneWidget);
+      expect(find.text('Log in to Lichess'), findsOneWidget);
       expect(find.text('Try again'), findsNothing);
-      await tester.tap(find.text('Log in to Lichess…'));
+      await tester.tap(find.text('Log in to Lichess'));
       await tester.pumpAndSettle();
       expect(logins, 1);
       expect(explorer.state, isA<ExplorerShown>());
@@ -527,7 +527,7 @@ void main() {
     );
     await tester.tap(find.text('TWIC'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Download TWIC…'));
+    await tester.tap(find.text('Download TWIC'));
     await tester.pumpAndSettle();
     expect(downloads, 1);
     expect(explorer.state, isA<ExplorerShown>());

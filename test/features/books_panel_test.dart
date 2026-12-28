@@ -91,7 +91,7 @@ void main() {
               find.byWidgetPredicate(
                 (widget) =>
                     widget is IconButton &&
-                    widget.tooltip == 'New opening book…',
+                    widget.tooltip == 'New opening book',
               ),
             )
             .onPressed,
@@ -121,7 +121,7 @@ void main() {
     'creation already confirmed in a dialog waits for reference save',
     (tester) async {
       await show(tester);
-      await tester.tap(find.byTooltip('New opening book…'));
+      await tester.tap(find.byTooltip('New opening book'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).last, 'Next event');
       final held = Completer<SaveResult>();
@@ -141,9 +141,7 @@ void main() {
     tester,
   ) async {
     await show(tester);
-    await tester.tap(find.byTooltip('Book actions'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Rename…'));
+    await tester.tap(find.byTooltip('Rename opening book'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, 'Renamed');
     final held = Completer<SaveResult>();
@@ -192,9 +190,7 @@ void main() {
     tester,
   ) async {
     await show(tester);
-    await tester.tap(find.byTooltip('Book actions'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Delete…'));
+    await tester.tap(find.byTooltip('Delete opening book'));
     await tester.pumpAndSettle();
     final held = Completer<SaveResult>();
     final saving = books.saveReferences(() => held.future);

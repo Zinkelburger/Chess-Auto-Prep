@@ -229,7 +229,7 @@ class _NothingHere extends StatelessWidget {
           child: FilledButton.icon(
             onPressed: onImport,
             icon: const Icon(AppIcons.open, size: IconSize.action),
-            label: const Text('Import course PGN…'),
+            label: const Text('Import course PGN'),
           ),
         ),
       ],

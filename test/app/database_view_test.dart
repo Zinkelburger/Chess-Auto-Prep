@@ -159,25 +159,25 @@ void main() {
         'a file is imported', (tester) async {
       expect(
         (await actions(tester, view())).map((action) => action.label),
-        isNot(contains('Download TWIC…')),
+        isNot(contains('Download TWIC')),
       );
       final twic = view(twic: true);
-      expect(on(await actions(tester, twic), 'Download TWIC…'), isTrue);
+      expect(on(await actions(tester, twic), 'Download TWIC'), isTrue);
       twic.library.activity = DatabaseActivity.importing;
-      expect(on(await actions(tester, twic), 'Download TWIC…'), isFalse);
+      expect(on(await actions(tester, twic), 'Download TWIC'), isFalse);
     });
 
     testWidgets('imports a file only into a database at rest', (tester) async {
       final databases = view();
-      expect(on(await actions(tester, databases), 'Import PGN…'), isTrue);
+      expect(on(await actions(tester, databases), 'Import PGN'), isTrue);
       databases.library.activity = DatabaseActivity.reading;
-      expect(on(await actions(tester, databases), 'Import PGN…'), isFalse);
+      expect(on(await actions(tester, databases), 'Import PGN'), isFalse);
       databases.library
         ..activity = DatabaseActivity.idle
         ..removing = 'TWIC';
-      expect(on(await actions(tester, databases), 'Import PGN…'), isFalse);
+      expect(on(await actions(tester, databases), 'Import PGN'), isFalse);
       expect(
-        on(await actions(tester, view(path: null)), 'Import PGN…'),
+        on(await actions(tester, view(path: null)), 'Import PGN'),
         isFalse,
       );
     });
@@ -214,14 +214,14 @@ void main() {
     expect(databases.menus, [TopMenu.file, TopMenu.view]);
     expect(
       databases.actions(await _menu(tester)).map((action) => action.label),
-      ['Download TWIC…', 'Import PGN…', 'Storage…', 'Refresh'],
+      ['Download TWIC', 'Import PGN', 'Storage', 'Refresh'],
     );
     corpus.empty = false;
     await tester.runAsync(databases.library.refresh);
     expect(databases.menus, [TopMenu.file, TopMenu.board, TopMenu.view]);
     expect(
       databases.actions(await _menu(tester)).map((action) => action.label),
-      containsAll(['Edit position…', 'Flip board']),
+      containsAll(['Edit position', 'Flip board']),
     );
   });
 

@@ -8,6 +8,7 @@ import 'package:chess_auto_prep/workspace/workspace_tabs.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/app_fonts.dart';
@@ -463,7 +464,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.getRect(pane(0)).width, closeTo(before + 60, 1));
     final share = (layout.root as ActionPaneSplit).share;
-    layout.addPane(1);
+    layout.split(1, WorkspaceTab.replies, PaneSplitDirection.below);
     await tester.pumpAndSettle();
     expect(layout.count, 3);
     expect((layout.root as ActionPaneSplit).share, share);
@@ -522,39 +523,28 @@ void main() {
     expect(layout.pane(0).selected, WorkspaceTab.replies);
   });
 
-  testWidgets('New pane adds an empty pane, filled from its + or by a tab '
-      'moved to it, and closed like any other', (tester) async {
+  testWidgets('+ offers no pane without a tab: a tool is opened in one of '
+      'its own, and closed with its last tab', (tester) async {
     final layout = await pumpPanes(tester);
-    await tester.tap(find.byTooltip('Open tools and arrange panes'));
+    final add = find.byTooltip('Open tools and arrange panes');
+    await tester.tap(add);
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(MenuItemButton, 'New pane'));
+    expect(find.text('New pane'), findsNothing);
+    expect(find.text('Join all panes'), findsNothing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
-    expect(layout.count, 2);
-    expect(layout.isEmpty(1), isTrue);
-    expect(layout.openIn(1), isEmpty);
-    expect(find.textContaining('Body 1'), findsNothing);
-    expect(layout.isOpen(WorkspaceTab.replies), isFalse);
-
-    await tester.tap(find.byTooltip('Open tools and arrange panes').last);
+    layout.split(0, WorkspaceTab.replies, PaneSplitDirection.below);
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(MenuItemButton, 'Replies'));
-    await tester.pumpAndSettle();
-    expect(layout.isEmpty(1), isFalse);
-    expect(layout.openIn(1), [WorkspaceTab.replies]);
     expect(find.text('Body 1 Replies'), findsOneWidget);
-
-    layout.addPane(1);
+    await tester.tap(add.last);
     await tester.pumpAndSettle();
-    final empty = layout.visible.last;
-    layout.move(0, empty, WorkspaceTab.search);
+    expect(find.text('Close pane'), findsOneWidget);
+    expect(find.text('Join all panes'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
-    expect(layout.openIn(empty), [WorkspaceTab.search]);
-    layout.addPane(0);
-    layout.joinAll();
+    layout.closeTab(1, WorkspaceTab.replies);
     await tester.pumpAndSettle();
     expect(layout.count, 1);
-    expect(layout.pane(0).isOpen(WorkspaceTab.search), isTrue);
-    expect(layout.pane(0).isOpen(WorkspaceTab.replies), isTrue);
     expect(tester.takeException(), isNull);
   });
 

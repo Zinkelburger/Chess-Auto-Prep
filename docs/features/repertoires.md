@@ -7,16 +7,17 @@ training it. They leave with a chapter that answers more of what opponents
 actually play, and with the lines due today reviewed.
 
 Code: `lib/features/library/` (the `Library` owner, `LibraryPanel`,
-`OutlinePanel`, `ChapterOutline`, line transfers, deleted chapters, version
-history, PGN drop), `lib/features/books/books_panel.dart`, and
+`OutlinePanel`, `ChapterOutline`, the menus' rows in `repertoire_menu.dart`,
+line transfers, deleted chapters, version history, PGN drop),
+`lib/features/books/books_panel.dart`, and
 `lib/features/trainer/today_button.dart` with `due_today.dart`; wired by
 `RepertoiresView` and `TrainingView` in `lib/app/repertoire_views.dart`,
 `TrainDoors` in `lib/app/train_doors.dart` and the columns in
 `lib/app/shell.dart` and `lib/app/window_columns.dart`. Shared owners:
 `DocumentSession` and `DocumentSaver` (`lib/workspace/`), `Books` and the chip
-in `lib/workspace/book/`, the Replies tab (`replies.dart`,
-`replies_pane.dart`, `gap_hunt.dart`, `gap_tour.dart`, `gap_walk.dart`), the
-Audit tab (`chapter_audit.dart`, `audit_pane.dart`, `lib/chess/audit/`),
+in `lib/workspace/book/`, the Replies tab (`replies.dart`, `replies_pane.dart`,
+`gap_hunt.dart`, `gap_tour.dart`, `gap_walk.dart`), the Audit tab
+(`chapter_audit.dart`, `audit_pane.dart`, `lib/chess/audit/`),
 `lib/storage/chapter_files.dart` (with `chapter_directory.dart` and
 `deleted_chapters.dart`), `pgn_document_store.dart`, `training_records.dart`,
 `book_list.dart`, `book_file.dart`, `book_references.dart`, and
@@ -46,29 +47,27 @@ column has two pages at every window width, `Repertoires` (the list) and
   large text, it is at the foot of the column. `Training progress could not be
   read` with `Try again` stands under the line while that is so.
 - **Search** — `Search repertoires` filters names as typed; at its end a `+`
-  (`New repertoire…`) and a `⋯` (`More actions`): `Opening book: <name>…`,
-  which opens a searchable list to use another (once there is a book), `Edit
-  opening books`, `Deleted chapters`. They come with the first repertoire;
-  without one, `Deleted chapters` is at the foot of the column.
+  (`New repertoire`). They come with the first repertoire. `Edit opening
+  books` and `Deleted chapters` are in the File menu.
 - **Repertoire row** — chevron, name, `2 due` when lines are; how many chapters
-  it has is on hover. Row actions `Train this repertoire`, `Rename…`,
-  `New chapter…`, `Delete…`. Rows are sorted by name. Expanding shows the
+  it has is on hover. A right click has `Train this repertoire`, `Rename`,
+  `New chapter`, `Delete`. Rows are sorted by name. Expanding shows the
   chapter rows; the open chapter is highlighted, and while its repertoire is
   folded that row's name is accented.
-- **Chapter row** (in the list) — name, `2 due` when lines are; `Rename…`,
-  `Move to…` (another repertoire, picked from a searchable list), `Version
-  history…`, `Delete…`. Row actions are disabled while another catalog change
-  runs.
+- **Chapter row** (in the list) — name, `2 due` when lines are; `Rename`, `Move
+  to` (another repertoire, picked from a searchable list), `Version history`,
+  `Delete` on a right click. Row actions are disabled while another catalog
+  change runs.
 - **Deleted chapters** — in place of the list: `Back to repertoires`, one row
   per chapter with `Restore`; empty: `Chapters you delete can be restored
   here.`
 - **List states** — `Reading repertoires…`; `No repertoires yet.` with
-  `New repertoire…`; `Nothing matches "q".`; `Could not read your
+  `New repertoire`; `Nothing matches "q".`; `Could not read your
   repertoires.` with `Try again`; a folder that could not be read is named
   above the list
   (`<name> could not be read: <reason>`).
 - **Outline header** — `Find a chapter or line`, a filter toggle (`Show only
-  lines through the board position`) and a `+` (`New chapter…`), shown once
+  lines through the board position`) and a `+` (`New chapter`), shown once
   the repertoire has a chapter.
 - **Outline chapter row** — name (bold and accented when open; muted for a
   draft), `Proposed` for a draft or `3 due` when lines are, and how many lines
@@ -78,26 +77,27 @@ column has two pages at every window width, `Repertoires` (the list) and
 - **Outline line rows** — the open chapter's lines by name, the end of a name
   kept when it does not fit (`2.Nc3 Nf6… #7`) and the moves on hover; a line
   that shares its name with the others is shown by its moves. A search shows
-  the lines it finds in closed chapters the same way. A `⋯` menu with
-  `Move to chapter…`, `Rename line…`, `Delete line`, `New chapter…`.
-- **Outline states** — `No chapters yet.` with `New chapter…`; `Nothing
+  the lines it finds in closed chapters the same way. A right click has
+  `Move to chapter`, `Rename line`, `Delete line`, `New chapter`.
+- **Outline states** — `No chapters yet.` with `New chapter`; `Nothing
   matches "q".`; `No line reaches this position.`; `No lines yet.`; `Some
   chapters could not be searched.`
 - **Outline on Train** — lines and chapters are there to go to, not to rename,
-  move or delete (a chapter's menu keeps `Version history…`); `New chapter…`
+  move or delete (a chapter's menu keeps `Version history`); `New chapter`
   turns the card to Edit. During a lesson only the chapters' names are shown.
 - **Line move not finished** — `Retry save` and `Discard` over the rows while a
   cross-file line move is unresolved.
 - **Opening books** — in the list column in place of the repertoires, with
   `Back to repertoires`. Every book by name, `In use` beside the active one,
-  and a `+` (`New opening book…`); under them the one picked: its name, `Use`
-  while it is not in use, and a `Book actions` menu (`Rename…`, `Stop using`,
-  `Delete…`); then `Search repertoires and chapters` and every repertoire
-  with a tristate box and `2 of 5`, expanded to its chapters, each with a box
-  and `Open this chapter`. Draft chapters are not listed. `Updating book
-  chapters…` while chapter moves rewrite the books; a save problem is a
-  problem line with `Retry save`. With none: `An opening book is the
-  repertoires and chapters you mean to play.` with `New opening book…`.
+  and a `+` (`New opening book`); under them the one picked: its name, a pencil
+  (`Rename opening book`), a bin (`Delete opening book`) and `Use` or, on the
+  one in use, `Stop using`, which a book's row has on a right click too; then
+  `Search repertoires and chapters` and every repertoire with a tristate box
+  and `2 of 5`, expanded to its chapters, each with a box and `Open this
+  chapter`. Draft chapters are not listed. `Updating book chapters…` while
+  chapter moves rewrite the books; a save problem is a problem line with `Retry
+  save`. With none: `An opening book is the repertoires and chapters you mean
+  to play.` with `New opening book`.
 - **Workspace** — board and the action panes; on Edit the strip under the
   panes has the move's note, at the start the chapter introduction. Read and Edit open one pane at
   any width, with the tabs `Moves` (up) and `Expectimax`; a tool picked from
@@ -146,21 +146,23 @@ column has two pages at every window width, `Repertoires` (the list) and
 
 ## Actions
 
-The menus: File — `New repertoire…`, `New chapter…` (once a repertoire is
-open), `Open PGN file…` (Ctrl+O), `Paste PGN as repertoire` (Ctrl+V), `Save a
-copy…` (a copy beside the file, under a name asked for) or, on the analysis
-board, `Save to repertoire…`; Board — `Flip board`, `New analysis tab`, `Edit
-position…`, `Paste FEN`, `Copy FEN`, `Copy game PGN`; Repertoire —
-`Expectimax from here`, `Add to <chapter>` (on a draft), `Next gap`, `Audit
-this chapter`, `Play as Black` / `Play as White`, or on Train `Learn` and
-`Review`. On the analysis board Repertoire has the first.
+The menus: File — `New repertoire`, `New chapter` (once a repertoire is open),
+`Open PGN file` (Ctrl+O), `Paste PGN as repertoire` (Ctrl+V), `Save a copy…` (a
+copy beside the file, under a name asked for) or, on the analysis board, `Save
+to repertoire`, then `Version history` of the open chapter, `Deleted chapters`
+and `Edit opening books`; Board — `Flip board`, `New analysis tab`, `Edit
+position…`, `Paste FEN`, `Copy FEN`, `Copy game PGN`; Repertoire — `Expectimax
+from here`, `Add to <chapter>` (on a draft), `Next gap`, `Audit this chapter`,
+`Play as Black` / `Play as White`, and `Rename`, `Move`, `Delete`, which ask
+whether the line, the chapter or the repertoire is meant; on Train `Learn` and
+`Review` in their place. On the analysis board Repertoire has the first.
 
-**New repertoire** — list `+` or `New repertoire…` → `Create repertoire` name
+**New repertoire** — list `+` or `New repertoire` → `Create repertoire` name
 dialog → `<name>/Main.pgn` with no side, opened at once (the side question
 follows) → `A repertoire named "X" already exists.` /
 `Could not create the repertoire.`
 
-**Import a PGN file** — File ▸ `Open PGN file…` (Ctrl+O) in this mode, or a
+**Import a PGN file** — File ▸ `Open PGN file` (Ctrl+O) in this mode, or a
 `.pgn` dropped anywhere on the window → a new repertoire named after the file
 (illegal characters become `_`, trimmed, then ` (2)`, ` (3)`… until free;
 `Imported repertoire` when the name is unusable), opened on its first chapter.
@@ -208,12 +210,13 @@ its own. With no such tags it infers the side: the branching side is the
 opponent (needs 8+ lines), else the side most lines end on (4+ lines).
 Repertoire ▸ `Play as Black` / `Play as White` changes it later.
 
-**New chapter** — outline `+`, a line's `⋯`, or a repertoire row's
-`New chapter…` → name, plus `Starts`: `From here` (the board's moves become
-the chapter's `// Root:`) or `From the start` → the file opens at once with
-the repertoire's side → `A chapter named "X" already exists.`
+**New chapter** — outline `+`, File ▸ `New chapter`, or a repertoire's or
+line's right click → name, plus `Starts`: `From here` (the board's moves become
+the chapter's `// Root:`) or `From the start` → the file opens at once with the
+repertoire's side → `A chapter named "X" already exists.`
 
-**Rename / move / delete a chapter** — list row actions. A chapter file is
+**Rename / move / delete a chapter** — its right click, or the Repertoire menu
+for the open one. A chapter file is
 renamed or moved on disk; a course chapter's rename rewrites its
 `[ChapterName]` tags; a course chapter cannot move on its own. Delete asks
 `Delete chapter "X"?`: a file goes to its repertoire's recovery folder, a
@@ -222,13 +225,15 @@ books follow every rename, move, delete and restore; if they cannot,
 `Your training records still point at the old name.` A change refused
 because the open chapter changed on disk offers `Reload`.
 
-**Rename / delete a repertoire** — the folder is renamed as one move; delete
+**Rename / delete a repertoire** — its right click, or the Repertoire menu;
+the folder is renamed as one move; delete
 (`Delete repertoire "X"?` / `Its chapters can be restored from Deleted
 chapters.`) moves each chapter to recovery, then removes the
 empty folder.
 
-**Restore a deleted chapter** — `Restore` → back under its name with its
-training rows; when the name is taken, `Restore as` asks for another.
+**Restore a deleted chapter** — File ▸ `Deleted chapters` ▸ `Restore` → back
+under its name with its training rows; when the name is taken, `Restore as`
+asks for another.
 
 **Open a chapter** — click its row (list or outline) → it opens in the
 workspace; a line row puts the cursor on that line's last move.
@@ -240,8 +245,8 @@ play are added after the host's. Shared moves keep the host's quiz markers
 and clock times. An incoming arrow or circle keeps its colour unless the host
 already has that drawing. An incoming evaluation fills a missing one. If a
 review supplied it, clearing the review also clears that evaluation.
-`Move to chapter…` does the first by name, and also
-offers `New chapter…` (made with the open chapter's side); a name typed into
+`Move to chapter` does the first by name, and also
+offers `New chapter` (made with the open chapter's side); a name typed into
 its list that no chapter has is offered as `New chapter “<name>”`, made
 without a second question. A draft's lines all move at once from the
 Expectimax tab's `Add to <chapter>` ([generation.md](generation.md)). Picks last through
@@ -255,7 +260,8 @@ being written is kept, and the lines still go. A failed write keeps
 the move for `Retry save` and blocks other catalog changes until it is
 retried or discarded. Accepting proposed lines from a draft is this move.
 
-**Rename / delete a line** — the line's `⋯`; deletion is undoable with Ctrl+Z.
+**Rename / delete a line** — the line's right click, or the Repertoire menu for
+the one the board is in; deletion is undoable with Ctrl+Z.
 
 **At this position** — the filter toggle narrows the open chapter's lines to
 those passing through the board's position (transpositions included) and
@@ -265,13 +271,13 @@ follows the board.
 movetext across closed chapters (read on demand after a debounce); matching
 lines show under their chapter, and opening it keeps the search.
 
-**Version history** — a chapter's menu → `Version history · <file>`: earlier
-versions of its file by day and time (`Today 14:32`) and size, the newest chosen and its
-PGN shown beside the list; `Restore as new repertoire`
-imports the selected version as `<name> (restored)` for review. Every version
-from the last 2 hours is kept; older ones [thin out with
-age](../ARCHITECTURE.md#backups), down to one a week. Choosing one that has
-gone since the list was read says `That version has since thinned out.` and
+**Version history** — a chapter's right click, or File for the open one →
+`Version history · <file>`: earlier versions of its file by day and time
+(`Today 14:32`) and size, the newest chosen and its PGN shown beside the list;
+`Restore as new repertoire` imports the selected version as `<name> (restored)`
+for review. Every version from the last 2 hours is kept; older ones [thin out
+with age](../ARCHITECTURE.md#backups), down to one a week. Choosing one that
+has gone since the list was read says `That version has since thinned out.` and
 reads the list again. A file with none gets a small `No earlier versions.`
 
 **Replies and Next gap** — the Replies tab follows the board. `Next gap` (tab
@@ -303,7 +309,7 @@ A sitting that is not over comes back up instead of being replaced.
 opens, empty; it becomes the one in use when none was → `A book named "X"
 already exists.`, `Could not make the book.`
 
-**Edit opening books** — the `⋯` of the list or of My games, the pencil beside a
+**Edit opening books** — File, here and in My games, the pencil beside a
 book chip (Train, the explorer's `Book`, the viewer's `My books`) or Players'
 `Choose book` → this mode with the books in the list column. A
 click on a book shows its boxes; its chapters open on the board from there.
@@ -316,7 +322,8 @@ included. A part-ticked box ticks the rest; a ticked one takes the folder out.
 their own). Unticking one chapter of a whole repertoire, or of a file ticked
 before it had chapter names, keeps the others ticked one by one.
 
-**Use / Stop using** — here, from the list's or My games' `⋯` or from a book chip; the book
+**Use / Stop using** — here, from My games' File menu or from a book chip; the
+book
 in use changes for every reader at once.
 
 **Rename / delete a book** — `Rename opening book`; `Delete opening book “X”?`

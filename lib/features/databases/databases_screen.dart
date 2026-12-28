@@ -240,7 +240,7 @@ class _NoGames extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const importLabel = Text('Import PGN…');
+    const importLabel = Text('Import PGN');
     const importIcon = Icon(AppIcons.open, size: IconSize.action);
     final import = library.canImport
         ? () => unawaited(library.importFile())
@@ -280,7 +280,7 @@ class _NoGames extends StatelessWidget {
                             ? () =>
                                   unawaited(showTwicDownload(context, library))
                             : null,
-                        label: const Text('Download TWIC…'),
+                        label: const Text('Download TWIC'),
                       ),
                       OutlinedButton.icon(
                         icon: importIcon,

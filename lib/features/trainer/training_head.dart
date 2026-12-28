@@ -1,24 +1,18 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 
-import '../../chess/training/line_order.dart';
 import '../../chess/training/sitting.dart';
-import '../../ui/app_icons.dart';
 import '../../ui/list_sizes.dart';
-import '../../ui/row_actions.dart';
 import '../../ui/segments.dart';
 import '../../ui/theme.dart';
 import 'study_training_controls.dart';
 import 'trainer.dart';
 import 'trainer_state.dart';
 import 'trainer_words.dart';
-import 'training_marks.dart';
 import 'training_queues.dart';
 import 'training_selection.dart';
 
 /// What is trained, at the top of Train between sittings: the scope with the
-/// `⋯` for everything seldom done to it, and its name. It stands in the same
+/// gear for everything seldom done to it, and its name. It stands in the same
 /// place while the lines are read and when there are none, so nothing under
 /// it moves as they come.
 class TrainingHead extends StatelessWidget {
@@ -26,7 +20,7 @@ class TrainingHead extends StatelessWidget {
     super.key,
     required this.trainer,
     this.bookChip,
-    this.menu,
+    this.gear,
   });
 
   final Trainer trainer;
@@ -34,7 +28,9 @@ class TrainingHead extends StatelessWidget {
   /// Which opening book is trained, in place of a name while the scope is
   /// the book.
   final Widget? bookChip;
-  final Widget? menu;
+
+  /// Turns the lines over to what can be chosen about them.
+  final Widget? gear;
 
   @override
   Widget build(BuildContext context) {
@@ -43,7 +39,7 @@ class TrainingHead extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         ConstrainedBox(
-          // As high without its menu.
+          // As high without its gear.
           constraints: const BoxConstraints(minHeight: columnLineHeight),
           child: Row(
             children: [
@@ -54,7 +50,7 @@ class TrainingHead extends StatelessWidget {
                   child: TrainScopeButtons(trainer: trainer),
                 ),
               ),
-              ?menu,
+              ?gear,
             ],
           ),
         ),
@@ -122,86 +118,6 @@ class TrainScopeButtons extends StatelessWidget {
       ],
       selected: trainer.wholeStudy,
       onChanged: (whole) => trainer.trainStudy(whole: whole),
-    );
-  }
-}
-
-/// Everything seldom done to what is trained: which lines a sitting takes and
-/// how they are listed, a mark or a pause for all of them, the settings.
-class TrainingMenu extends StatelessWidget {
-  const TrainingMenu({
-    super.key,
-    required this.trainer,
-    required this.ready,
-    required this.listsLines,
-    this.onSettings,
-  });
-
-  final Trainer trainer;
-  final TrainerReady ready;
-
-  /// Whether the lines are listed under it, for an order to put them in.
-  final bool listsLines;
-  final VoidCallback? onSettings;
-
-  @override
-  Widget build(BuildContext context) {
-    final selection = trainer.selection;
-    final options = trainer.options;
-    final progress = ready.progress;
-    final stale = progress.stale;
-    // Paused, there is no sitting to choose for.
-    final open = selection.active && !selection.scopePaused;
-    Widget? mark({required bool known}) =>
-        progress.markable(ready.lines, known: known).isEmpty
-        ? null
-        : rowAction(
-            'Mark every line ${known ? 'learned' : 'untrained'}…',
-            () => unawaited(markLines(context, trainer, known: known)),
-            busy: stale,
-          );
-
-    return RowActions(
-      tooltip: 'Training actions',
-      children: [
-        if (open && !selection.choosing)
-          rowAction('Choose lines', () => selection.chooseLines(true)),
-        if (!selection.choosing)
-          rowAction(
-            'Review all learned lines',
-            () => selection.update(
-              options.copyWith(reviewAll: !options.reviewAll),
-            ),
-            on: options.reviewAll,
-          ),
-        if (listsLines && ready.lines.length > 1)
-          for (final order in LineOrder.values)
-            if (order != LineOrder.training && canOrder(ready.lines, order))
-              rowAction(
-                orderName(order),
-                () => trainer.order = trainer.order == order
-                    ? LineOrder.training
-                    : order,
-                on: trainer.order == order,
-              ),
-        if (trainer.studyDocument != null)
-          rowAction(
-            'Training sides…',
-            () => unawaited(chooseStudySides(context, trainer)),
-          ),
-        ?mark(known: true),
-        ?mark(known: false),
-        if (open && !selection.choosing && selection.scope != TrainScope.book)
-          rowAction(
-            selection.scope == TrainScope.chapter
-                ? 'Pause chapter training'
-                : 'Pause repertoire training',
-            () => selection.pause(true),
-          ),
-        rowAction('Reload progress', () => unawaited(trainer.reload())),
-        if (onSettings case final settings?)
-          rowAction('Training settings…', settings, icon: AppIcons.settings),
-      ],
     );
   }
 }

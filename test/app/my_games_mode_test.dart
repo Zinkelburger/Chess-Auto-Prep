@@ -15,7 +15,7 @@ import 'package:chess_auto_prep/features/my_games/puzzle_state.dart';
 import 'package:chess_auto_prep/features/my_games/puzzle_trainer.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
-import 'package:chess_auto_prep/ui/list_row.dart';
+import 'package:chess_auto_prep/ui/app_action.dart';
 import 'package:chess_auto_prep/workspace/review/game_review_pane.dart';
 import 'package:chess_auto_prep/workspace/workspace_tabs.dart';
 import 'package:chess_auto_prep/workspace/workspace_view.dart';
@@ -24,6 +24,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/menus.dart';
 import '../support/tactics_fixture.dart';
 import '../support/two_games_fixture.dart';
 import '../support/window_fixture.dart';
@@ -110,14 +111,13 @@ void main() {
   });
 
   testWidgets('the opening book the games are read against is changed from '
-      'the menu of the column, or edited', (tester) async {
+      'the File menu, or edited', (tester) async {
     await toMyGames(tester);
-    await tapTip(tester, 'More actions');
-    await tap(tester, 'Opening book: Test book…');
+    await chooseAction(tester, TopMenu.file, 'Opening book: Test book');
     await tap(tester, 'All repertoires');
     expect(w.parts.books.active.all, isTrue);
-    await tapTip(tester, 'More actions');
-    expect(find.text('Opening book: All repertoires…'), findsOneWidget);
+    await openMenu(tester, TopMenu.file);
+    expect(find.text('Opening book: All repertoires'), findsOneWidget);
     await tap(tester, 'Edit opening books');
     expect(find.byType(BooksPanel), findsOneWidget);
   });
@@ -271,13 +271,7 @@ void main() {
       );
       await tester.ensureVisible(row);
       await tester.pumpAndSettle();
-      await tester.tap(
-        find.descendant(
-          of: find.ancestor(of: row, matching: find.byType(ListRow)),
-          matching: find.byTooltip('Puzzle actions'),
-        ),
-      );
-      await tester.pumpAndSettle();
+      await openRowMenu(tester, row);
       return tester.widget<MenuItemButton>(
         find.widgetWithText(MenuItemButton, 'Open the game'),
       );

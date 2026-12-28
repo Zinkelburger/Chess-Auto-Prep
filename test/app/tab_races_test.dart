@@ -250,10 +250,10 @@ void main() {
     test('have their own games up, not the last person’s', () async {
       await open(jane);
       await w.requests.open(games, game: 1);
-      expect(titles(), ['Games', 'Players']);
+      expect(titles(), ['Jane Doe', 'Players']);
       await open(bob);
       expect(w.session.isScratch, isTrue);
-      expect(titles(), ['Games', 'Players', 'Bob Roe']);
+      expect(titles(), ['Jane Doe', 'Players', 'Bob Roe']);
       await documents().select(games);
       expect(w.requests.opened(Mode.players), jane.id);
     });

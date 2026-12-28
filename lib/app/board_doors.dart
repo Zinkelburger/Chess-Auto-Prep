@@ -138,7 +138,7 @@ final class BoardDoors {
   /// makes a repertoire of a PGN: the entry is then the FEN-only paste.
   List<AppAction> entries(BuildContext context, {bool paste = true}) => [
     AppAction(
-      'Edit position…',
+      'Edit position',
       () => unawaited(setUp(context)),
       menu: TopMenu.board,
     ),
@@ -183,7 +183,7 @@ List<AppAction> boardActions(
     ...doors.entries(context, paste: scratch || !inLibrary),
     if (scratch && inLibrary)
       AppAction(
-        'Save to repertoire…',
+        'Save to repertoire',
         () => unawaited(saveBoardToRepertoire(context, doors, library)),
         menu: TopMenu.file,
       ),
@@ -214,7 +214,7 @@ Future<void> saveBoardToRepertoire(
       for (final folder in library.repertoires) _Existing(folder),
     ],
     label: (target) => switch (target) {
-      _NewRepertoire(name: null) => 'New repertoire…',
+      _NewRepertoire(name: null) => 'New repertoire',
       _NewRepertoire(:final name?) => 'New repertoire “$name”',
       _Existing(:final folder) => folder.name,
     },

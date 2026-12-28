@@ -50,9 +50,8 @@ final class ActionPaneSplit extends ActionPaneNode {
 /// picked from `+` while there is one with a single tab, or with a lesson,
 /// goes under it in a pane of its own, so what was being read stays in view;
 /// a pane that already has tabs, and one of several panes, takes it as
-/// another tab. A pane can also be added empty, to be filled from its
-/// `+` or by a tab dragged onto it. A pane whose last tab leaves is closed
-/// and the others take its room.
+/// another tab. No pane is ever without a tab: one whose last tab leaves is
+/// closed and the others take its room.
 final class ActionLayout extends ChangeNotifier {
   ActionLayout(
     PaneTabs<WorkspaceTab> first,
@@ -76,10 +75,6 @@ final class ActionLayout extends ChangeNotifier {
   final _panes = <PaneTabs<WorkspaceTab>>[];
   final _explorers = <int, Explorer>{};
 
-  /// The panes added empty and not filled yet. Each still has the one tab
-  /// its [PaneTabs] must have, which is not shown until something is opened
-  /// there.
-  final _empty = <int>{};
   ActionPaneNode _root = const ActionPaneLeaf(0);
   int _active = 0;
 
@@ -114,6 +109,7 @@ final class ActionLayout extends ChangeNotifier {
   String snapshot() => jsonEncode({
     'tree': _writeNode(_root),
     if (_book != null) _tabbedKey: true,
+    if (_hasAbout) _aboutKey: true,
     'active': _active,
     'board': _boardFraction,
     'book': _book?.value,
@@ -125,10 +121,12 @@ final class ActionLayout extends ChangeNotifier {
               if (analysisInPanes || tab != WorkspaceTab.analysis) tab.name,
           ],
           'selected': pane(i).selected.name,
-          'empty': isEmpty(i),
         },
     },
   });
+
+  bool get _hasAbout => pane(0).tabs.any((tab) => tab.id == WorkspaceTab.about);
+  bool _gainsAbout(Map data) => _hasAbout && data[_aboutKey] != true;
 
   /// Invalid saved layouts leave the current arrangement intact.
   bool restore(String saved) {
@@ -162,7 +160,6 @@ final class ActionLayout extends ChangeNotifier {
     _restoring = true;
     try {
       _root = tree;
-      _empty.clear();
       final bare = <int>{};
       for (final i in visible) {
         _ensure(i, fallback);
@@ -179,6 +176,7 @@ final class ActionLayout extends ChangeNotifier {
           ...{
             for (final name in open)
               if (analysisInPanes || name != 'analysis') ?known[name],
+            if (i == 0 && _gainsAbout(data)) WorkspaceTab.about,
           },
         ];
         pane(i).restore(
@@ -188,11 +186,7 @@ final class ActionLayout extends ChangeNotifier {
               : known[entry['selected']],
         );
         if (pane(i).tabs.any((t) => t.pinned)) continue;
-        if (entry['empty'] == true) {
-          _empty.add(i);
-        } else if (kept.isEmpty) {
-          bare.add(i);
-        }
+        if (kept.isEmpty) bare.add(i);
       }
       _dropBare(bare);
       _active = data['active'] is int && visible.contains(data['active'])
@@ -211,8 +205,9 @@ final class ActionLayout extends ChangeNotifier {
     return true;
   }
 
-  /// Closes the panes of a layout read back whose every tab is one the card
-  /// no longer has; the main pane takes another's tabs instead.
+  /// Closes the panes of a layout read back with no tab the card has: saved
+  /// without any, as they once could be, or with ones that have gone since.
+  /// The main pane takes another's tabs instead.
   void _dropBare(Set<int> bare) {
     for (final i in bare) {
       if (i != 0) _root = _without(_root, i)!;
@@ -250,12 +245,9 @@ final class ActionLayout extends ChangeNotifier {
   PaneTabs<WorkspaceTab> pane(int index) => _panes[index];
   bool isOpen(WorkspaceTab tab) => visible.any((i) => openIn(i).contains(tab));
 
-  /// Whether pane [index] was added empty and nothing was opened in it yet.
-  bool isEmpty(int index) => _empty.contains(index);
+  /// The tabs pane [index] shows, left to right.
+  List<WorkspaceTab> openIn(int index) => pane(index).open;
 
-  /// The tabs pane [index] shows, left to right: none while it is empty.
-  List<WorkspaceTab> openIn(int index) =>
-      isEmpty(index) ? const [] : pane(index).open;
   int? sourceOf(PaneTabs<WorkspaceTab> tabs) {
     final index = _panes.indexOf(tabs);
     return visible.contains(index) ? index : null;
@@ -283,12 +275,6 @@ final class ActionLayout extends ChangeNotifier {
     if (!canPlace(tab, index)) return;
     select(index);
     pane(index).show(tab);
-    if (_empty.remove(index)) {
-      for (final other in pane(index).open.where((id) => id != tab).toList()) {
-        pane(index).close(other);
-      }
-      notifyListeners();
-    }
   }
 
   /// Brings [tab] up in the pane that has it open; else opens it as a tab
@@ -327,43 +313,6 @@ final class ActionLayout extends ChangeNotifier {
     }
     show(index, tab);
   }
-
-  /// An empty pane under pane [index], the one in use until it is filled.
-  void addPane(int index) {
-    if (!visible.contains(index) || count >= 4) return;
-    final fresh = [0, 1, 2, 3].firstWhere((i) => !visible.contains(i));
-    _ensure(
-      fresh,
-      pane(0).tabs
-          .firstWhere(
-            (tab) =>
-                (analysisInPanes || tab.id != WorkspaceTab.analysis) &&
-                !tab.pinned,
-          )
-          .id,
-    );
-    _empty.add(fresh);
-    _root = _replace(
-      _root,
-      index,
-      ActionPaneSplit(
-        PaneSplitDirection.below,
-        ActionPaneLeaf(index),
-        ActionPaneLeaf(fresh),
-      ),
-    );
-    _active = fresh;
-    notifyListeners();
-  }
-
-  /// Whether another pane can be added: four is what the card has room for,
-  /// and a mode whose tabs are all pinned has nothing to put in one.
-  bool get canAddPane =>
-      count < 4 &&
-      pane(0).tabs.any(
-        (tab) =>
-            (analysisInPanes || tab.id != WorkspaceTab.analysis) && !tab.pinned,
-      );
 
   void _ensure(int index, WorkspaceTab initial) {
     while (_panes.length <= index) {
@@ -406,7 +355,6 @@ final class ActionLayout extends ChangeNotifier {
     if (!visible.contains(index) || !canSplit(tab)) return;
     final fresh = [0, 1, 2, 3].firstWhere((i) => !visible.contains(i));
     _ensure(fresh, tab);
-    _empty.remove(fresh);
     pane(fresh).show(tab);
     for (final other in pane(fresh).open.where((id) => id != tab).toList()) {
       pane(fresh).close(other);
@@ -490,7 +438,6 @@ final class ActionLayout extends ChangeNotifier {
     for (final tab in openIn(other)) {
       pane(0).show(tab);
     }
-    _empty.remove(other);
     if (inItsPlace) _root = _swapped(_root, 0, other);
     _root = _without(_root, other)!;
     if (_active == other) _active = 0;
@@ -513,8 +460,8 @@ final class ActionLayout extends ChangeNotifier {
   };
 
   /// The pane the main one takes the tabs of when its own last tab is
-  /// closed: the first other pane with any.
-  int? get _heir => visible.where((i) => i != 0 && !isEmpty(i)).firstOrNull;
+  /// closed: the first other pane.
+  int? get _heir => visible.where((i) => i != 0).firstOrNull;
 
   /// The pane [tab] is open in, the one in use first; null when none has it.
   int? paneOf(WorkspaceTab tab) => [
@@ -524,7 +471,7 @@ final class ActionLayout extends ChangeNotifier {
 
   /// Whether [tab] can be closed in pane [index]: closing a pane's last tab
   /// closes the pane, and the main pane's last tab closes only while
-  /// another pane has tabs to take its place.
+  /// another pane is there to take its place.
   bool canClose(int index, WorkspaceTab tab) =>
       visible.contains(index) &&
       openIn(index).contains(tab) &&
@@ -609,8 +556,7 @@ final class ActionLayout extends ChangeNotifier {
           locate(split.second, [...path, horizontal ? 'Right' : 'Bottom']);
     }
 
-    final shown = isEmpty(index) ? 'empty' : pane(index).selected.title;
-    return '${locate(root, [])} — $shown';
+    return '${locate(root, [])} — ${pane(index).selected.title}';
   }
 
   List<AppAction> destinations(WorkspaceTab tab, {int? from}) => [
@@ -645,7 +591,7 @@ final class ActionLayout extends ChangeNotifier {
   /// pane.
   bool get bookInSight =>
       (_book?.value ?? false) &&
-      visible.any((i) => !isEmpty(i) && pane(i).selected == WorkspaceTab.moves);
+      visible.any((i) => pane(i).selected == WorkspaceTab.moves);
 
   /// The book button. A book behind another tab, open or not, comes up with
   /// the moves it is under; one in sight shuts.
@@ -720,6 +666,10 @@ final class ActionLayout extends ChangeNotifier {
 /// tabs: from then on Moves beside Expectimax is an arrangement of the
 /// user's own.
 const _tabbedKey = 'tabbed';
+
+/// In a layout of Players kept since About was a tab: one from before has it
+/// as its last, as a new one does.
+const _aboutKey = 'about';
 
 final _tabbedStart = {
   '0': {

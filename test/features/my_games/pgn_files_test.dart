@@ -127,7 +127,7 @@ void main() {
         ),
       ),
     );
-    await tester.tap(find.text('Add PGN…'));
+    await tester.tap(find.text('Add PGN'));
     await tester.pumpAndSettle();
     expect(find.text('Which player are you?'), findsOneWidget);
     expect(find.text('weekend.pgn'), findsOneWidget);
@@ -160,7 +160,7 @@ void main() {
         ),
       ),
     );
-    await tester.tap(find.text('Add PGN…'));
+    await tester.tap(find.text('Add PGN'));
     await tester.pumpAndSettle();
     expect(
       tester.widget<TextField>(find.byType(TextField)).controller!.text,

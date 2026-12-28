@@ -6,6 +6,7 @@ import 'package:chess_auto_prep/chess/tactics/puzzle_queue.dart';
 import 'package:chess_auto_prep/engines/engine_supervisor.dart';
 import 'package:chess_auto_prep/features/my_games/my_games_panel.dart';
 import 'package:chess_auto_prep/features/my_games/my_games_part.dart';
+import 'package:chess_auto_prep/features/my_games/puzzle_actions.dart';
 import 'package:chess_auto_prep/features/my_games/puzzle_filters.dart';
 import 'package:chess_auto_prep/features/my_games/puzzle_list.dart';
 import 'package:chess_auto_prep/net/recent_games.dart';
@@ -13,7 +14,6 @@ import 'package:chess_auto_prep/storage/my_accounts.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/ui/column_top.dart';
 import 'package:chess_auto_prep/ui/list_row.dart';
-import 'package:chess_auto_prep/ui/row_actions.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
@@ -21,6 +21,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/app_fonts.dart';
+import '../../support/menus.dart';
 import '../../support/my_games_fixture.dart';
 import '../../support/scripted_store.dart';
 import '../../support/status_host.dart';
@@ -61,15 +62,18 @@ void main() {
               shown: part,
               onPart: (_) {},
               onPlay: () => played.add(null),
-              tools: [rowAction('Edit opening books', () {})],
               child: PuzzleList(
                 set: w.tactics,
                 trainer: w.trainer,
                 myGames: w.myGames,
-                sources: w.parts.training.sources,
+                actions: PuzzleActions(
+                  set: w.tactics,
+                  trainer: w.trainer,
+                  sources: w.parts.training.sources,
+                  onOpenGame: (_) {},
+                  onAddToStudy: (_) {},
+                ),
                 onPlay: played.add,
-                onOpenGame: (_) {},
-                onAddToStudy: (_) {},
               ),
             ),
           ),
@@ -157,23 +161,6 @@ void main() {
         await tester.pump();
         expect(tester.takeException(), isNull, reason: reason);
       }
-    }
-  });
-
-  testWidgets('its menu has whose games these are, a PGN and the opening '
-      'book, on every part', (tester) async {
-    w.accounts.accounts[GameSite.lichess] = const Account('Me');
-    await w.myGames.load();
-    for (final part in MyGamesPart.values) {
-      await pumpPanel(tester, part: part);
-      await tester.pump();
-      expect(playButton(), findsOneWidget, reason: part.label);
-      await tester.tap(find.byTooltip('More actions'));
-      await tester.pumpAndSettle();
-      expect(find.text('My accounts…'), findsOneWidget);
-      expect(find.text('Edit opening books'), findsOneWidget);
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await tester.pumpAndSettle();
     }
   });
 
@@ -413,17 +400,14 @@ void main() {
     await tester.pump();
     final first = w.tactics.queue.first;
     Future<void> menu(String entry) async {
-      await tester.tap(find.byTooltip('Puzzle actions').first);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(entry));
-      await tester.pumpAndSettle();
+      await chooseFromRow(tester, find.byType(ListRow).first, entry);
     }
 
     await menu('Copy game PGN');
     expect(copied.single, w.tactics.textOf(first));
     expect(copied.single, contains(first.fen.value));
 
-    await menu('Delete puzzle…');
+    await menu('Delete puzzle');
     expect(find.text('Delete this puzzle?'), findsOneWidget);
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
@@ -431,7 +415,7 @@ void main() {
     expect(w.store.requestedSaves, isEmpty);
 
     w.store.saves.add(const Conflict(null));
-    await menu('Delete puzzle…');
+    await menu('Delete puzzle');
     await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
     await tester.pumpAndSettle();
     expect(

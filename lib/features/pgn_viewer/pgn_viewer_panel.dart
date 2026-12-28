@@ -11,17 +11,16 @@ import '../../chess/pgn/game_order.dart';
 import '../../chess/pgn/game_summary.dart';
 import '../../chess/pgn/shown_names.dart';
 import '../../storage/chapter_files.dart';
-import '../../ui/app_action.dart';
 import '../../ui/app_icons.dart';
 import '../../ui/app_keys.dart';
 import '../../ui/column_top.dart';
 import '../../ui/cut_name.dart';
+import '../../ui/list_fold.dart';
 import '../../ui/list_message.dart';
 import '../../ui/list_row.dart';
+import '../../ui/list_sizes.dart';
 import '../../ui/listening_state.dart';
-import '../../ui/menu_entry.dart';
 import '../../ui/pane_header.dart';
-import '../../ui/row_actions.dart';
 import '../../ui/theme.dart';
 import '../../ui/tool_button.dart';
 import '../../workspace/explorer/file_filter.dart';
@@ -35,7 +34,8 @@ typedef OpenPgnFile = void Function(ChapterRef file);
 /// files opened before when none is or the back arrow asked for them.
 ///
 /// Opening a file is the host's, because it takes the workspace off the
-/// document it has, and so is what the `⋯` does to the file. The filter's
+/// document it has, and what is done to the whole file is in the File and
+/// Game menus. The filter's
 /// rules are the Filter tab's; here is the button that opens it and, while
 /// it narrows the list, how far. The panel itself keeps only what the user
 /// typed into the search field, the folds and where the list is.
@@ -47,15 +47,9 @@ class PgnViewerPanel extends StatefulWidget {
     required this.onOpen,
     required this.onBrowse,
     this.onFilter,
-    this.fileActions = _none,
   });
 
-  static List<AppAction> _none(BuildContext context) => const [];
-
   final PgnViewer viewer;
-
-  /// What the `⋯` beside the open file's name offers.
-  final List<AppAction> Function(BuildContext context) fileActions;
 
   /// Shows the Filter tab.
   final VoidCallback? onFilter;
@@ -193,8 +187,7 @@ class _PgnViewerPanelState extends State<PgnViewerPanel>
   );
 
   /// The open file's name and, small under it, how many games are listed:
-  /// one row, with the way to the other files before it and what is done to
-  /// the whole file after it.
+  /// one row, with the way to the other files before it.
   Widget _fileHeader(BuildContext context, ChapterRef file) {
     final names = _shownNames();
     return SizedBox(
@@ -225,9 +218,13 @@ class _PgnViewerPanelState extends State<PgnViewerPanel>
                 ],
               ),
             ),
-            RowActions(
-              tooltip: 'File actions',
-              children: menuEntries(widget.fileActions(context)),
+            // On the line the other columns have it on.
+            const Align(
+              alignment: Alignment.topCenter,
+              child: SizedBox(
+                height: columnLineHeight,
+                child: Center(child: ListFoldButton()),
+              ),
             ),
           ],
         ),

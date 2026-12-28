@@ -142,16 +142,19 @@ void main() {
     await thenTheBoardsAgain(tester);
   });
 
-  testWidgets('a row’s menu, from its button and from a right click', (
+  testWidgets('a row’s menu, from a right click and from the menu key', (
     tester,
   ) async {
     await inVariation(tester);
-    await tester.tap(find.byTooltip('Actions').hitTestable().first);
-    await holdsTheKeys(tester, find.byType(MenuItemButton));
     final row = find.text('Main').hitTestable().last;
     await tester.tap(row, buttons: kSecondaryButton);
     await holdsTheKeys(tester, find.byType(MenuItemButton));
     await thenTheBoardsAgain(tester);
+    final focus = Focus.of(tester.element(row))..requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.contextMenu);
+    await holdsTheKeys(tester, find.byType(MenuItemButton));
+    expect(focus.hasFocus, isTrue, reason: 'the row has the keys back');
   });
 
   testWidgets('a tool pane’s menu', (tester) async {

@@ -61,6 +61,14 @@ final class _TabDrafts {
       ?.source
       ?.fileName;
 
+  /// Whether [page] holds changes its file does not have: ones to save, or
+  /// ones that could not be. An analysis board has no file to have them.
+  bool unsaved(_DocumentPage page) =>
+      page.source != null &&
+      (page.id == _row._shown
+          ? session.hasHeldEdits || session.saveState.refused
+          : page.draft != null);
+
   /// The saves [left], whose document was just put aside, can still take
   /// back go with its tab, to be given back when it comes up again.
   void keepUndo(_DocumentPage? left) {

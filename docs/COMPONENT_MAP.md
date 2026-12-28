@@ -96,7 +96,7 @@ comes back to the level it was left on, and Back and Forward keep the id.
   repertoire; Board ▸ `Paste FEN` takes a FEN only. A FEN faces the side to move. A
   blank board (nothing played or edited) is reused rather than opening another
   tab. The puzzles of My games and the modes without a board send it to
-  Repertoires; Bughouse names its own paste. `Edit position…`
+  Repertoires; Bughouse names its own paste. `Edit position`
   opens the shared `workspace/board/board_editor.dart` on the board's
   position and returns an analysis board the same way up. While the Analysis
   tab is up, both fill that tab's scratch game instead.
@@ -113,7 +113,7 @@ comes back to the level it was left on, and Back and Forward keep the id.
 - The viewer and Study share `_ReadingView` (`app/document_views.dart`). `DocumentSession.apply(writes:
   true)` is for Study's own commands, written even while edits are held. Both
   views supply Solitaire, My books, the book deviation line, `Analyze game` /
-  `Analyze all`, Play through, `Comment this move` and `Add line to study…`,
+  `Analyze all`, Play through, `Comment this move` and `Add line to study`,
   and open tools under the moves (`opensBeside`).
 - Viewer owns collections, selection/filter/sort and held edits; analysis tabs
   preserve their source draft. Export uses the exclusive PGN exporter. It opens
@@ -168,8 +168,9 @@ comes back to the level it was left on, and Back and Forward keep the id.
   in use: it asks `BookMoves` for the book, `likelyLines` for the ways into it
   and `linesToTrain` for the lines, which `TrainDoors.trainChosen` hands to
   `Trainer.startChosen`. `PlayerReads` keeps the last few people's games and
-  reads the next one's ahead, two people at once at most. Player
-  openings offers saving the current line to a prep study. Failed analysis offers Try again and diagnostic Details;
+  reads the next one's ahead, two people at once at most. `PersonNotes` writes
+  notes as they are typed, on the row as it is then; a `PlayerCorpus` names who
+  is in the files that do not name the player (`strangers`). Failed analysis offers Try again and diagnostic Details;
   an unsuccessful refresh retains the previous corpus and its source revisions.
   `PlayerPosition.addGame` owns result counting for both the corpus and filtered
   statistics; its game and move collections are read-only to consumers. Filtering
@@ -241,8 +242,9 @@ comes back to the level it was left on, and Back and Forward keep the id.
   each move is written, for the page to be held by it.
 - `workspace/board/board_room.dart` is the board's size: pure functions from the
   room and the engine's lines, used by `BoardAndCard` for the column and `board_column.dart` for the board in
-  it. `ui/workspace_sizes.dart` holds the numbers, `ui/tab_fit.dart` which tabs a
-  full strip shows, `ui/shown_scrollbars.dart` the scrollbar kept in sight.
+  it. `ui/workspace_sizes.dart` holds the numbers, `ui/tab_fit.dart` how wide the
+  tabs of a full strip are, `ui/list_fold.dart` the `«` a list column's top line
+  ends in and the rail in place of a hidden one, `ui/shown_scrollbars.dart` the scrollbar kept in sight.
 - Repertoires starts with one pane on Read and Edit: Moves, and Expectimax a tab
   beside it (`ActionLayout.startBuilding`; `restore` reads the two panes it
   started as before as these tabs). Library and

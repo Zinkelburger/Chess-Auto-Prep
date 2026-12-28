@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../storage/disk_usage.dart';
 import '../../ui/app_icons.dart';
 import '../../ui/confirm_dialog.dart';
+import '../../ui/list_row.dart';
 import '../../ui/problem_line.dart';
 import '../../ui/theme.dart';
 import '../../ui/tool_button.dart';
@@ -43,30 +44,32 @@ class _StorageDialog extends StatelessWidget {
             children: [
               for (final store in library.storage)
                 if (store.bytes > 0)
-                  ListTile(
+                  RowLine(
                     key: ValueKey('store-${store.name}'),
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    title: Tooltip(
-                      message: store.path,
-                      child: Text(store.name),
-                    ),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          formatBytes(store.bytes),
-                          style: TextStyle(color: muted),
-                        ),
-                        if (store.removable)
-                          ToolButton(
-                            icon: AppIcons.delete,
-                            tooltip: 'Delete ${store.name}…',
-                            onPressed: library.removing != null
-                                ? null
-                                : () => unawaited(_remove(context, store)),
+                    child: ListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      title: Tooltip(
+                        message: store.path,
+                        child: Text(store.name),
+                      ),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            formatBytes(store.bytes),
+                            style: TextStyle(color: muted),
                           ),
-                      ],
+                          if (store.removable)
+                            ToolButton(
+                              icon: AppIcons.delete,
+                              tooltip: 'Delete ${store.name}',
+                              onPressed: library.removing != null
+                                  ? null
+                                  : () => unawaited(_remove(context, store)),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
               if (library.problem case final problem?) ProblemLine(problem),

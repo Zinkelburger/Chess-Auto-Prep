@@ -9,9 +9,11 @@ import 'package:dartchess/dartchess.dart' show Side;
 import '../../chess/fen.dart';
 import '../../chess/opening_index.dart';
 import '../../chess/pgn/chapter.dart' show readOffThreadFrom;
-import '../../chess/pgn/collection_player.dart' show collectionPlayer;
+import '../../chess/pgn/collection_player.dart'
+    show collectionPlayer, playerCounts;
 import '../../chess/pgn/game_text.dart';
 import '../../chess/pgn/game_tree.dart';
+import '../../chess/pgn/move_label.dart' show everShorter;
 import '../../chess/pgn/pgn_reader.dart';
 import '../../chess/pgn/shown_names.dart';
 import '../../chess/players/master_names.dart';
@@ -112,11 +114,28 @@ final class PlayerPosition {
       ? null
       : (wins + draws / 2) / (wins + draws + losses);
   String get key => '${side.name}:${fen.position}';
+
+  /// Plies counted from White's move of the start's move number, so a game
+  /// set up with Black to move reads `1... e5 2. Nf3`.
+  int get _firstPly => (start.fullMove - 1) * 2 + (start.whiteToMove ? 0 : 1);
+
+  /// The moves here as the lists write them, `1.e4 c5 2.Nf3`, then shorter
+  /// ways to, for a column with less room.
+  List<String> get shortLabels => everShorter(
+    line.length,
+    (from, to) => [
+      for (final (i, move) in line.indexed.take(to).skip(from))
+        switch (_firstPly + i) {
+          final ply when ply.isEven => '${ply ~/ 2 + 1}.$move',
+          final ply when i == from => '${ply ~/ 2 + 1}...$move',
+          _ => move,
+        },
+    ].join(' '),
+  );
+
   String get label {
     if (line.isEmpty) return 'Starting position';
-    // Plies counted from White's move of the start's move number, so a
-    // game set up with Black to move reads `1... e5 2. Nf3`.
-    final first = (start.fullMove - 1) * 2 + (start.whiteToMove ? 0 : 1);
+    final first = _firstPly;
     return [
       for (final (i, move) in line.indexed)
         switch (first + i) {
@@ -128,6 +147,11 @@ final class PlayerPosition {
   }
 }
 
+/// The linked files in which nobody is the player, and who is in them: those
+/// whose name could be the player's first, then whoever is in most games.
+/// [names] is empty when every file names them.
+typedef Strangers = ({List<String> files, List<(String, int)> names});
+
 final class PlayerCorpus {
   PlayerCorpus(
     this.games,
@@ -135,11 +159,16 @@ final class PlayerCorpus {
     this.openings, {
     required this.unmatched,
     required this.unread,
+    this.strangers = (files: const [], names: const []),
   }) : _byKey = {for (final at in positions) at.key: at};
   final List<AnalyzedGame> games;
   final OpeningIndex openings;
   final List<PlayerPosition> positions;
   final int unmatched, unread;
+
+  /// Whose games the files that do not name the player hold: one of these is
+  /// the name the player goes by there.
+  final Strangers strangers;
 
   final Map<String, PlayerPosition> _byKey;
 
@@ -201,6 +230,7 @@ PlayerCorpus buildPlayerCorpus(
   final read = <(AnalyzedGame, GameTree, String?)>[];
   final seen = <String>{};
   final known = <String, _NamesOf>{};
+  final others = _Others(names, ids);
   var unmatched = 0, unread = 0;
   for (final source in sources) {
     final game = readGame(source.text);
@@ -220,15 +250,14 @@ PlayerCorpus buildPlayerCorpus(
     );
     if (side == null) {
       unmatched++;
+      others.add(source.file.path, game.tags);
       continue;
     }
+    others.theirs.add(source.file.path);
     if (!seen.add(_identity(source, game.tags, tree))) continue;
-    final result = tagValue(game.tags, 'Result') ?? game.terminator ?? '*';
-    read.add((
-      AnalyzedGame(source, game.tags, side, result),
-      tree,
-      game.terminator,
-    ));
+    final end = game.terminator;
+    final result = tagValue(game.tags, 'Result') ?? end ?? '*';
+    read.add((AnalyzedGame(source, game.tags, side, result), tree, end));
   }
   // The newest first, as what they play now is what to prepare for; games
   // of one day, or of none, stay as their files have them.
@@ -269,7 +298,58 @@ PlayerCorpus buildPlayerCorpus(
     openings.build(),
     unmatched: unmatched,
     unread: unread,
+    strangers: others.strangers,
   );
+}
+
+/// Who is in the games that are not the player's, a file at a time.
+final class _Others {
+  _Others(this._names, this._ids);
+
+  final Set<String> _names;
+  final PlayerIds _ids;
+
+  /// The files that name the player in some game.
+  final theirs = <String>{};
+  final _files = <String, List<List<PgnHeader>>>{};
+
+  void add(String path, List<PgnHeader> tags) =>
+      (_files[path] ??= []).add(tags);
+
+  Strangers get strangers {
+    final files = [
+      for (final path in _files.keys)
+        if (!theirs.contains(path)) path,
+    ];
+    final counts = playerCounts([
+      for (final path in files)
+        for (final tags in _files[path]!)
+          [
+            // One with another FIDE ID is somebody else for certain.
+            for (final colour in const ['White', 'Black'])
+              if (_ids.fide.isEmpty ||
+                  fideIdOf(tagValue(tags, '${colour}FideId')) == null)
+                PgnTag(colour, tagValue(tags, colour) ?? ''),
+          ],
+    ]);
+    final ranked = [
+      for (final MapEntry(:key, :value) in counts.entries) (key, value),
+    ];
+    mergeSort(ranked, compare: (a, b) => _like(b.$1).compareTo(_like(a.$1)));
+    return (files: files, names: ranked);
+  }
+
+  /// How far [written] could be the player: the name with an initial, then
+  /// the same surname.
+  int _like(String written) => _likes[written] ??= _names.fold(0, (best, name) {
+    final like = matchName(name, written) != NameMatch.none
+        ? 2
+        : spellingOf(name, written).sameSurname
+        ? 1
+        : 0;
+    return like > best ? like : best;
+  });
+  final _likes = <String, int>{};
 }
 
 /// What makes a game the same one in two files: its site's id, else its

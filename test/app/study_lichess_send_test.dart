@@ -6,6 +6,7 @@ import 'package:chess_auto_prep/chess/pgn/study_lichess.dart';
 import 'package:chess_auto_prep/features/study/study_actions.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/storage/study_files.dart';
+import 'package:chess_auto_prep/ui/app_action.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -17,11 +18,10 @@ import '../support/window_fixture.dart';
 /// The end of the plane scenario: the study made offline goes to Lichess
 /// from the Study panel, and comes back to the same Lichess study after.
 void main() {
-  /// `Send to Lichess…` of the open study's own `⋯`.
+  /// `Send to Lichess` of the File menu.
   Future<void> send(WidgetTester tester) async {
-    await tester.tap(find.byTooltip('Study actions'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Send to Lichess…').last);
+    await openMenu(tester, TopMenu.file);
+    await tester.tap(find.widgetWithText(MenuItemButton, 'Send to Lichess'));
   }
 
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -187,13 +187,13 @@ void main() {
     final retry = find.widgetWithText(FilledButton, 'Send again');
     expect(tester.widget<FilledButton>(retry).onPressed, isNull);
 
-    await tester.tap(find.text('Log in to Lichess…'));
+    await tester.tap(find.text('Log in to Lichess'));
     await tester.pumpAndSettle();
     expect(lichess.loggedIn, isTrue);
     expect(lichess.created, isEmpty);
     expect(lichess.added, isEmpty);
     expect(find.text('Log in to Lichess to send a study.'), findsNothing);
-    expect(find.text('Log in to Lichess…'), findsNothing);
+    expect(find.text('Log in to Lichess'), findsNothing);
     final send = find.widgetWithText(FilledButton, 'Send 2 chapters');
     expect(tester.widget<FilledButton>(send).onPressed, isNull);
 
@@ -224,6 +224,6 @@ void main() {
     await w.pumpShell(tester);
     await w.requests.openStudy(ref);
     await tester.pumpAndSettle();
-    expect(find.text('Send to Lichess…'), findsNothing);
+    expect(find.text('Send to Lichess'), findsNothing);
   });
 }

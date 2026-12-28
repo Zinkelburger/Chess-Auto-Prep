@@ -73,7 +73,7 @@ final class _DocumentPage {
   bool get isBlank => board?.isBlank() ?? false;
 
   static KeptBoard emptyBoard() =>
-      KeptBoard(boards.analysisBoard(side: Side.white));
+      KeptBoard(board_texts.analysisBoard(side: Side.white));
 
   /// Whether this, an empty board, may be taken into any mode: not one the
   /// user asked for, nor a person's.
@@ -145,9 +145,9 @@ final class _TabWords {
   /// `Analysis`, or the first `Analysis 2` none of [pages] has.
   String boardName(Iterable<_DocumentPage> pages) {
     final taken = {for (final page in pages) _ownName(page)};
-    var name = boards.analysisBoardName;
+    var name = board_texts.analysisBoardName;
     for (var n = 2; taken.contains(name); n++) {
-      name = '${boards.analysisBoardName} $n';
+      name = '${board_texts.analysisBoardName} $n';
     }
     return name;
   }
@@ -161,6 +161,14 @@ final class _TabWords {
     if (_isViewers(page)) return _fileWays(page);
     final name = _ownName(page);
     final source = page.source;
+    // A person's games go by the person, whichever file they are in.
+    if (source != null && page.mode == Mode.players && name != page.title) {
+      return [
+        name,
+        '$name · ${page.title}',
+        '$name · ${p.basename(p.dirname(source.path))} · ${page.title}',
+      ];
+    }
     final repertoire = page.mode == Mode.repertoires && source != null
         ? p.basename(p.dirname(source.path))
         : null;
@@ -228,15 +236,22 @@ final class _TabWords {
       if (_person(page) case final person? when person != _ownName(page))
         person,
     _ownName(page),
+    if (_isPersons(page) && page.source != null && _ownName(page) != page.title)
+      page.title,
   ].join(' · ');
 
   String _ownName(_DocumentPage page) {
     if (isPuzzles(page)) return MyGamesPart.puzzles.label;
-    return _isTheirs(page) ? _person(page) ?? page.title : page.title;
+    return _isPersons(page) ? _person(page) ?? page.title : page.title;
   }
 
-  /// Whether [page] is the board a person was opened on, which goes by them:
-  /// not one made since beside it.
+  /// Whether [page] goes by the person open in Players: any file of their
+  /// games, and the board they were opened on.
+  bool _isPersons(_DocumentPage page) =>
+      page.mode == Mode.players && page.source != null || _isTheirs(page);
+
+  /// Whether [page] is the board a person was opened on: not one made since
+  /// beside it.
   bool _isTheirs(_DocumentPage page) {
     bool isBoard(_DocumentPage page) =>
         page.mode == Mode.players && page.board != null && !page.asked;

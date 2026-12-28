@@ -83,9 +83,9 @@ void main() {
     final context = await _host(tester);
     final closed = manageTournamentEngines(context, run);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Add UCI engine…'));
+    await tester.tap(find.text('Add UCI engine'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Choose file…'));
+    await tester.tap(find.text('Choose file'));
     await tester.pumpAndSettle();
     expect(find.widgetWithText(TextField, 'berserk-13'), findsOneWidget);
     expect(
@@ -125,9 +125,9 @@ void main() {
     final context = await _host(tester);
     final closed = manageTournamentEngines(context, run);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Add UCI engine…'));
+    await tester.tap(find.text('Add UCI engine'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Choose file…'));
+    await tester.tap(find.text('Choose file'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Test and save'));
     await tester.pump();
@@ -171,7 +171,7 @@ void main() {
         await tester.pumpAndSettle();
 
         Future<void> edit() async {
-          await tester.tap(find.byTooltip('Edit Club engine…'));
+          await tester.tap(find.byTooltip('Edit Club engine'));
           await tester.pumpAndSettle();
         }
 
@@ -230,7 +230,7 @@ void main() {
         unawaited(manageTournamentEngines(context, run));
         await tester.pumpAndSettle();
         await tester.tap(
-          find.byTooltip(remove ? 'Remove Club engine…' : 'Edit Club engine…'),
+          find.byTooltip(remove ? 'Remove Club engine' : 'Edit Club engine'),
         );
         await tester.pumpAndSettle();
         final other = TournamentEngine({'id': 'b', 'name': 'Added elsewhere'});
@@ -291,7 +291,7 @@ void main() {
     final context = await _host(tester);
     unawaited(manageTournamentEngines(context, run));
     await tester.pumpAndSettle();
-    for (final tip in ['Edit Club engine…', 'Remove Club engine…']) {
+    for (final tip in ['Edit Club engine', 'Remove Club engine']) {
       expect(
         tester
             .widget<IconButton>(
@@ -309,7 +309,7 @@ void main() {
       tester
           .widget<ButtonStyleButton>(
             find.ancestor(
-              of: find.text('Add UCI engine…'),
+              of: find.text('Add UCI engine'),
               matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
             ),
           )
@@ -328,7 +328,7 @@ void main() {
     final context = await _host(tester);
     unawaited(manageTournamentEngines(context, run));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Add UCI engine…'));
+    await tester.tap(find.text('Add UCI engine'));
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Club');
     final options = find.widgetWithText(
@@ -360,9 +360,9 @@ void main() {
     final context = await _host(tester);
     unawaited(manageTournamentEngines(context, run));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Add UCI engine…'));
+    await tester.tap(find.text('Add UCI engine'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Choose file…'));
+    await tester.tap(find.text('Choose file'));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.widgetWithText(TextField, 'berserk-13'),

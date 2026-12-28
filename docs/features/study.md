@@ -5,30 +5,30 @@ writes lines, annotates them, and drills them as line practice. It uses the
 shared board, move tree, engine, document session and autosave system.
 
 Code: `lib/features/study/` (`Studies` owner in `studies.dart`, renames,
-restores and deletes in `study_file_changes.dart`, `StudyPanel` with its
-toolbar's `StudyCommands` in `study_actions.dart`, the send to
-Lichess in `study_sender.dart` and `study_send_dialog.dart`),
-study training controls in `lib/features/trainer/study_training_controls.dart`,
-PGN rules in `lib/chess/pgn/study.dart`, `study_edits.dart`,
-`study_training.dart` and `study_lichess.dart`, Lichess download in
-`lib/net/lichess_studies.dart` and upload in `lib/net/lichess_study_writes.dart`,
-the shared picker in `lib/workspace/document/study_picker.dart`.
+restores and deletes in `study_file_changes.dart`, `StudyPanel`, what is done
+to a study in `study_actions.dart` (`StudyCommands`) and to a chapter in
+`study_chapter_edits.dart`, their menus in `study_menu.dart`, the send to
+Lichess in `study_sender.dart` and `study_send_dialog.dart`), study training
+controls in `lib/features/trainer/study_training_controls.dart`, PGN rules in
+`lib/chess/pgn/study.dart`, `study_edits.dart`, `study_training.dart` and
+`study_lichess.dart`, Lichess download in `lib/net/lichess_studies.dart` and
+upload in `lib/net/lichess_study_writes.dart`, the shared picker in
+`lib/workspace/document/study_picker.dart`.
 
 ## Navigate and organize
 
-The sidebar has two views. **Your studies**, with a `⋯` for **Import
-chapters…** and **Deleted studies**: `Search studies` and a `+` (**New
-study…**), then the studies; with none yet, `No studies yet.` and the filled
-**New study…**. A study: the back arrow (**Back to studies**), its name with
-the `⋯` **Study actions** and, at the end of the line, **Train** (every
-chapter), `Search chapters` and a `+` (**New chapter…**), then the chapters by
-ordinal, each with a `⋯` **Chapter actions** that shows on the open chapter
-and the row in hand.
-Chapter names have full-name tooltips, the active chapter is highlighted and
-revealed on selection, and filtering preserves the original chapter ordinals.
-Drag an ordinal to reorder when the search is empty; **Move to position…** in
-the chapter menu also supports long-distance moves without dragging. Reordering
-keeps the current chapter selected and is undoable.
+The sidebar has two views. **Your studies**: `Search studies` and a `+` (**New
+study**), then the studies; with none yet, `No studies yet.` and the filled
+**New study**. A study: the back arrow (**Back to studies**), its name and, at
+the end of the line, **Train** (every chapter), `Search chapters` and a `+`
+(**New chapter**), then the chapters by ordinal. A right click on a study or a
+chapter has what is done to that one, and the File and Study menus have it for
+the open study and the chapter on the board. Chapter names have full-name
+tooltips, the active chapter is highlighted and revealed on selection, and
+filtering preserves the original chapter ordinals. Drag an ordinal to reorder
+when the search is empty; **Move to position** in the chapter's menu and Study
+▸ **Move chapter** move one a long way without dragging. Reordering keeps the
+current chapter selected and is undoable.
 
 **New study** creates a file with one chapter. **New chapter** supports the
 initial position or the shared position editor. **PGN tags…** lists the game's
@@ -38,20 +38,29 @@ and the study's own tags and the training `LineID` are not shown. A chapter
 still called `Chapter N` takes its players' names (`White - Black`) once both
 are entered, as Lichess names an imported game. A chapter name is any one
 line of text: unlike a study's file name it may hold `:`, `?` or a final dot,
-as in `Sicilian Defense: Najdorf Variation`. The chapter menu provides
-**Rename…**, **PGN tags…**, **Set starting position…**, **Face White/Black**,
-**Move to position…**, **Move up/down**, **Copy chapter PGN**, **Clear comments,
-glyphs and shapes…**, **Clear variations…** and **Delete chapter…**. Changing a starting
-position or clearing material asks for confirmation. The last chapter cannot
-be deleted. The study menu (**Study actions**) provides **Import chapters…**,
-**Send to Lichess…**, **Rename study…**, **Export study PGN…**, **Copy study
-PGN** and **Delete study…**, plus **Retry save** when a write failed.
-A new study, an import or a rename that was not saved also says so with **Retry
-save** beside the sentence, in the status bar or the dialog that asked, whatever
-the sidebar lists; asked for another study first, it saves both. The File
-menu has **New study…**, **Open PGN file…** and, with a study open,
-**New chapter…**, **Send to Lichess…**, **Save a copy…**, **Open in PGN Viewer**
-and **Close file**.
+as in `Sicilian Defense: Najdorf Variation`. 
+A chapter's menu (right click) has **Rename**, **PGN tags**, **Set starting
+position**, **Face White/Black**, **Move to position**, **Move up/down**,
+**Copy chapter PGN**, **Add to another study** (the chapter on the board),
+**Clear chapter** and **Delete chapter**. A study with one chapter keeps it, so
+its row has no **Delete chapter** and nothing to move. Changing a starting
+position or clearing asks for confirmation; **Clear chapter** first asks
+whether it is `Comments, glyphs and shapes` or `Variations` that go. A study's
+menu in the list has **Rename study**, **Delete study** and, for the open one,
+**Copy study PGN**.
+
+The **Study** menu does the same to what is open: **Analyze game**, **Rename**
+and **Delete** (each asks which: `Chapter: Rook endings` or `Study: Endgames`),
+**PGN tags**, **Set starting position**, **Face White/Black**, **Move chapter**
+and **Clear chapter**; **Retry save** stands in the place of **Rename** when a
+write failed. With a file that is no study on the board it has **Analyze game**
+and **Add game to study**. A new study, an import or a rename that was not
+saved also says so with **Retry save** beside the sentence, in the status bar
+or the dialog that asked, whatever the sidebar lists; asked for another study
+first, it saves both. The **File** menu has **New study**, **Open PGN file**,
+**Import chapters** and **Deleted studies** and, with a study open, **Export
+study PGN**, **Copy study PGN**, **Send to Lichess** and **Open in PGN
+Viewer**. Ctrl+W or the tab's ✕ closes the study.
 
 ## Import and export
 
@@ -130,18 +139,21 @@ A move's menu includes **Comment this move**
 and **Add line to study…**, and can be opened by right-click, Shift+F10, or
 the context-menu key while its move token is focused. Move-quality glyphs and
 positional evaluations are separate groups, so choosing `±` keeps an existing
-`!`. Comments retain embedded clocks, engine values and shapes. At a move,
-visible **Quiz starts here** and **Quiz ends here** toggles control the same
-`[%tstart]` / `[%tend]` tokens as the move menu.
+`!`. Comments retain embedded clocks, engine values and shapes. With Settings ▸ Training ▸
+**Quiz markers** on (off by default), a move's menu offers **Start quiz from
+this move** and **End quiz after this move**, and the strip has **Quiz starts
+here** and **Quiz ends here**: `[%tstart]` / `[%tend]` in the move's comment.
+With it off, a move that has a marker still shows its flag, training still
+keeps to it, and the move's menu offers only **Remove quiz start** or **Remove
+quiz end**.
 
 **Game review** is the viewer's (see [pgn-viewer](pgn-viewer.md)), with
 `Annotate PGN` on, so the review's marks and lines go into the chapter.
-**Analyze all games** (Game, or the review's `Analyze all N games`)
-reviews every chapter without a review, one after another, while the user
-clicks through them.
+**Analyze all N games**, in the review, goes through every chapter without a
+review, one after another, while the user clicks through them.
 
 **Train** opens the shared trainer inside Study. Choose **This chapter**
-or **Whole study**. **Training sides…**, in the `⋯` and beside the count of
+or **Whole study**. **Training sides**, behind the gear and beside the count of
 chapters that have none, assigns each chapter's practice side,
 with **Set missing to White/Black** for bulk setup and individual overrides.
 These choices are one undoable document edit and do not flip the board.
@@ -156,19 +168,21 @@ This is line practice, not Lichess interactive-lesson authoring.
 
 ## Save and recover
 
-Edits use the shared session and autosave owner (held on Read). Save state
-appears in the edit strip; failures offer the existing retry, copy or reload paths. Save and status
+Edits use the shared session and autosave owner (held on Read). A change that
+saves says nothing; a failure is in the edit strip, with the existing retry,
+copy or reload paths. Save and status
 messages expose live-region semantics. Chapter selection is exposed semantically
 as well as visually.
 
-Deleting a study moves its PGN into `.cap-pgn-history` below the studies folder.
-**Deleted studies** is in the `⋯` of **Your studies**, also when there are none
+Deleting a study moves its PGN into `.cap-pgn-history` below the studies
+folder. **Deleted studies** is in the File menu, also when there are none
 listed; while a restore is unconfirmed it stands at the foot of the sidebar as
-**Deleted studies · restore pending**. It lists recoverable files with **Restore** and
-**Restore as…**. Name collisions never overwrite a current study. Unconfirmed
-restores retain the original operation/revision and offer **Retry save**,
-even when the source recovery file has already moved. Restoring refreshes the
-study list without taking the user away from the current document.
+**Deleted studies · restore pending**. It lists recoverable files with
+**Restore** and **Restore as…**. Name collisions never overwrite a current
+study. Unconfirmed restores retain the original operation/revision and offer
+**Retry save**, even when the source recovery file has already moved. Restoring
+refreshes the study list without taking the user away from the current
+document.
 
 Rename preserves the file's PGN bytes. Players' study links and prep files,
 and group study links, must be updated before a linked study can be renamed

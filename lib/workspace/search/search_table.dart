@@ -11,6 +11,7 @@ import '../../chess/generation/traps.dart'
     show trapMinLossCp, trapMinShare, trapRepliesAt;
 import '../../chess/opponent_model.dart';
 import '../../engines/engine_line.dart' show Centipawns;
+import '../../ui/list_row.dart';
 import '../../ui/move_notation.dart';
 import '../../ui/theme.dart';
 import '../board/preview_target.dart';
@@ -587,47 +588,49 @@ class _RowView extends StatelessWidget {
       onHover: onHover,
       onLeave: onLeave,
       onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: Space.m),
-        child: Row(
-          children: [
-            Expanded(child: _move(context, ink)),
-            if (played) _shareCell(share, muted),
-            if (replies) _reply(context, muted),
-            for (final side in sides)
-              switch (row.valueFor(side)) {
-                null => Tooltip(
-                  message:
-                      'Not among the moves the search for '
-                      '${side == Side.white ? 'White' : 'Black'} looked at',
-                  child: _Cell('–', width: searchValueWidth, style: muted),
-                ),
-                // An unexpanded move is worth only what the engine says;
-                // the search's own value is not in yet.
-                (searched: false, score: _) => Tooltip(
-                  message: 'The search has not looked past this move yet',
-                  child: _Cell('…', width: searchValueWidth, style: muted),
-                ),
-                (score: null, searched: true) => _unscored(muted),
-                (:final score?, searched: true) => _Cell(
-                  scoreText(score),
-                  width: searchValueWidth,
-                  style: ink,
-                ),
-              },
-            if (engine)
-              switch (row.engineCp) {
-                null => _unscored(muted),
-                final cp => Tooltip(
-                  message: _engineTip(cp),
-                  child: _Cell(
-                    _engineText(cp),
-                    width: searchValueWidth,
-                    style: muted,
+      child: RowLine(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: Space.m),
+          child: Row(
+            children: [
+              Expanded(child: _move(context, ink)),
+              if (played) _shareCell(share, muted),
+              if (replies) _reply(context, muted),
+              for (final side in sides)
+                switch (row.valueFor(side)) {
+                  null => Tooltip(
+                    message:
+                        'Not among the moves the search for '
+                        '${side == Side.white ? 'White' : 'Black'} looked at',
+                    child: _Cell('–', width: searchValueWidth, style: muted),
                   ),
-                ),
-              },
-          ],
+                  // An unexpanded move is worth only what the engine says;
+                  // the search's own value is not in yet.
+                  (searched: false, score: _) => Tooltip(
+                    message: 'The search has not looked past this move yet',
+                    child: _Cell('…', width: searchValueWidth, style: muted),
+                  ),
+                  (score: null, searched: true) => _unscored(muted),
+                  (:final score?, searched: true) => _Cell(
+                    scoreText(score),
+                    width: searchValueWidth,
+                    style: ink,
+                  ),
+                },
+              if (engine)
+                switch (row.engineCp) {
+                  null => _unscored(muted),
+                  final cp => Tooltip(
+                    message: _engineTip(cp),
+                    child: _Cell(
+                      _engineText(cp),
+                      width: searchValueWidth,
+                      style: muted,
+                    ),
+                  ),
+                },
+            ],
+          ),
         ),
       ),
     );

@@ -65,12 +65,12 @@ class _ScreenState extends State<TournamentsScreen> {
                     ? null
                     : () => unawaited(_new()),
                 icon: const Icon(AppIcons.add, size: IconSize.action),
-                label: const Text('New tournament…'),
+                label: const Text('New tournament'),
               ),
               TextButton(
                 onPressed: () =>
                     unawaited(manageTournamentEngines(context, run)),
-                child: const Text('Engines…'),
+                child: const Text('Engines'),
               ),
               if (run.running)
                 OutlinedButton.icon(
@@ -201,11 +201,11 @@ class _ScreenState extends State<TournamentsScreen> {
             Expanded(child: Text(t.config.name, style: text.titleMedium)),
             TextButton(
               onPressed: idle ? () => unawaited(_new(t.config)) : null,
-              child: const Text('Run again…'),
+              child: const Text('Run again'),
             ),
             ToolButton(
               icon: AppIcons.delete,
-              tooltip: 'Delete tournament…',
+              tooltip: 'Delete tournament',
               onPressed: idle ? () => unawaited(_remove(t)) : null,
             ),
           ],
@@ -275,6 +275,7 @@ class _ScreenState extends State<TournamentsScreen> {
   /// One game, opened by a click anywhere on it, its last position included.
   Widget _game(Tournament t, TournamentGame g, String? fen) => ListRow(
     height: null,
+    line: fen == null,
     padding: const EdgeInsets.symmetric(horizontal: Space.l),
     onTap: () => widget.open(t, g.index),
     child: Row(
@@ -347,7 +348,7 @@ String _ending(String reason) => switch (reason) {
 };
 
 /// The setup for a tournament, then its run: from the page's button, its
-/// `Run again…` with the last one's settings, or the File menu.
+/// `Run again` with the last one's settings, or the File menu.
 Future<void> newTournament(
   BuildContext context,
   TournamentRun run,

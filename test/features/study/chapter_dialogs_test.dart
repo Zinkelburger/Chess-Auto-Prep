@@ -1,11 +1,13 @@
 // The chapter tag editor: a tag the study writes for itself, or keeps out
 // of sight, cannot be typed in by hand.
 
+import 'package:chess_auto_prep/features/study/study_chapter_list.dart';
 import 'package:chess_auto_prep/features/study/study_panel.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/menus.dart';
 import '../../support/status_host.dart';
 import '../../support/study_fixture.dart';
 
@@ -31,9 +33,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Chapter actions').first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('PGN tags…'));
+    await openRowMenu(tester, find.byType(ChapterRow).first);
+    await tester.tap(find.text('PGN tags'));
     await tester.pumpAndSettle();
   }
 

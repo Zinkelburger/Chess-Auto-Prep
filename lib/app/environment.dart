@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 
 import '../chess/bughouse/hivemind_options.dart';
+import '../chess/players/found_player.dart';
 import '../chess/tournament/config.dart';
 import '../diagnostics/log.dart';
 import '../engines/analysis_launch.dart';
@@ -23,8 +24,10 @@ import '../net/lichess_login.dart';
 import '../net/lichess_studies.dart';
 import '../net/lichess_study_writes.dart';
 import '../net/player_ratings.dart';
+import '../net/player_search.dart';
 import '../net/recent_games.dart';
 import '../net/remote_queue.dart';
+import '../storage/analysis_boards.dart';
 import '../storage/audit_store.dart';
 import '../storage/backup_history.dart';
 import '../storage/book_file.dart';
@@ -152,10 +155,12 @@ final class AppEnvironment {
     PlayerReports? playerReports,
     this.openingBook = _noOpeningBook,
     this.playerRating,
+    this.findPlayers,
     this.exportText,
     this.exportPgn,
     this.viewerPlaces,
     this.viewerDrafts,
+    this.analysisBoards,
     required this.setFullScreen,
     required this.bughouse,
     this.updates,
@@ -315,10 +320,12 @@ final class AppEnvironment {
         Directory(p.join(support.path, 'player-reports')),
       ),
       playerRating: PlayerRatings(client).lookup,
+      findPlayers: PlayerSearch(client).find,
       exportText: saveTextExport,
       exportPgn: const PgnExport(),
       viewerPlaces: PreferencesViewerPlaces(documents: documents),
       viewerDrafts: ViewerDraftFiles(support, documents: documents),
+      analysisBoards: AnalysisBoardFiles(support),
       openingBook: _bundledOpeningBook,
       setFullScreen: setWindowFullScreen,
       bughouse: (
@@ -367,6 +374,9 @@ final class AppEnvironment {
   /// Where unsaved viewer edits are kept against a crash; none in a test
   /// that does not ask for them.
   final ViewerDrafts? viewerDrafts;
+
+  /// Where the analysis boards wait for the next launch; null keeps none.
+  final AnalysisBoards? analysisBoards;
 
   /// The file dialogs of Repertoires' import and of the PGN Viewer.
   final PgnFilePicker libraryPicker;
@@ -453,6 +463,10 @@ final class AppEnvironment {
   /// The text of each volume of the bundled opening book; none in a test.
   final Future<List<String>> Function() openingBook;
   final Future<PlayerRating> Function(String id)? playerRating;
+
+  /// Who a typed name could be at US Chess and FIDE; null in a test that
+  /// asks nobody.
+  final Stream<PlayersFound> Function(String typed)? findPlayers;
 
   /// Keeps a fill's search tree beside its chapter.
   final TreeKeeper keepTree;

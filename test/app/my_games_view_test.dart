@@ -74,7 +74,10 @@ void main() {
     final custom = w.tactics.puzzles.singleWhere(
       (puzzle) => puzzle.fen.value.startsWith('rnbqkbnr/pppppppp/8/8/3P4'),
     );
-    tester.widget<PuzzleList>(find.byType(PuzzleList)).onOpenGame(custom);
+    tester
+        .widget<PuzzleList>(find.byType(PuzzleList))
+        .actions
+        .onOpenGame(custom);
     await tester.pumpAndSettle();
     expect(w.session.isScratch, isTrue, reason: 'a new analysis board');
     expect(w.session.cursor.value.isRoot, isTrue, reason: 'at the puzzle');
@@ -104,7 +107,10 @@ void main() {
     final puzzle = w.tactics.puzzles.singleWhere(
       (puzzle) => puzzle.fen.value.startsWith('8/8/8/4k3'),
     );
-    tester.widget<PuzzleList>(find.byType(PuzzleList)).onOpenGame(puzzle);
+    tester
+        .widget<PuzzleList>(find.byType(PuzzleList))
+        .actions
+        .onOpenGame(puzzle);
     await tester.pumpAndSettle();
     expect(w.session.isScratch, isTrue);
     expect(w.session.tree?.children.single.san, 'e4');

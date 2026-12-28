@@ -44,7 +44,7 @@ void main() {
           // The window closed between the study being made and its link.
           Sitting(Profile.games, [
             Open(Mode.players, 'p3'),
-            On(Pick.tap, 'New prep study'),
+            On(Pick.tap, 'Prep study'),
           ], hurried: true),
           // A menu opened as the Explorer comes up in its tab.
           Sitting(Profile.players, [
@@ -63,7 +63,7 @@ void main() {
           // A move played while the lines' new chapter was being made.
           Sitting(Profile.repertoire, [
             On(Pick.rightTap, 'Actions', 2),
-            On(Pick.tap, 'Move to chapter…'),
+            On(Pick.tap, 'Move to chapter'),
             Type('Elsewhere', 0, true),
             Move('f7f6'),
           ], hurried: true),

@@ -1,4 +1,5 @@
 import 'package:chess_auto_prep/chess/players/player.dart';
+import 'package:chess_auto_prep/features/my_games/puzzle_actions.dart';
 import 'package:chess_auto_prep/features/my_games/puzzle_list.dart';
 import 'package:chess_auto_prep/features/players/analysis_panel.dart';
 import 'package:chess_auto_prep/features/players/player_analysis.dart';
@@ -68,10 +69,14 @@ void main() {
         set: w.tactics,
         trainer: w.trainer,
         myGames: w.myGames,
-        sources: w.parts.training.sources,
+        actions: PuzzleActions(
+          set: w.tactics,
+          trainer: w.trainer,
+          sources: w.parts.training.sources,
+          onOpenGame: (_) {},
+          onAddToStudy: (_) {},
+        ),
         onPlay: (_) {},
-        onOpenGame: (_) {},
-        onAddToStudy: (_) {},
       ),
     );
     expect(find.text('1... f6?'), findsOneWidget);
@@ -85,10 +90,9 @@ void main() {
         players: w.parts.players.directory,
         person: personActions(w),
         onOpen: (_) {},
+        onAdded: (_) {},
         onGroupStudy: (_) {},
         onTrainGroup: (_) {},
-        onExport: (_) {},
-        onCopy: (_) {},
       ),
     );
     expect(find.text('Alex'), findsOneWidget);
@@ -133,6 +137,7 @@ void main() {
         onMasterGames: (_) {},
         onDownload: (_) {},
         onBack: () {},
+        onAbout: () {},
       ),
     );
     expect(find.text('Bob'), findsOneWidget);
@@ -153,14 +158,14 @@ void main() {
         onAddLine: (_) {},
         onTrain: (_) {},
         onBooks: () {},
-        onGames: (_) => (label: 'Get games…', run: () {}),
+        onGames: (_) => (label: 'Get games', run: () {}),
       ),
     );
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 20)),
     );
     await tester.pumpAndSettle();
-    expect(find.text('2 games as White · 1 gap'), findsOneWidget);
+    expect(find.text('2 games · 1 gap'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

@@ -1,5 +1,5 @@
-// More of the column of the person open: the player's menu offers Get games
-// only for a player with an account, the search box keeps what is typed, a
+// More of the column of the person open: Get games is offered only for a
+// player with an account, the search box keeps what is typed, a
 // position row opens the first game that reached it, and the list switch
 // lights the list shown.
 import 'package:chess_auto_prep/chess/players/player.dart';
@@ -9,7 +9,6 @@ import 'package:chess_auto_prep/features/players/player_games.dart';
 import 'package:chess_auto_prep/storage/document_ref.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/ui/choice_field.dart';
-import 'package:chess_auto_prep/ui/menu_entry.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -64,23 +63,12 @@ void main() {
             onMasterGames: (_) {},
             onDownload: (_) {},
             onBack: () {},
+            onAbout: () {},
           ),
         ),
       ),
     );
     await tester.pump();
-  }
-
-  Future<List<String>> menu(WidgetTester tester) async {
-    await tester.tap(find.byTooltip('Player actions'));
-    await tester.pumpAndSettle();
-    final labels = [
-      for (final entry in tester.widgetList<MenuEntry>(find.byType(MenuEntry)))
-        entry.label,
-    ];
-    await tester.tap(find.byTooltip('Player actions'));
-    await tester.pumpAndSettle();
-    return labels;
   }
 
   testWidgets('Get games is offered for a player with an account only', (
@@ -91,19 +79,13 @@ void main() {
     };
     await choose(tester, Player.create('Alex').edited(files));
     await show(tester);
-    expect(await menu(tester), [
-      'Edit player…',
-      'Add PGN…',
-      'Add master games…',
-      'Refresh',
-      'Remove player…',
-    ]);
+    expect(find.byTooltip('Get games'), findsNothing);
     await choose(
       tester,
       Player.create('Alex').edited({...files, 'lichess': 'alexk'}),
     );
     await show(tester);
-    expect(await menu(tester), contains('Get games…'));
+    expect(find.byTooltip('Get games'), findsOneWidget);
   });
 
   testWidgets('the search box keeps what is typed', (tester) async {
@@ -121,7 +103,7 @@ void main() {
       tester.widget<TextField>(find.byType(TextField)).controller!.text,
       'Cy',
     );
-    expect(find.text('1 game'), findsOneWidget);
+    expect(find.text('1 of 2 games'), findsOneWidget);
   });
 
   testWidgets('a position reached in several games opens the first of them', (
@@ -134,7 +116,7 @@ void main() {
       }),
     );
     await show(tester);
-    await tester.tap(find.text('1. e4'));
+    await tester.tap(find.text('1.e4'));
     expect(opened.single.$1, 0);
     expect(opened.single.$2!.count, 2);
   });
@@ -148,7 +130,7 @@ void main() {
       }),
     );
     await show(tester);
-    await tester.tap(find.text('Filters'));
+    await tester.tap(find.byTooltip('Filters'));
     await tester.pump();
     ChoiceField field() => tester.widget<ChoiceField>(find.byType(ChoiceField));
     expect(field().text, 'All dates');
@@ -173,20 +155,20 @@ void main() {
       }),
     );
     await show(tester);
-    await tester.tap(find.text('Filters'));
+    await tester.tap(find.byTooltip('Filters'));
     await tester.pump();
     for (final label in ['Minimum games', 'From move']) {
       await tester.tap(find.byTooltip('Increase $label'));
       await tester.pump();
     }
     expect((analysis().minGames, analysis().fromMove), (2, 2));
-    expect(find.text('Filters (2)'), findsOneWidget);
+    expect(find.byTooltip('Filters (2)'), findsOneWidget);
     for (final label in ['Minimum games', 'From move']) {
       await tester.tap(find.byTooltip('Decrease $label'));
       await tester.pump();
     }
     expect((analysis().minGames, analysis().fromMove), (1, 1));
-    expect(find.text('Filters'), findsOneWidget);
+    expect(find.byTooltip('Filters'), findsOneWidget);
   });
 
   testWidgets('once positions have evaluations, the table sorts by them and '
@@ -203,7 +185,7 @@ void main() {
     await show(tester);
     expect(tester.takeException(), isNull);
     expect(find.text('Eval'), findsOneWidget);
-    expect(find.textContaining('+0.35'), findsOneWidget);
+    expect(find.text('+0.35'), findsOneWidget);
     await tester.tap(find.byTooltip('Most played first'));
     await tester.pump();
     expect(analysis().order, PositionOrder.frequent);

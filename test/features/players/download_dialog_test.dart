@@ -55,7 +55,7 @@ void main() {
       },
     });
     await open(tester, player);
-    expect(find.text('Get Alex’s games'), findsOneWidget);
+    expect(find.text('Get games'), findsNWidgets(2));
     expect(find.text('Lichess alex'), findsOneWidget);
     expect(find.text('Months'), findsOneWidget);
     expect(find.text('3'), findsOneWidget);

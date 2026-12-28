@@ -171,10 +171,10 @@ final class WorkspaceRequests extends ChangeNotifier {
   bool get editingBooks => _editingBooks;
   bool _editingBooks = false;
 
-  /// Counts the times the opening books were asked for, so the list column
-  /// comes out for them each time.
-  int get booksAsked => _booksAsked;
-  int _booksAsked = 0;
+  /// Counts the times something in the list of Repertoires was asked for, so
+  /// the list column comes out for it each time.
+  int get listAsked => _listAsked;
+  int _listAsked = 0;
 
   /// Whether the last run's file is still on its way to the board. What the
   /// trainer was left on does not follow it.
@@ -320,6 +320,7 @@ final class WorkspaceRequests extends ChangeNotifier {
           ? Mode.puzzlesName
           : _mode.boardName,
       path: source?.path,
+      board: onPage ? null : documents.boardUp,
       section: source?.section,
       game: source == null ? null : _session.game,
       player: _opened[Mode.players],
@@ -363,6 +364,7 @@ final class WorkspaceRequests extends ChangeNotifier {
 
   Future<void> _resumeFile(SavedPlace place, Mode mode) async {
     if (onPage) return documents.startBehind();
+    if (place.board case final id?) return documents.startOn(id, mode);
     final path = place.path;
     if (path == null) return documents.startEmpty(mode);
     final ticket = _nextRequest(mode);
@@ -393,15 +395,16 @@ final class WorkspaceRequests extends ChangeNotifier {
   void editBooks() {
     if (_disposed) return;
     if (_books.chosen case final chosen?) _books.edit(chosen);
-    _booksAsked++;
+    _listAsked++;
     _editingBooks = true;
     if (_mode == Mode.repertoires) notifyListeners();
     switchTo(Mode.repertoires);
   }
 
-  /// The repertoires back in their list, from the opening books.
+  /// The repertoires in their list, in place of the opening books.
   void closeBooks() {
-    if (_disposed || !_editingBooks) return;
+    if (_disposed) return;
+    _listAsked++;
     _editingBooks = false;
     notifyListeners();
   }
@@ -768,7 +771,7 @@ final class WorkspaceRequests extends ChangeNotifier {
     (ticket) => _inViewer(ticket, study, game: game),
   );
 
-  /// Ctrl+O and `Open PGN file…` are one door whose other side depends on
+  /// Ctrl+O and `Open PGN file` are one door whose other side depends on
   /// the mode: in Repertoires a file becomes a repertoire, everywhere else
   /// it is read in the viewer.
   Future<RequestResult> openPgnFile() =>

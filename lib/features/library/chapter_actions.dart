@@ -4,8 +4,8 @@ import '../../storage/chapter_files.dart';
 import '../../ui/app_icons.dart';
 import '../../ui/choice_dialog.dart';
 import '../../ui/confirm_dialog.dart';
+import '../../ui/menu_entry.dart';
 import '../../ui/name_dialog.dart';
-import '../../ui/row_actions.dart';
 import 'backup_history_dialog.dart';
 import 'library.dart';
 import 'library_messages.dart';
@@ -24,20 +24,20 @@ List<Widget> chapterActions(
   required ValueChanged<ChapterRef> onRestored,
 }) => [
   rowAction(
-    'Rename…',
-    () => _rename(context, library, chapter),
+    'Rename',
+    () => renameChapterFile(context, library, chapter),
     busy: library.busy,
     icon: AppIcons.edit,
   ),
   rowAction(
-    'Move to…',
-    () => _move(context, library, chapter),
+    'Move to',
+    () => moveChapterFile(context, library, chapter),
     busy: library.busy,
   ),
   ?chapterHistory(context, library, chapter, onRestored: onRestored),
   rowAction(
-    'Delete…',
-    () => _delete(context, library, chapter),
+    'Delete',
+    () => deleteChapterFile(context, library, chapter),
     busy: library.busy,
     icon: AppIcons.delete,
   ),
@@ -53,13 +53,13 @@ Widget? chapterHistory(
 }) => library.backupHistory == null
     ? null
     : rowAction(
-        'Version history…',
-        () => _history(context, library, chapter, onRestored),
+        'Version history',
+        () => showChapterHistory(context, library, chapter, onRestored),
         busy: library.busy,
         icon: AppIcons.history,
       );
 
-Future<void> _rename(
+Future<void> renameChapterFile(
   BuildContext context,
   Library library,
   ChapterRef chapter,
@@ -84,7 +84,7 @@ Future<void> _rename(
 
 /// The repertoires this chapter is not already in, picked from a searchable
 /// list rather than a menu of every one of them.
-Future<void> _move(
+Future<void> moveChapterFile(
   BuildContext context,
   Library library,
   ChapterRef chapter,
@@ -111,7 +111,7 @@ Future<void> _move(
   );
 }
 
-Future<void> _delete(
+Future<void> deleteChapterFile(
   BuildContext context,
   Library library,
   ChapterRef chapter,
@@ -137,7 +137,7 @@ Future<void> _delete(
   );
 }
 
-Future<void> _history(
+Future<void> showChapterHistory(
   BuildContext context,
   Library library,
   ChapterRef chapter,

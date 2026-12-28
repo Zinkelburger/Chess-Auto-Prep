@@ -1,7 +1,7 @@
+import 'package:chess_auto_prep/ui/app_menu.dart';
 import 'package:chess_auto_prep/ui/choice_field.dart';
 import 'package:chess_auto_prep/ui/dialog_focus.dart';
 import 'package:chess_auto_prep/ui/menu_entry.dart';
-import 'package:chess_auto_prep/ui/row_actions.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -16,11 +16,13 @@ void main() {
     reached.clear();
   });
 
-  Widget row() => RowActions(
+  Widget button() => AppMenu(
     children: [
       MenuEntry('Rename', () => picked.add('Rename')),
       MenuEntry('Delete', () => picked.add('Delete')),
     ],
+    builder: (_, menu, _) =>
+        TextButton(onPressed: menu.open, child: const Text('File')),
   );
 
   /// A window that notes every key reaching it.
@@ -49,8 +51,8 @@ void main() {
   testWidgets('the arrows walk an open menu and Enter picks a row', (
     tester,
   ) async {
-    await window(tester, row());
-    await tester.tap(find.byType(RowActions));
+    await window(tester, button());
+    await tester.tap(find.text('File'));
     await tester.pumpAndSettle();
     await key(tester, LogicalKeyboardKey.keyF);
     await key(tester, LogicalKeyboardKey.arrowDown);
@@ -67,10 +69,10 @@ void main() {
     await window(tester, const SizedBox());
     showDialog<void>(
       context: tester.element(find.byType(TextField)),
-      builder: (_) => AlertDialog(content: row()),
+      builder: (_) => AlertDialog(content: button()),
     ).ignore();
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(RowActions));
+    await tester.tap(find.text('File'));
     await tester.pumpAndSettle();
     expect(find.text('Rename'), findsOneWidget);
     await key(tester, LogicalKeyboardKey.escape);

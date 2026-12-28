@@ -407,7 +407,7 @@ class _UnsavedWordsDialog extends StatelessWidget {
           ),
           FilledButton(
             onPressed: () => answer(DraftChoice.saveACopy),
-            child: const Text('Save a copy…'),
+            child: const Text('Save a copy'),
           ),
         ] else
           FilledButton(

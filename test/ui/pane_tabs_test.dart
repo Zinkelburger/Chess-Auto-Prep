@@ -268,51 +268,160 @@ void main() {
     ];
     final every = [for (var i = 1; i <= 8; i++) 't$i'];
 
-    testWidgets('a full row shows whole tabs, the one that is up among them, '
-        'and says how many more there are', (tester) async {
+    Finder title(int n) => find.text('Tab number $n').hitTestable();
+    final left = find.byTooltip('Tabs to the left');
+    final right = find.byTooltip('Tabs to the right');
+    bool on(WidgetTester tester, Finder arrow) =>
+        tester
+            .widget<IconButton>(
+              find.ancestor(of: arrow, matching: find.byType(IconButton)),
+            )
+            .onPressed !=
+        null;
+
+    testWidgets('tabs stand side by side with no gap, and the add button '
+        'right after the last', (tester) async {
+      await strip(
+        tester,
+        PaneTabs(many.sublist(0, 3), open: every, selected: 't2'),
+        width: 700,
+        onAdd: () {},
+      );
+      Rect at(int n) => tester.getRect(find.byKey(ValueKey('t$n')));
+      expect(at(1).left, 0);
+      expect(at(2).left, at(1).right);
+      expect(at(3).left, at(2).right);
+      expect(
+        tester.getRect(find.byTooltip('New analysis board')).left,
+        closeTo(at(3).right, Space.s),
+      );
+      expect(left, findsNothing);
+      expect(right, findsNothing);
+    });
+
+    testWidgets('a row too full for them scrolls by its arrows, each off when '
+        'it can go no further', (tester) async {
       await tester.runAsync(loadAppFonts);
       final tabs = PaneTabs(many, open: every);
-      await strip(tester, tabs, width: 700);
-      expect(find.text('Tab number 1'), findsOneWidget);
-      expect(find.text('Tab number 8'), findsNothing);
-      expect(find.byTooltip('4 more tabs'), findsOneWidget);
-      tabs.show('t8');
-      await tester.pumpAndSettle();
-      final row = tester.getRect(find.byType(PaneTabStrip<String>));
-      final up = tester.getRect(find.text('Tab number 8'));
-      expect(row.contains(up.topLeft) && row.contains(up.bottomRight), isTrue);
-      expect(find.text('Tab number 1'), findsNothing);
-      await tester.tap(find.byTooltip('4 more tabs'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(MenuItemButton, 'Tab number 2'));
-      await tester.pumpAndSettle();
-      expect(tabs.selected, 't2');
-      expect(find.text('Tab number 2'), findsOneWidget);
+      await strip(tester, tabs, onAdd: () {});
+      expect(title(1), findsOneWidget);
+      expect(title(8), findsNothing);
+      expect(on(tester, left), isFalse);
+      expect(on(tester, right), isTrue);
+      final place = tester.getRect(right);
+      for (var i = 0; i < 4 && on(tester, right); i++) {
+        await tester.tap(right);
+        await tester.pumpAndSettle();
+      }
+      expect(title(8), findsOneWidget);
+      expect(title(1), findsNothing);
+      expect(on(tester, left), isTrue);
+      expect(on(tester, right), isFalse);
+      expect(tester.getRect(right), place);
+      expect(tabs.selected, 't1', reason: 'looking at tabs picks none');
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets(
-      'document tabs give way to the one that is up before any goes',
-      (tester) async {
-        await tester.runAsync(loadAppFonts);
-        final tabs = PaneTabs(many.sublist(0, 4), open: every, selected: 't3');
-        await strip(tester, tabs, width: 480, leastWidth: 112);
-        expect(find.text('Tab number 3'), findsOneWidget);
-        expect(find.text('Tab number 1'), findsOneWidget);
-        expect(find.byTooltip('Viewer · Tab number 1'), findsOneWidget);
-        expect(find.byTooltip('1 more tab'), findsNothing);
-        expect(tester.takeException(), isNull);
-      },
-    );
+    testWidgets('the wheel turns a full row, up and down and sideways, and so '
+        'does the trackpad', (tester) async {
+      await tester.runAsync(loadAppFonts);
+      await strip(tester, PaneTabs(many, open: every));
+      final mouse = TestPointer(1, PointerDeviceKind.mouse)
+        ..hover(tester.getCenter(find.byType(PaneTabStrip<String>)));
+      Future<void> wheel(Offset by) async {
+        await tester.sendEventToBinding(mouse.scroll(by));
+        await tester.pumpAndSettle();
+      }
 
-    testWidgets('with larger text the row shows fewer tabs rather than less '
-        'of each name', (tester) async {
+      await wheel(const Offset(0, 2000));
+      expect(title(8), findsOneWidget);
+      await wheel(const Offset(0, -2000));
+      expect(title(1), findsOneWidget);
+      await wheel(const Offset(2000, 0));
+      expect(title(8), findsOneWidget);
+      final pad = await tester.createGesture(kind: PointerDeviceKind.trackpad);
+      final at = tester.getCenter(find.byType(PaneTabStrip<String>));
+      await pad.panZoomStart(at);
+      await pad.panZoomUpdate(at, pan: const Offset(0, 2000));
+      await pad.panZoomEnd();
+      await tester.pumpAndSettle();
+      expect(title(1), findsOneWidget);
+    });
+
+    testWidgets('the tab that comes up is brought into sight, and stays where '
+        'the user then scrolls it', (tester) async {
+      await tester.runAsync(loadAppFonts);
+      final tabs = PaneTabs(many, open: every);
+      await strip(tester, tabs);
+      tabs.show('t8');
+      await tester.pumpAndSettle();
+      final row = tester.getRect(find.byKey(const ValueKey('tabs in sight')));
+      final up = tester.getRect(find.byKey(const ValueKey('t8')));
+      expect(up.right, lessThanOrEqualTo(row.right));
+      expect(up.left, greaterThanOrEqualTo(row.left));
+      await tester.tap(left);
+      await tester.pumpAndSettle();
+      expect(title(8), findsNothing);
+      tabs.put(const PaneTab('t3', 'Renamed'));
+      await tester.pumpAndSettle();
+      expect(title(8), findsNothing);
+      tabs.show('t1');
+      await tester.pumpAndSettle();
+      expect(title(1), findsOneWidget);
+    });
+
+    testWidgets('document tabs all give way before the row scrolls, and '
+        'picking one moves none', (tester) async {
+      await tester.runAsync(loadAppFonts);
+      final tabs = PaneTabs(many.sublist(0, 4), open: every, selected: 't3');
+      await strip(tester, tabs, width: 460, leastWidth: 112);
+      List<Rect> places() => [
+        for (var n = 1; n <= 4; n++)
+          tester.getRect(find.byKey(ValueKey('t$n'))),
+      ];
+      final before = places();
+      expect(before.last.right, lessThanOrEqualTo(460));
+      expect(find.byTooltip('Viewer · Tab number 1'), findsOneWidget);
+      expect(left, findsNothing);
+      tabs.show('t1');
+      await tester.pumpAndSettle();
+      expect(places(), before);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('with larger text the row scrolls rather than say less of '
+        'each name', (tester) async {
       await tester.runAsync(loadAppFonts);
       final tabs = PaneTabs(many.sublist(0, 4), open: every, selected: 't3');
       await strip(tester, tabs, width: 480, leastWidth: 112, textScale: 1.5);
-      expect(find.text('Tab number 3'), findsOneWidget);
-      expect(find.byTooltip(RegExp('more tab')), findsOneWidget);
+      expect(title(3), findsOneWidget);
+      expect(right, findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('unsaved changes are a dot until the pointer is on the tab, '
+        'which then has its close button', (tester) async {
+      final tabs = PaneTabs(
+        const [
+          PaneTab('kept', 'Kept'),
+          PaneTab('held', 'Held', hint: 'Viewer · Held', unsaved: true),
+        ],
+        open: ['kept', 'held'],
+      );
+      await strip(tester, tabs);
+      final width = tester.getSize(find.byKey(const ValueKey('held'))).width;
+      expect(find.byIcon(Icons.close), findsOneWidget);
+      expect(find.byTooltip('Viewer · Held\nUnsaved changes'), findsOneWidget);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer();
+      await mouse.moveTo(tester.getCenter(find.text('Held')));
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.close), findsNWidgets(2));
+      expect(tester.getSize(find.byKey(const ValueKey('held'))).width, width);
+      await tester.tap(find.byTooltip('Close Held'));
+      await tester.pumpAndSettle();
+      expect(tabs.open, ['kept']);
+      await mouse.removePointer();
     });
 
     testWidgets('a long name is cut to the widest a tab gets, and says the '

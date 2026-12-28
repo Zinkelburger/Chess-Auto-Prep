@@ -301,7 +301,7 @@ void main() {
       w.session.cursor.forward();
       await tester.pumpAndSettle();
       final here = w.session.cursor.fen;
-      await chooseAction(tester, TopMenu.board, 'Edit position…');
+      await chooseAction(tester, TopMenu.board, 'Edit position');
       expect(find.text('Edit position'), findsOneWidget);
       final field = find.widgetWithText(TextField, 'FEN');
       expect(tester.widget<TextField>(field).controller!.text, here.value);
@@ -317,7 +317,7 @@ void main() {
 
     testWidgets('Cancel leaves the board as it was', (tester) async {
       await openKid(tester);
-      await chooseAction(tester, TopMenu.board, 'Edit position…');
+      await chooseAction(tester, TopMenu.board, 'Edit position');
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
       expect(w.session.source, kidMain);
@@ -372,6 +372,8 @@ void main() {
     expect(w.session.cursor.currentMove?.san, 'd4');
     final side = w.session.orientation;
     await key(tester, LogicalKeyboardKey.keyF);
+    // It may have been the first letter of a move.
+    await tester.pump(const Duration(milliseconds: 500));
     expect(w.session.orientation, isNot(side));
   });
 

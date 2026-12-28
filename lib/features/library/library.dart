@@ -161,6 +161,16 @@ final class Library extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Whether the chapters deleted are listed in place of the repertoires.
+  bool get listsDeleted => _listsDeleted;
+  bool _listsDeleted = false;
+
+  void listDeleted(bool on) {
+    if (on == _listsDeleted) return;
+    _listsDeleted = on;
+    notifyListeners();
+  }
+
   /// Reads the folders again. A refresh overtaken by a newer one discards its
   /// answer, so the list never goes back in time. A list already on screen
   /// stays there while the new one is read: a change the user just made

@@ -56,12 +56,12 @@ final class DocumentSession extends ChangeNotifier {
   late final _analysis = _AnalysisPages(this);
   late final externalEdits = ExternalDocumentEdits(this);
 
-  /// The persisted input behind the shown draft; training must retain this
-  /// native observation rather than adopt whichever file later has its path.
+  /// What the shown draft was read from: training keeps to it, not its path.
   Revision? get persistedRevision => _saver.revision;
   Revision? get trainingSourceRevision => _saver.trainingSourceRevision;
   store.Receipt? get persistedChange => _saver.lastReceipt;
   Listenable get persistedChanges => _saver;
+  SaveState get saveState => _saver.state;
 
   /// Active chapter and optional file/section projection, replaced atomically.
   ({Chapter chapter, SectionView? view})? _shown;

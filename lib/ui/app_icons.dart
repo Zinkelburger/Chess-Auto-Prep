@@ -63,12 +63,8 @@ abstract final class AppIcons {
   static const tick = Icons.check;
   static const modeMenu = Icons.menu;
 
-  /// A row's `⋯` menu.
-  static const more = Icons.more_horiz;
   static const hideList = Icons.keyboard_double_arrow_left;
   static const showList = Icons.keyboard_double_arrow_right;
-
-  static const newPane = Icons.horizontal_split_outlined;
 
   // Lists, folds and order.
 

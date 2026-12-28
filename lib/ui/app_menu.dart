@@ -3,7 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-/// A button and the menu it opens: the top bar's, a row's `⋯`, a pane's `+`.
+/// A menu and what opens it: a button of the top bar, a pane's `+`, a row of a
+/// list under a right click.
 ///
 /// Flutter's [MenuAnchor] leaves the focus where it was when it is opened
 /// with the mouse, so the keys went on to the board beneath: Escape left the
@@ -89,8 +90,7 @@ class _AppMenuState extends State<AppMenu> {
   void _closed() {
     FocusManager.instance.removeListener(_moved);
     // Given back while the rows are still there: a focus that goes with them
-    // is not told to what is around the menu, and the list row it ends would
-    // stay lit as the one the keyboard is on.
+    // is not told to what is around the menu.
     final row = _first.currentContext;
     if (mounted && row != null && row.mounted) {
       final menu = FocusScope.of(row, createDependency: false);

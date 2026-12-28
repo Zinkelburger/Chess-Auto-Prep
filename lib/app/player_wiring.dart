@@ -50,6 +50,7 @@ final class PlayerModes {
       env.players,
       env.pendingWrites,
       lookupRating: env.playerRating,
+      findPlayers: env.findPlayers,
     );
     analysis = PlayerAnalysis(
       documents: env.store,
@@ -115,6 +116,10 @@ final class PlayerModes {
   );
   bool _disposed = false;
 
+  /// The id of somebody added just now, whose games are fetched as they are
+  /// opened.
+  String? _added;
+
   /// The player under analysis as the directory has them now: what is
   /// edited is what the next reload, download or retry uses, and a new
   /// account, name, ID or file reads the open person's games again.
@@ -154,7 +159,12 @@ final class PlayerModes {
     }
     if (requests.mode != Mode.players || analysis.player?.id == id) return;
     hunt.stop();
-    unawaited(analysis.select(player));
+    unawaited(
+      analysis.select(
+        player,
+        download: id == _added && player.accounts.isNotEmpty,
+      ),
+    );
   }
 
   /// Once the person open in a group is read, so is the next in it.
@@ -172,6 +182,14 @@ final class PlayerModes {
         analysis.player?.id == player.id && !analysis.busy && !hunt.running;
     requests.openFromPage(Mode.players, player.id);
     if (again) unawaited(analysis.select(player));
+  }
+
+  /// Opens [player], added just now, and gets their games from the accounts
+  /// they were given, as far back as Get games starts with.
+  void openAdded(Player player) {
+    _added = player.id;
+    choose(player);
+    _added = null;
   }
 
   /// Back to the list, as it was left.
@@ -321,7 +339,7 @@ final class PlayerModes {
       requests.say(
         directory.needsRetry
             ? 'The prep study is saved, but the link to ${player.name} was not. Retry the player save.'
-            : 'The prep study is saved, but the link to ${player.name} was not. Open prep study again to link it.',
+            : 'The prep study is saved, but the link to ${player.name} was not. Press Prep study again to link it.',
       );
       return null;
     }
@@ -602,22 +620,26 @@ final class PlayerModes {
     }
   }
 
+  /// Whether the board has moves on it that [saveLine] could add.
+  bool get hasLine =>
+      workspace.session.cursor.value.indexes.isNotEmpty ||
+      workspace.session.cursor.commentLine.value != null;
+
+  /// Adds the line on the board to the prep study of the person open. They
+  /// stay up; the bar says it was added, with the way there.
   Future<void> saveLine() async {
     final player = analysis.player;
     if (player == null) return;
     final side = analysis.side.opposite;
     final cursor = workspace.session.cursor;
-    // A line shown from a comment becomes moves on an analysis board first.
-    if (cursor.commentLine.value != null &&
-        await requests.analysis.newAnalysisBoard() is! RequestDone) {
-      return;
-    }
-    if (_disposed) return;
     // Taken now: the user may open another document while the study is made.
     final board = foundLineDraft(workspace.session);
     if (board == null) return;
+    final shown = cursor.commentLine.value;
     final at = [
       for (final move in workspace.session.tree!.lineTo(cursor.value)) move.san,
+      if (shown != null)
+        for (final move in shown.moves.take(shown.at + 1)) move.san,
     ];
     final as = side == Side.white ? 'As White' : 'As Black';
     final added = await _owed(
@@ -635,7 +657,16 @@ final class PlayerModes {
     if (_disposed || added == null) return;
     switch (added.result) {
       case StudyDone(:final chapter):
-        await requests.openStudy(added.ref, chapter: chapter ?? 0, at: at);
+        requests.say(
+          'Added to the prep study.',
+          action: (
+            label: 'Open',
+            onPressed: () => unawaited(
+              requests.openStudy(added.ref, chapter: chapter ?? 0, at: at),
+            ),
+          ),
+          problem: false,
+        );
       case StudyProblem(:final sentence):
         requests.say(sentence);
     }

@@ -355,7 +355,7 @@ class _Sentence extends StatelessWidget {
         children: [
           TextButton(
             onPressed: () => unawaited(login()),
-            child: const Text('Log in to Lichess…'),
+            child: const Text('Log in to Lichess'),
           ),
           if (offline case final twic?)
             Tooltip(
@@ -372,7 +372,7 @@ class _Sentence extends StatelessWidget {
       return TextButton.icon(
         onPressed: () => unawaited(start()),
         icon: const Icon(AppIcons.download, size: IconSize.action),
-        label: const Text('Download TWIC…'),
+        label: const Text('Download TWIC'),
       );
     }
     if (retry case final again?) {

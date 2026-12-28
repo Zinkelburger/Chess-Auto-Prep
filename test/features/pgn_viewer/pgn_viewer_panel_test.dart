@@ -196,7 +196,7 @@ void main() {
       expect(find.text(' Part $end').hitTestable(), findsOneWidget);
     }
     // The way to any other file says so in words.
-    expect(find.text('Open PGN file…'), findsOneWidget);
+    expect(find.text('Open PGN file'), findsOneWidget);
     await tester.tap(find.text('twic'));
     expect(opened, [ChapterRef.at('/home/me/Downloads/twic.pgn')]);
   });
@@ -207,7 +207,7 @@ void main() {
     fixture = await viewerOver(threeGameFile);
     await pump(tester);
     expect(find.textContaining('No PGN open'), findsOneWidget);
-    await tester.tap(find.text('Open PGN file…'));
+    await tester.tap(find.text('Open PGN file'));
     await tester.pumpAndSettle();
     expect(browsed, 1);
     // One button for it, not another in the header.

@@ -151,6 +151,35 @@ void main() {
     expect(onDisk(), contains('g6'));
   });
 
+  testWidgets('a chapter that comes back with held moves is on Read, never on '
+      'Edit with moves that are not written; the next one is on Edit '
+      'again', (tester) async {
+    await onRead(tester);
+    w.session.playMove('g7g6');
+    await w.requests.open(side);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit'));
+    await tester.pumpAndSettle();
+
+    await w.requests.open(kidMain);
+    await tester.pumpAndSettle();
+    expect(editing(tester), isFalse);
+    expect(find.text('Unsaved changes'), findsOneWidget);
+    expect(onDisk(), blackChapter);
+
+    await w.requests.open(side);
+    await tester.pumpAndSettle();
+    expect(editing(tester), isTrue);
+
+    await w.requests.open(kidMain);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit'));
+    await tester.pumpAndSettle();
+    expect(w.session.hasHeldEdits, isFalse);
+    expect(onDisk(), contains('g6'));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a tab on a game that is only in the held edits comes back', (
     tester,
   ) async {

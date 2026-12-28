@@ -104,8 +104,8 @@ void main() {
 
   group('the PGN Viewer', () {
     const fileEntries = [
-      'Export games…',
-      'Add games to study…',
+      'Export games',
+      'Add games to study',
       'Close file',
       'Analyze all games',
     ];
@@ -254,7 +254,7 @@ void main() {
       final view = viewer();
       await openThreeGames(tester);
       final offered = labels(view.actions(await menu(tester)));
-      expect(offered, isNot(contains('Save a copy…')));
+      expect(offered, isNot(contains('Save a copy')));
       expect(offered, containsAll(['Close file', 'Play through']));
     });
 
@@ -623,10 +623,10 @@ void main() {
       final view = study();
       expect(
         view.works(await menu(tester)).map((action) => action.label),
-        isNot(contains('Send to Lichess…')),
+        isNot(contains('Send to Lichess')),
       );
       await openStudy(tester);
-      expect(on(view.works(await menu(tester)), 'Send to Lichess…'), isTrue);
+      expect(on(view.works(await menu(tester)), 'Send to Lichess'), isTrue);
     });
 
     testWidgets('without a way to write to Lichess, there is no Send', (
@@ -637,7 +637,7 @@ void main() {
       await openStudy(tester);
       expect(
         view.works(await menu(tester)).map((action) => action.label),
-        isNot(contains('Send to Lichess…')),
+        isNot(contains('Send to Lichess')),
       );
     });
   });

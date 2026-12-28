@@ -20,18 +20,15 @@ move list, engine and explorer are described in [workspace](workspace.md).
 
 ## Screen
 
-- **List column** (left; the `«` in the top bar hides it) — two lines, then
-  the games. The first has the back arrow (`Back to recent files`, the file
-  still open and marked there), the open file's name with, small under it, how
-  many games are listed, and the `⋯` (`File actions`: `Open PGN file…`, `Order
-  games…` with `File order`, `Newest first`, `Rating high`, `Rating low` or
-  `Opening`, which goes by ECO code, `Follow a player…`, `Export games…`, `Add
-  games to study…`, `Close file`). The count is `827 games · newest first`;
-  while a search or a filter narrows them, `13 of 827` (`Filtering…` while it
-  runs), with an ✕ (`Clear filters`) for the filter; and while a player is
-  followed how they did in the games listed, `+80 =90 −22  65%`, with how many
-  are theirs when not all are (`65% in 192`), or only the percentage where there
-  is no room. The second is `Search games` with the filter button (`Filter
+- **List column** (left; the `«` at the end of its first line hides it) — two
+  lines, then the games. The first has the back arrow (`Back to recent files`,
+  the file still open and marked there), the open file's name with, small under
+  it, how many games are listed. The count is `827 games · newest first`; while
+  a search or a filter narrows them, `13 of 827` (`Filtering…` while it runs),
+  with an ✕ (`Clear filters`) for the filter; and while a player is followed
+  how they did in the games listed, `+80 =90 −22  65%`, with how many are
+  theirs when not all are (`65% in 192`), or only the percentage where there is
+  no room. The second is `Search games` with the filter button (`Filter
   games`); a file of one game has neither count nor search. A new search or
   filter shows from its first game; with it cleared, and on coming back from
   `Recent files`, the list is at the game on the board.
@@ -66,7 +63,7 @@ move list, engine and explorer are described in [workspace](workspace.md).
   stays as it is, and so does a course's title with a comma in it. An event loses
   a broadcast's `- Boards 1-24`. The search finds a name as the row, the hover or
   the file has it.
-- **Recent files** — nothing open, or the back arrow: `Open PGN file…`, then
+- **Recent files** — nothing open, or the back arrow: `Open PGN file`, then
   each file (one that opens, by its tab too, lists its games again) by its name
   (its folder after it only where two share a name, the path on hover), or `No
   PGN open. Open a file to read its games.` with the button. Empty list
@@ -76,7 +73,7 @@ move list, engine and explorer are described in [workspace](workspace.md).
   typeable to jump, at the board's right edge. Its size is every mode's
   ([workspace](workspace.md)). On Read the board is quiet, Study's too: the
   engine row appears only while the engine is on. On Edit it is always there.
-- **Reading card** — opens on `Moves` alone: no tab strip, no frame, `+
+- **Reading card** — opens on `Moves` alone: no tab strip, `+
   Tools` after the move arrows. The game's heading is the top of the move text
   and scrolls with it: a line with the players (`Magnus Carlsen – R. Edvardsen`,
   or their surnames where that does not fit; all of it on hover) or a course
@@ -86,32 +83,31 @@ move list, engine and explorer are described in [workspace](workspace.md).
   3...Nf6 (book 3...cxd4) · Main`, with `Show my line`. Its foot is `Read |
   Edit`, then the four move arrows; the viewer opens on Read.
 - **`+` menu** — the viewer's tabs (`Moves`, `Notes`, `Explorer`, `Filter`, `Analysis`,
-  `Game review`, `Solitaire`, `My books`), then `Engine on` / `Engine off`,
-  then `New pane`. A tab picked while Moves is alone opens under it.
+  `Game review`, `Solitaire`, `My books`), then `Engine on` / `Engine off`. A tab picked while Moves is alone opens under it.
 - **Tabs** — `Explorer` starts on `This file` here (other modes keep their
   remembered source); for a followed player it offers `All n` / `White n` /
   `Black n`. `Filter`, `Analysis` (a scratch copy of the whole game at the
   cursor, engine on; Ctrl+N), `Game review`, `Solitaire`, `My books` (what the
   book in use says about the game, from the side the board is seen from).
 - **Edit strip** (under the moves on Edit, or while edits are held) — on Edit
-  two lines: Undo, Redo, the six marks, `±` for the position and `Saved`; then
-  the note, one line until it is typed in ([workspace](workspace.md)). While
-  edits are held a line over them says `Unsaved changes`, `Unsaved changes ·
-  this file is read-only` or `Edits stay unsaved until you save them`, with
-  `Discard` and `Save`. `Read`
-  closes it; there is no `Done`. The `Notes` tab takes the comment field from it.
-- **Menus** — File: `Open PGN file…` and, with a file open, `Export games…`,
-  `Add games to study…`, `Open in Study` (a study's file) and `Close file`;
-  Board: `Flip board`, `Edit position…`, `Paste PGN or FEN`, `Copy FEN`, `Copy
-  game PGN`; Game: `Analyze game` / `Stop analysis`, `Analyze all games` (where
-  some have no review), `Solitaire chess` / `Stop solitaire`, `Play through` /
-  `Stop playing`, `Add game to study…` and, once reviewed, `Add mistakes to
-  puzzles`. The `⋯` beside the file's name has what is done to its list too
-  (`Order games…`, `Follow a player…`).
+  two lines: Undo, Redo, the six marks and `±` for the position, in boxes; then
+  the note, one line until it is typed in ([workspace](workspace.md)). A change
+  that saves itself says nothing. While there are held edits a line over them
+  says `Unsaved changes` (`· this file is read-only` where it is), with
+  `Discard` and `Save`. `Read` closes it; there is no `Done`. The `Notes` tab takes the comment field from it.
+- **Menus** — File: `Open PGN file` and, with a file open, `Export games`, `Add
+  games to study`, `Open in Study` (a study's file) and `Close file`; Board:
+  `Flip board`, `Edit position`, `Paste PGN or FEN`, `Copy FEN`, `Copy game
+  PGN`, `Play through` / `Stop playing`; Game: `Analyze game` / `Stop
+  analysis`, `Analyze all games` (where some have no review), `Solitaire chess`
+  / `Stop solitaire`, `Add game to study`, once reviewed `Add mistakes to
+  puzzles`, and for a file of several games `Order games` (`File order`,
+  `Newest first`, `Rating high`, `Rating low` or `Opening`, which goes by ECO
+  code) and `Follow a player`.
 
 ## Actions
 
-**Open a file** — `Open PGN file…`, Ctrl+O, a recent entry, or a handoff (explorer game,
+**Open a file** — `Open PGN file`, Ctrl+O, a recent entry, or a handoff (explorer game,
 Databases, Study, Engine tournament) → the file becomes the
 workspace document with its first (or the named) game on the board, and goes
 to the top of the recent list (10 kept). A file outside Documents is copied
@@ -139,7 +135,7 @@ holds rules: `Field` (`Player`, `Moves`, `White`, `Black`, `Both ratings`,
 `Opening`, `Game type`, `Material`, `Imbalance`, `Bishops`, `Castling`, or
 any header typed) / `Rule` (`contains`, `excludes`, `is`, `starts with`,
 `regex`, `≥`, `≤`) / `Value`, `Add rule`, `Reaching this position`, `All` /
-`Any`, `Clear filters`, and while narrowing `Export games…` and `Add games to
+`Any`, `Clear filters`, and while narrowing `Export games` and `Add games to
 study…`. Picking a field sets its usual rule (`≥` for a rating, `is` for a
 result or a material field). The Databases page searches the master games
 with the same rows.
@@ -193,10 +189,11 @@ stays on Read. Undo and Redo work either way (100 steps held); after Discard
 or Save they are the file's again. On Read, edits wait
 until an undo of the file lands, except a note handed over by Save, which is
 written at once and, as on Edit, wins over the undo. Coming to the
-mode, or to a document tab that held edits, never writes them. A read-only
-file holds edits on Read and Edit alike, and Save asks `Save your moves` →
-`Copy into Documents…` (a file name, checked as every name is, then a copy in
-`pgn_collections` that opens) or `Add to a study…`. Document tabs keep each file's held edits and their undo
+mode, or to a document tab that held edits, never writes them: such a document
+comes up on Read, and the next one without any is on Edit again if the mode
+was. A read-only file does too; it holds edits on Read and Edit alike, and Save asks `Save your moves` →
+`Copy into Documents` (a file name, checked as every name is, then a copy in
+`pgn_collections` that opens) or `Add to a study`. Document tabs keep each file's held edits and their undo
 while another is up; coming back reads the file again at the tab's game and
 cursor, with its saved order, filter rules and followed player. Failures go to the top bar's status line with one way
 out (`Retry save`, Reload). A failed save reads `Could not save.`, and a file
@@ -286,20 +283,20 @@ all that would tell of them: the result and the opening's name in the heading
 and the list, where the game left the book, the explorer and the review's
 graph. Visible engine analysis is off. At the end the full game returns with attempts, hints
 and evaluations annotated: `Copy session PGN`, `Play again`, `Next game`,
-`Add to study…`, `Done` (the filled one). Esc, another game or leaving the mode ends it.
+`Add to study`, `Done` (the filled one). Esc, another game or leaving the mode ends it.
 Solitaire never writes the source file.
 
 **Play through** — Space or `Play through` → one main-line move a second
 (first after 300 ms); stops at the end or at any cursor move, edit or other
 game.
 
-**Add to study** — `Add game to study…`, `Save selection to study…`, `Save to
-study…` in Filter, `Add line to study…` on a move's menu, solitaire's `Add to
-study…` → one study picker (chapter name for a single chapter, `New study…`,
+**Add to study** — `Add game to study`, `Save selection to study`, `Save to
+study…` in Filter, `Add line to study` on a move's menu, solitaire's `Add to
+study…` → one study picker (chapter name for a single chapter, `New study`,
 typeable list). The mode stays; the status line names where the chapters went
 with `Open study`.
 
-**Export** — `Export games…` (File, the `⋯` or the Filter tab) →
+**Export** — `Export games` (File or the Filter tab) →
 `Export games` asks a `PGN file name`, then `Choose folder` → the
 visible games in list order, with comments and variations, written to a new
 file; an existing file is never replaced; the source is untouched. Closing

@@ -171,7 +171,10 @@ class LineRow extends StatelessWidget {
       selected: current,
       picked: selected,
       onTap: onTap,
-      padding: const EdgeInsets.only(left: Space.m + outlineIndent),
+      padding: const EdgeInsets.only(
+        left: Space.m + outlineIndent,
+        right: Space.m,
+      ),
       menu: actions,
       child: Tooltip(
         message: line.shared ? moves : '${line.name}\n$moves',

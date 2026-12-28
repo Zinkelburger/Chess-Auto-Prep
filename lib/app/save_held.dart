@@ -52,8 +52,8 @@ Future<void> saveHeld(
 }
 
 enum _HeldTarget {
-  copy('Copy into Documents…'),
-  study('Add to a study…');
+  copy('Copy into Documents'),
+  study('Add to a study');
 
   const _HeldTarget(this.label);
   final String label;

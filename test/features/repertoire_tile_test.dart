@@ -14,6 +14,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/library_fixture.dart';
+import '../support/menus.dart';
 import '../support/scripted_files.dart';
 import '../support/status_host.dart';
 
@@ -51,14 +52,10 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  /// Picks [action] from the `⋯` menu of the row at [row], counting rows
-  /// from the top: the repertoire, then its chapters when it is open.
-  Future<void> menu(WidgetTester tester, int row, String action) async {
-    await tester.tap(find.byTooltip('Actions').at(row));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(action));
-    await tester.pumpAndSettle();
-  }
+  /// Picks [action] from the menu of the row at [row], counting rows from
+  /// the top: the repertoire, then its chapters when it is open.
+  Future<void> menu(WidgetTester tester, int row, String action) =>
+      chooseFromRow(tester, find.byType(ListRow).at(row), action);
 
   Future<void> expand(WidgetTester tester) async {
     await tester.tap(find.text('KID'));
@@ -93,7 +90,7 @@ void main() {
       ),
     );
     await expand(tester);
-    await menu(tester, 1, 'Version history…');
+    await menu(tester, 1, 'Version history');
     // The versions are looked for on disk before the dialog is there.
     for (var i = 0; i < 100 && find.byType(Dialog).evaluate().isEmpty; i++) {
       await tester.runAsync(
@@ -133,7 +130,7 @@ void main() {
 
   testWidgets('a repertoire is renamed from its row', (tester) async {
     await show(tester);
-    await menu(tester, 0, 'Rename…');
+    await menu(tester, 0, 'Rename');
     await tester.enterText(find.byType(TextField).last, "King's Indian");
     await tester.tap(find.text('Rename'));
     await tester.pumpAndSettle();
@@ -147,7 +144,7 @@ void main() {
     tester,
   ) async {
     await show(tester);
-    await menu(tester, 0, 'Rename…');
+    await menu(tester, 0, 'Rename');
     await tester.tap(find.text('Rename'));
     await tester.pumpAndSettle();
 
@@ -160,7 +157,7 @@ void main() {
   ) async {
     await show(tester);
     await expand(tester);
-    await menu(tester, 2, 'Rename…');
+    await menu(tester, 2, 'Rename');
     await tester.tap(find.text('Rename'));
     await tester.pumpAndSettle();
 
@@ -171,13 +168,13 @@ void main() {
   testWidgets('deleting a chapter is confirmed first', (tester) async {
     await show(tester);
     await expand(tester);
-    await menu(tester, 2, 'Delete…');
+    await menu(tester, 2, 'Delete');
     expect(find.text('Delete chapter “Main”?'), findsOneWidget);
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(fixture.textAt('/repertoires/KID/Main.pgn'), isNotNull);
 
-    await menu(tester, 2, 'Delete…');
+    await menu(tester, 2, 'Delete');
     await tester.tap(find.text('Delete'));
     await tester.pumpAndSettle();
     expect(fixture.textAt('/repertoires/KID/Main.pgn'), isNull);

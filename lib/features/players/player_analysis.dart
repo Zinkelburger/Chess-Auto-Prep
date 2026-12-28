@@ -14,7 +14,6 @@ import '../../storage/document_ref.dart';
 import '../../storage/my_games_files.dart';
 import '../../storage/pending_writes.dart';
 import '../../storage/pgn_document_store.dart';
-import '../../ui/relative_time.dart';
 import '../../workspace/latest.dart';
 import 'player_games.dart';
 import 'player_reads.dart';
@@ -71,7 +70,14 @@ final class PlayerAnalysis extends ChangeNotifier {
   /// [TimeClass.unknown] is the Other choice.
   Set<TimeClass> speeds = {};
   bool busy = false;
-  String? status, error, errorDetail;
+
+  /// What is being done, while [busy].
+  String? status;
+  String? error, errorDetail;
+
+  /// When the least recent of the player's accounts was downloaded: how stale
+  /// the games may be. Null with none downloaded.
+  DateTime? fetched;
   bool _retryDownload = false;
 
   /// The directory has [next] for the person open. Where that changes which
@@ -132,6 +138,10 @@ final class PlayerAnalysis extends ChangeNotifier {
         minPly ?? (fromMove == null ? this.minPly : (fromMove - 1) * 2);
     changed();
   }
+
+  /// Whether the search or a filter may leave a game out.
+  bool get narrowed =>
+      query.isNotEmpty || recentDays != null || speeds.isNotEmpty;
 
   bool includes(AnalyzedGame game) => game.side == side && _passes(game);
 
@@ -255,7 +265,7 @@ final class PlayerAnalysis extends ChangeNotifier {
     final same = player?.id == next.id;
     player = next;
     busy = true;
-    status = download ? 'Downloading games…' : 'Reading saved games…';
+    status = download ? 'Downloading games…' : 'Reading games…';
     error = null;
     errorDetail = null;
     _retryDownload = download;
@@ -284,12 +294,13 @@ final class PlayerAnalysis extends ChangeNotifier {
         counted: (games) {
           if (ticket.overtaken) return;
           final from = games == 1 ? '1 game' : '$games games';
-          status = 'Building openings from $from…';
+          status = 'Reading $from…';
           changed();
         },
       );
-      final fetched = await _stalestDownload(next);
+      final stalest = await _stalestDownload(next);
       if (ticket.overtaken) return;
+      fetched = stalest;
       final result = read.corpus;
       corpus = result;
       _corpusPlayer = next;
@@ -303,20 +314,9 @@ final class PlayerAnalysis extends ChangeNotifier {
             ? _wanted
             : _wanted.opposite;
       }
-      status = result.games.isEmpty
-          ? _noGames(next, result.unmatched)
-          : [
-              '${result.games.length} ${result.games.length == 1 ? 'game' : 'games'}',
-              for (final a in next.accounts) '${a.site.label} (${a.username})',
-              if (fetched != null) 'downloaded ${relativeTime(fetched)}',
-              if (result.unmatched > 0) '${result.unmatched} unmatched',
-              if (result.unread > 0)
-                '${result.unread} unreadable or nonstandard',
-            ].join(' · ');
     } on Object catch (e) {
       if (ticket.current) {
         log.w('read player games', e);
-        status = null;
         error = download
             ? 'Could not update this player’s games.'
             : 'Could not read this player’s games.';
@@ -325,6 +325,7 @@ final class PlayerAnalysis extends ChangeNotifier {
     } finally {
       if (ticket.current) {
         busy = false;
+        status = null;
         changed();
       }
     }
@@ -441,11 +442,3 @@ final class PlayerAnalysis extends ChangeNotifier {
     super.dispose();
   }
 }
-
-/// What is said of [player] when none of their files has a game of theirs,
-/// [unmatched] being the games by others that were read.
-String _noGames(Player player, int unmatched) => unmatched == 0
-    ? 'No games yet. Add an account, master games or a PGN file.'
-    : '${unmatched == 1 ? 'The one game read does' : 'The $unmatched games '
-                    'read do'} not name ${player.name}. Edit player ▸ Names used in '
-          'PGN files takes the name they use.';

@@ -17,10 +17,8 @@ import 'mode.dart';
 /// can be done now ([TopMenu]), short enough to be read at a glance. They sit
 /// at the left, where the pointer already is; the settings gear sits
 /// alone at the right end (owner, 2026-09-22), and the rest of the row is
-/// empty. The button that hides the list pane and brings it back is the first
-/// in the row, over the pane: one place whether the pane is there or not, off
-/// in a mode without one, so nothing after it moves. The window's [status]
-/// sentence takes the empty middle, so it never pushes the page down.
+/// empty. The window's [status] sentence takes the empty middle, so it never
+/// pushes the page down.
 class TopBar extends StatelessWidget {
   const TopBar({
     super.key,
@@ -31,8 +29,6 @@ class TopBar extends StatelessWidget {
     this.onBack,
     this.onForward,
     required this.onSettings,
-    required this.listShown,
-    required this.onToggleList,
     required this.menus,
     required this.actions,
     required this.actionsChange,
@@ -57,10 +53,6 @@ class TopBar extends StatelessWidget {
   final VoidCallback? onForward;
 
   final VoidCallback onSettings;
-  final bool listShown;
-
-  /// Null in a mode with no list pane.
-  final VoidCallback? onToggleList;
 
   /// The menus there are now, asked each time [actionsChange] speaks.
   final List<TopMenu> Function() menus;
@@ -83,7 +75,6 @@ class TopBar extends StatelessWidget {
       ),
       child: Row(
         children: [
-          ListToggle(shown: listShown, onPressed: onToggleList),
           ToolButton(
             icon: AppIcons.back,
             tooltip: AppKey.historyBack.tip(
@@ -163,7 +154,7 @@ class _ModeMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     return AppMenu(
       children: [
-        MenuEntry('Find a mode…', () => _find(context), icon: AppIcons.search),
+        MenuEntry('Find a mode', () => _find(context), icon: AppIcons.search),
         for (final group in modeGroups.entries) ...[
           const Divider(height: 1),
           Padding(
@@ -331,19 +322,4 @@ class _MenusState extends State<_Menus> with ListeningState<_Menus> {
       ),
     );
   }
-}
-
-/// The button that hides the list pane (`«`) or shows it (`»`).
-class ListToggle extends StatelessWidget {
-  const ListToggle({super.key, required this.shown, required this.onPressed});
-
-  final bool shown;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) => ToolButton(
-    icon: shown ? AppIcons.hideList : AppIcons.showList,
-    tooltip: shown ? 'Hide the list' : 'Show the list',
-    onPressed: onPressed,
-  );
 }

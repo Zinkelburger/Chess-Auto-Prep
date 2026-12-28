@@ -83,3 +83,16 @@ String sansFrom(List<String> sans, int from, {required int plies}) {
     if (end > from && end < sans.length) '…',
   ].join(' ');
 }
+
+/// A line of [length] plies as [moves] writes those from one ply to another,
+/// then the same with fewer and fewer in the middle, for a place with less
+/// room: the first moves say which opening it is, the last ones where in it.
+List<String> everShorter(int length, String Function(int from, int to) moves) =>
+    length == 0
+    ? const []
+    : [
+        moves(0, length),
+        for (final head in const [3, 1])
+          for (var from = head + 1; from < length; from++)
+            '${moves(0, head)} … ${moves(from, length)}',
+      ];

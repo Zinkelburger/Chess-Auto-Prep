@@ -38,32 +38,28 @@ void main() {
     tester,
   ) async {
     await show(tester, []);
-    expect(find.byTooltip('New repertoire…'), findsNothing);
+    expect(find.byTooltip('New repertoire'), findsNothing);
     fixture.dispose();
     await show(tester, [
       folder('benko', ['Main']),
     ]);
-    expect(find.byTooltip('New repertoire…'), findsOneWidget);
+    expect(find.byTooltip('New repertoire'), findsOneWidget);
   });
 
-  testWidgets(
-    'with every repertoire deleted, Deleted chapters is at the foot',
-    (tester) async {
-      await show(tester, []);
-      expect(find.byTooltip('More actions'), findsNothing);
-      await tester.tap(find.text('Deleted chapters'));
-      await tester.pumpAndSettle();
-      expect(find.byTooltip('Back to repertoires'), findsOneWidget);
-    },
-  );
+  testWidgets('with every repertoire deleted, the deleted chapters are listed '
+      'all the same', (tester) async {
+    await show(tester, []);
+    fixture.library.listDeleted(true);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Back to repertoires'), findsOneWidget);
+  });
 
   testWidgets('Deleted chapters has a way back to the list', (tester) async {
     await show(tester, [
       folder('benko', ['Main']),
     ]);
-    await tester.tap(find.byTooltip('More actions'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Deleted chapters'));
+    expect(find.text('Deleted chapters'), findsNothing, reason: 'in File');
+    fixture.library.listDeleted(true);
     await tester.pumpAndSettle();
     expect(find.text('benko'), findsNothing);
     await tester.tap(find.byTooltip('Back to repertoires'));

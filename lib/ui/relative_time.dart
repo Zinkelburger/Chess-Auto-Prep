@@ -20,7 +20,13 @@ String relativeTime(DateTime when, {DateTime? now}) {
 /// When something was kept, to the minute, for a list of such times:
 /// `Today 14:32`, `Yesterday 9:05`, `Dec 3 14:32`, and the year once it is
 /// another one. [seconds] tells two in one minute apart.
-String momentOf(DateTime when, {DateTime? now, bool seconds = false}) {
+String momentOf(DateTime when, {DateTime? now, bool seconds = false}) =>
+    '${dayOf(when, now: now)} '
+    '${DateFormat(seconds ? 'H:mm:ss' : 'H:mm').format(when.toLocal())}';
+
+/// The day of [momentOf]: `Today`, `Yesterday`, `Dec 3`, and the year once it
+/// is another one.
+String dayOf(DateTime when, {DateTime? now}) {
   final local = when.toLocal();
   final today = (now ?? DateTime.now()).toLocal();
   final days = DateTime.utc(
@@ -28,11 +34,10 @@ String momentOf(DateTime when, {DateTime? now, bool seconds = false}) {
     today.month,
     today.day,
   ).difference(DateTime.utc(local.year, local.month, local.day)).inDays;
-  final day = switch (days) {
+  return switch (days) {
     0 => 'Today',
     1 => 'Yesterday',
     _ when local.year == today.year => DateFormat.MMMd().format(local),
     _ => DateFormat.yMMMd().format(local),
   };
-  return '$day ${DateFormat(seconds ? 'H:mm:ss' : 'H:mm').format(local)}';
 }

@@ -8,9 +8,9 @@ import '../../chess/training/sitting.dart';
 import '../../chess/training/training_line.dart';
 import '../../storage/chapter_files.dart';
 import '../../ui/list_row.dart';
+import '../../ui/menu_entry.dart';
 import '../../ui/move_notation.dart';
 import '../../ui/relative_time.dart';
-import '../../ui/row_actions.dart';
 import '../../ui/theme.dart';
 import 'trainer.dart';
 import 'trainer_state.dart';
@@ -251,7 +251,9 @@ class _Row extends StatelessWidget {
     return ListRow(
       onTap: onTap,
       height: twoLineRowHeight,
-      padding: EdgeInsets.zero,
+      // Clear of the scrollbar, which the pane's own margin holds away from
+      // its edge.
+      padding: const EdgeInsets.only(right: Space.s),
       menu: menu.isEmpty ? null : menu,
       child: Row(
         children: [

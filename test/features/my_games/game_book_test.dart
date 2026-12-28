@@ -272,6 +272,19 @@ void main() {
     },
   );
 
+  test('a game of a side the book has nothing for says so on the Book tab '
+      'and not on its row', () async {
+    final game = (await watched()).games.first;
+    final checked = CheckedGame(
+      file: game.file,
+      site: game.site,
+      game: game.game,
+      verdict: const NoBook(),
+    );
+    expect(verdictLine(checked), isNotEmpty);
+    expect(verdictTag(checked), ('', ''));
+  });
+
   test('says so when no username is saved', () async {
     await fixture.accounts.setUsername(GameSite.lichess, null);
     fixture.book.watch();

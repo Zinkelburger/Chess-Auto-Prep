@@ -2,13 +2,13 @@ import 'package:flutter/material.dart';
 
 import '../../storage/chapter_files.dart';
 import '../../ui/app_icons.dart';
-import '../../ui/confirm_dialog.dart';
 import '../../ui/list_row.dart';
+import '../../ui/menu_entry.dart';
 import '../../ui/name_dialog.dart';
-import '../../ui/row_actions.dart';
 import '../../ui/theme.dart';
 import 'chapter_actions.dart';
 import 'library.dart';
+import 'library_actions.dart';
 import 'library_messages.dart';
 import 'library_state.dart';
 
@@ -108,24 +108,6 @@ class _RepertoireRow extends StatelessWidget {
         '${chapters == 1 ? '1 chapter' : '$chapters chapters'}';
   }
 
-  Future<void> _rename(BuildContext context) async {
-    final name = await showNameDialog(
-      context,
-      title: 'Rename repertoire',
-      label: 'Repertoire name',
-      confirm: 'Rename',
-      initial: folder.name,
-    );
-    if (name == null || name == folder.name || !context.mounted) return;
-    await announce(
-      context,
-      library.renameRepertoire(folder, name),
-      thing: 'repertoire',
-      name: name,
-      failed: 'Could not rename the repertoire.',
-    );
-  }
-
   Future<void> _newChapter(BuildContext context) async {
     final name = await showNameDialog(
       context,
@@ -144,42 +126,25 @@ class _RepertoireRow extends StatelessWidget {
     if (context.mounted && result is LibraryAdded) onMade(result.first);
   }
 
-  Future<void> _delete(BuildContext context) async {
-    final yes = await confirmAction(
-      context,
-      title: 'Delete repertoire “${folder.name}”?',
-      message: 'Its chapters can be restored from Deleted chapters.',
-      confirm: 'Delete',
-    );
-    if (!yes || !context.mounted) return;
-    await announce(
-      context,
-      library.deleteRepertoire(folder),
-      thing: 'repertoire',
-      name: folder.name,
-      failed: 'Could not delete the repertoire.',
-    );
-  }
-
   /// What can be done to the repertoire itself, off while a catalog change
   /// is in flight.
   List<Widget> _actions(BuildContext context) => [
     if (onTrain != null) rowAction('Train this repertoire', onTrain),
     rowAction(
-      'Rename…',
-      () => _rename(context),
+      'Rename',
+      () => renameRepertoire(context, library, folder),
       busy: library.busy,
       icon: AppIcons.edit,
     ),
     rowAction(
-      'New chapter…',
+      'New chapter',
       () => _newChapter(context),
       busy: library.busy,
       icon: AppIcons.add,
     ),
     rowAction(
-      'Delete…',
-      () => _delete(context),
+      'Delete',
+      () => deleteRepertoire(context, library, folder),
       busy: library.busy,
       icon: AppIcons.delete,
     ),
@@ -189,7 +154,7 @@ class _RepertoireRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListRow(
       onTap: onToggle,
-      padding: const EdgeInsets.fromLTRB(Space.s, 0, Space.xs, 0),
+      padding: const EdgeInsets.fromLTRB(Space.s, 0, Space.m, 0),
       menu: _actions(context),
       child: Row(
         children: [
@@ -251,7 +216,7 @@ class _ChapterRow extends StatelessWidget {
     return ListRow(
       selected: open,
       onTap: onOpen,
-      padding: const EdgeInsets.fromLTRB(Space.xl + Space.l, 0, Space.xs, 0),
+      padding: const EdgeInsets.fromLTRB(Space.xl + Space.l, 0, Space.m, 0),
       menu: chapterActions(context, library, chapter, onRestored: onRestored),
       child: Row(
         children: [

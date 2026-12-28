@@ -67,7 +67,7 @@ void main() {
     expect(w.session.readOnly, isNotNull);
     await save(tester);
     expect(find.text('Save your moves'), findsOneWidget);
-    await tester.tap(find.text('Copy into Documents…'));
+    await tester.tap(find.text('Copy into Documents'));
     await tester.pumpAndSettle();
     expect(find.text('File name'), findsOneWidget, reason: 'the copy is named');
   });
@@ -95,7 +95,7 @@ void main() {
     await save(tester);
     w.viewer.showGame(2);
     expect(w.session.game, 2);
-    await tester.tap(find.text('Copy into Documents…'));
+    await tester.tap(find.text('Copy into Documents'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'Weekend notes');
     await w.requests.openFile(ref);
@@ -112,7 +112,7 @@ void main() {
     await save(tester);
     await w.requests.openFile(ref);
     expect(w.session.game, 0);
-    await tester.tap(find.text('Add to a study…'));
+    await tester.tap(find.text('Add to a study'));
     await tester.pumpAndSettle();
     expect(find.text('Add to study'), findsNothing);
   });
@@ -137,7 +137,7 @@ void main() {
     final editedPgn = writeChapter(w.session.chapter!);
 
     await save(tester);
-    await tester.tap(find.text('Copy into Documents…'));
+    await tester.tap(find.text('Copy into Documents'));
     await tester.pumpAndSettle();
     const name = 'Weekend annotated';
     await tester.enterText(find.byType(TextField), name);

@@ -114,6 +114,13 @@ void main() {
         ['Magnus', 7, 'MC'],
       );
       expect(person.withStrings('game_sets', []).fields['game_sets'], isEmpty);
+      expect(person.withoutStrings('aliases', ['Magnus']).fields['aliases'], [
+        7,
+      ]);
+      expect(
+        person.withoutStrings('pgn_files', ['/a.pgn']).fields['pgn_files'],
+        ['/home/u/opp.pgn'],
+      );
     });
 
     test('reads a Markdown table, its rule line and outer bars left out', () {

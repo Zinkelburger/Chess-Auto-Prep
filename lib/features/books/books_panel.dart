@@ -5,13 +5,15 @@ import 'package:flutter/material.dart';
 import '../../storage/book_list.dart';
 import '../../storage/chapter_files.dart';
 import '../../ui/app_icons.dart';
+import '../../ui/column_top.dart';
 import '../../ui/confirm_dialog.dart';
 import '../../ui/list_message.dart';
 import '../../ui/list_row.dart';
+import '../../ui/list_sizes.dart';
+import '../../ui/menu_entry.dart';
 import '../../ui/name_dialog.dart';
 import '../../ui/pane_header.dart';
 import '../../ui/problem_line.dart';
-import '../../ui/row_actions.dart';
 import '../../ui/search_field.dart';
 import '../../ui/status_bar.dart';
 import '../../ui/theme.dart';
@@ -60,7 +62,7 @@ class BooksPanel extends StatelessWidget {
             if (books.books.isNotEmpty)
               ToolButton(
                 icon: AppIcons.add,
-                tooltip: 'New opening book…',
+                tooltip: 'New opening book',
                 onPressed: books.changingReferences
                     ? null
                     : () => unawaited(newBook(context, books)),
@@ -112,7 +114,7 @@ class BooksPanel extends StatelessWidget {
               ? null
               : () => unawaited(newBook(context, books)),
           icon: const Icon(AppIcons.add, size: IconSize.action),
-          label: const Text('New opening book…'),
+          label: const Text('New opening book'),
         ),
       );
     }
@@ -346,6 +348,25 @@ class _BookEditorState extends State<_BookEditor> {
     key: ValueKey(book.id),
     selected: book.id == widget.book.id,
     onTap: () => widget.books.edit(book),
+    menu: [
+      rowAction(
+        _useLabel(book),
+        () => _use(book),
+        busy: widget.books.changingReferences,
+      ),
+      rowAction(
+        'Rename',
+        () => unawaited(_rename(context, widget.books, book)),
+        busy: widget.books.changingReferences,
+        icon: AppIcons.edit,
+      ),
+      rowAction(
+        'Delete',
+        () => unawaited(_delete(context, widget.books, book)),
+        busy: widget.books.changingReferences,
+        icon: AppIcons.delete,
+      ),
+    ],
     child: Row(
       children: [
         Expanded(child: Text(book.name, overflow: TextOverflow.ellipsis)),
@@ -355,58 +376,74 @@ class _BookEditorState extends State<_BookEditor> {
     ),
   );
 
+  bool _inUse(Book book) => widget.books.chosen?.id == book.id;
+  String _useLabel(Book book) => _inUse(book) ? 'Stop using' : 'Use';
+  void _use(Book book) => widget.books.activate(_inUse(book) ? null : book);
+
+  /// The book picked and what is done to it, all in sight: there is room.
   Widget _heading(BuildContext context) {
     final books = widget.books;
     final book = widget.book;
-    final theme = Theme.of(context);
-    final inUse = books.chosen?.id == book.id;
+    final busy = books.changingReferences;
     return Padding(
       padding: const EdgeInsets.fromLTRB(Space.m, 0, Space.xs, 0),
       child: Row(
         children: [
-          Expanded(
-            child: Text(
-              book.name,
-              style: theme.textTheme.titleSmall,
-              overflow: TextOverflow.ellipsis,
-            ),
+          Expanded(child: _nameAndUse(context, book, busy: busy)),
+          ColumnButton(
+            icon: AppIcons.edit,
+            tooltip: 'Rename opening book',
+            onPressed: busy
+                ? null
+                : () => unawaited(_rename(context, books, book)),
           ),
-          if (!inUse)
-            Flexible(
-              child: OutlinedButton(
-                onPressed: books.changingReferences
-                    ? null
-                    : () => books.activate(book),
-                child: const Text('Use', overflow: TextOverflow.ellipsis),
-              ),
-            ),
-          RowActions(
-            tooltip: 'Book actions',
-            children: [
-              rowAction(
-                'Rename…',
-                () => unawaited(_rename(context, books, book)),
-                busy: books.changingReferences,
-                icon: AppIcons.edit,
-              ),
-              if (inUse)
-                rowAction(
-                  'Stop using',
-                  () => books.activate(null),
-                  busy: books.changingReferences,
-                ),
-              rowAction(
-                'Delete…',
-                () => unawaited(_delete(context, books, book)),
-                busy: books.changingReferences,
-                icon: AppIcons.delete,
-              ),
-            ],
+          ColumnButton(
+            icon: AppIcons.delete,
+            tooltip: 'Delete opening book',
+            onPressed: busy
+                ? null
+                : () => unawaited(_delete(context, books, book)),
           ),
         ],
       ),
     );
   }
+
+  /// The whole of the button first, then as much of the name as fits; in the
+  /// narrowest column the button gives way too.
+  Widget _nameAndUse(BuildContext context, Book book, {required bool busy}) =>
+      LayoutBuilder(
+        builder: (context, room) => Row(
+          children: [
+            Expanded(
+              child: Tooltip(
+                message: book.name,
+                child: Text(
+                  book.name,
+                  style: Theme.of(context).textTheme.titleSmall,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ),
+            const SizedBox(width: Space.xs),
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: room.maxWidth - columnButtonSize,
+              ),
+              child: ColumnAction(
+                label: _useLabel(book),
+                short: _inUse(book) ? 'Stop' : null,
+                tooltip: _inUse(book)
+                    ? 'Stop using this book: read every repertoire again'
+                    : 'The explorer’s Book, My games and training read this '
+                          'book',
+                onPressed: busy ? null : () => _use(book),
+              ),
+            ),
+          ],
+        ),
+      );
 }
 
 class _FolderRow extends StatelessWidget {
@@ -458,17 +495,27 @@ class _FolderRow extends StatelessWidget {
             size: IconSize.menu,
           ),
           const SizedBox(width: Space.xs),
+          // The count ends the row; large text leaves the name its half.
           Expanded(
-            flex: 3,
-            child: Text(folder.name, overflow: TextOverflow.ellipsis),
-          ),
-          const SizedBox(width: Space.xs),
-          Flexible(
-            flex: 2,
-            child: Text(
-              '$chapters of $of',
-              style: theme.textTheme.bodySmall,
-              overflow: TextOverflow.ellipsis,
+            child: LayoutBuilder(
+              builder: (context, room) => Row(
+                children: [
+                  Expanded(
+                    child: Text(folder.name, overflow: TextOverflow.ellipsis),
+                  ),
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: room.maxWidth / 2),
+                    child: Padding(
+                      padding: const EdgeInsets.only(left: Space.xs),
+                      child: Text(
+                        '$chapters of $of',
+                        style: theme.textTheme.bodySmall,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ],

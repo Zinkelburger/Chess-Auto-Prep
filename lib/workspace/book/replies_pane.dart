@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../ui/app_icons.dart';
+import '../../ui/list_row.dart';
 import '../../ui/listening_state.dart';
 import '../../ui/longest_fit.dart';
 import '../../ui/move_notation.dart';
@@ -121,15 +122,7 @@ class _RepliesPaneState extends State<RepliesPane>
               session: widget.session,
               onOpenGap: widget.onOpenGap,
             ),
-            Expanded(
-              child: Align(
-                alignment: Alignment.topLeft,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: repliesMaxWidth),
-                  child: _body(context),
-                ),
-              ),
-            ),
+            Expanded(child: _body(context)),
           ],
         ),
       ),
@@ -396,32 +389,34 @@ class _ReplyRow extends StatelessWidget {
         onHover: onHover,
         onLeave: onLeave,
         onTap: onTap,
-        child: SizedBox(
-          height: replyRowHeight,
-          child: Row(
-            children: [
-              SizedBox(
-                width: replyShareWidth * textScaleOf(context),
-                child: Text(
-                  _percent(row.share),
-                  textAlign: TextAlign.center,
-                  style: monoText.copyWith(color: scheme.onSurfaceVariant),
-                ),
-              ),
-              if (row.elsewhere != null)
-                Expanded(child: _named(context))
-              else ...[
-                Expanded(child: _move(context)),
-                if (valued) _score(theme),
-                Expanded(
-                  child: Align(
-                    alignment: Alignment.centerRight,
-                    child: _mark(context),
+        child: RowLine(
+          child: SizedBox(
+            height: replyRowHeight,
+            child: Row(
+              children: [
+                SizedBox(
+                  width: replyShareWidth * textScaleOf(context),
+                  child: Text(
+                    _percent(row.share),
+                    textAlign: TextAlign.center,
+                    style: monoText.copyWith(color: scheme.onSurfaceVariant),
                   ),
                 ),
+                if (row.elsewhere != null)
+                  Expanded(child: _named(context))
+                else ...[
+                  Expanded(child: _move(context)),
+                  if (valued) _score(theme),
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: _mark(context),
+                    ),
+                  ),
+                ],
+                const SizedBox(width: Space.m),
               ],
-              const SizedBox(width: Space.m),
-            ],
+            ),
           ),
         ),
       ),

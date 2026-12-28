@@ -14,7 +14,7 @@
 first-launch
   wait text=Petroff
 mode-menu
-  tap x=150 y=20
+  tap x=110 y=20
   then press Escape
 
 [Repertoires]
@@ -81,8 +81,6 @@ repertoires-audit-done
   tap text="Audit this chapter"
   wait text=Checked timeout=90000
 repertoires-expectimax-running
-  try tap tooltip="1 more tab"
-  try tap tooltip="2 more tabs"
   tap text=Expectimax
   tap tooltip="Start (Home)"
   tap tooltip="Forward (→)"
@@ -105,35 +103,34 @@ repertoires-engine-on
   then tap tooltip="Turn engine off"
 repertoires-new-chapter-dialog
   tap text=File
-  tap text="New chapter…"
+  tap text="New chapter"
   then press Escape
 repertoires-edit-position-dialog
   tap text=Board
-  tap text="Edit position…"
+  tap text="Edit position"
   then press Escape
 repertoires-opening-books-empty
   try tap tooltip=Repertoires
-  tap tooltip="More actions"
+  tap text=File
   tap text="Edit opening books"
   pause 1
 repertoires-opening-book
-  tap text="New opening book…"
+  tap text="New opening book"
   type text="Club Open"
   tap text=Create
   pause 1
-  then tap tooltip="Book actions"
   then tap text="Stop using"
   then tap tooltip="Back to repertoires"
 repertoires-deleted-chapters-empty
   try tap tooltip=Repertoires
-  tap tooltip="More actions"
+  tap text=File
   tap text="Deleted chapters"
   pause 1
   then tap tooltip="Back to repertoires"
 repertoires-version-history
   try tap tooltip=Chapters
   menu text="First steps"
-  tap text="Version history…"
+  tap text="Version history"
   pause 1
   then press Escape
 repertoires-course-chapter
@@ -165,9 +162,9 @@ train-home
 train-lesson-shown
   tap text="Learn 1"
   pause 3
-train-lesson-line-menu
-  tap tooltip="Line actions"
-  then press Escape
+train-lesson-show-line
+  tap text="Show line"
+  then tap text=Hide
 train-lesson-your-turn
   tap text=Next
   pause 2
@@ -204,8 +201,8 @@ train-sitting-over
   wait text="Back to lines"
 train-settings
   tap text="Back to lines"
-  tap tooltip="Training actions"
-  tap text="Training settings…"
+  tap tooltip="Training options"
+  tap text="Training settings"
   then press Escape
 
 [PGN Viewer]
@@ -254,9 +251,6 @@ viewer-long-list
   tap text="Close file"
   tap text=Fischer
   pause 3
-viewer-file-menu
-  tap tooltip="File actions"
-  then press Escape
 viewer-search-list
   when pgn_collections/Fischer.pgn
   type text=Spassky tooltip="Search games"
@@ -291,11 +285,13 @@ study-chapter
   tap text="Rook endings"
   pause 2
 study-chapter-menu
-  tap tooltip="Study actions"
+  menu text=Vancura
+  then press Escape
+study-menu
+  tap text=Study
   then press Escape
 study-new-chapter-dialog
-  tap text=File
-  tap text="New chapter…"
+  tap tooltip="New chapter"
   then press Escape
 study-read
   tap text=Read
@@ -350,7 +346,7 @@ my-games-puzzle-recap
   then try tap text=Done
 my-games-accounts-dialog
   tap text=File
-  tap text="My accounts…"
+  tap text="My accounts"
   then press Escape
 my-games-get-games-offline
   tap text=Games
@@ -362,13 +358,20 @@ players-list
   mode Players
   pause 2
 players-row-menu
-  tap tooltip="Player actions"
+  menu text="Bea Example"
   then press Escape
 players-add-dialog
-  tap text="Add player…"
+  tap text="Add player"
+  then press Escape
+players-add-dialog-found
+  tap text="Add player"
+  type text=Carlsen field="" index=1
+  pause 3
+  then press Escape
   then press Escape
 players-paste-dialog
-  tap text="Paste players…"
+  tap text=File
+  tap text="Paste players"
   then press Escape
 players-groups
   tap text=Groups
@@ -378,10 +381,10 @@ players-group
   try tap text="Club Open"
   pause 1
 players-group-menu
-  tap tooltip="More actions"
+  tap text=Group
   then press Escape
 players-person-no-games
-  tap text="Denys Shmelov"
+  row "Bea Example"
   pause 2
   then tap tooltip="Back to"
 players-person
@@ -406,31 +409,34 @@ players-person-my-book
   pause 1
 players-get-games-dialog
   when games_library/chesscom_bigmanarkhangelsk.pgn
-  tap tooltip="Player actions"
-  tap text="Get games…"
+  tap tooltip="Get games"
   then press Escape
+players-person-about
+  when games_library/chesscom_bigmanarkhangelsk.pgn
+  tap text=About
+  pause 1
 
 [Databases]
 databases-games
   mode Databases
   pause 3
 databases-player-rule
-  type text=Carlsen field="" 
+  try type text=Carlsen field=""
   pause 6
 databases-rules
-  tap text=Filters
+  try tap text=Filters
   pause 1
 databases-no-match
-  type text=Zzyzx field=Carlsen
+  try type text=Zzyzx field=Carlsen
   pause 6
 databases-storage-dialog
   tap text=File
-  tap text=Storage…
+  tap text=Storage
   pause 1
   then press Escape
 databases-download-dialog
   tap text=File
-  tap text="Download TWIC…"
+  tap text="Download TWIC"
   pause 2
   then press Escape
 
@@ -442,19 +448,19 @@ tournament-rating-statistics
   tap text="Show rating statistics"
   pause 1
 tournament-new-dialog
-  tap text="New tournament…"
+  tap text="New tournament"
   pause 1
   then press Escape
 tournament-engines-dialog
-  tap text="Engines…"
+  tap text="Engines"
   pause 1
 tournament-engine-editor
-  tap text="Add UCI engine…"
+  tap text="Add UCI engine"
   pause 1
   then press Escape
   then press Escape
 tournament-delete-dialog
-  tap tooltip="Delete tournament…"
+  tap tooltip="Delete tournament"
   then press Escape
 tournament-no-match
   type text=zzz tooltip="Name, engine or opening"
@@ -479,7 +485,7 @@ bughouse-board-menu
   tap text=Board
   then press Escape
 bughouse-edit-position
-  tap text="Edit position…"
+  tap text="Edit position"
   pause 1
   then press Escape
 
@@ -493,9 +499,9 @@ settings-training
 settings-engine
   tap text=Engine
 settings-bughouse
-  tap text=Bughouse
+  row Bughouse
 settings-repertoire
-  tap text=Repertoire
+  row Repertoire
 settings-expectimax
   scroll text=Repertoire dy=500
   tap text=Expectimax

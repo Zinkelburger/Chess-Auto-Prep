@@ -32,8 +32,8 @@ Reached from the mode menu (`Databases`, in the `Data & engines` group of
 `lib/app/mode.dart`). The page has no list column.
 
 - **Empty database** — nothing but a sentence that says what the page is for
-  and the ways to fill it: `Download TWIC…` (filled, where the environment has
-  a master games path) and `Import PGN…` (filled where TWIC is not offered).
+  and the ways to fill it: `Download TWIC` (filled, where the environment has
+  a master games path) and `Import PGN` (filled where TWIC is not offered).
   There is no board, box or table, and no Board menu, until there is a game;
   what is being done or went wrong is said under the buttons.
 - **Board** — on the left at every width, as large as the height allows up to
@@ -88,16 +88,16 @@ Reached from the mode menu (`Databases`, in the `Data & engines` group of
   skip them.` with `Index games` (`Stop` while it runs).
 - **Narrow** — where the right side is under 620 px the moves are over the
   games, and a game looked at takes the moves' place until it is put back.
-- **Menus** — File: `Download TWIC…` (where offered), `Import PGN…`, `Open in
-  PGN Viewer` with a game up, `Storage…`, and `Refresh`, which reads the counts
-  and measures the storage again; Board: `Flip board`, `Edit position…`, `Paste
+- **Menus** — File: `Download TWIC` (where offered), `Import PGN`, `Open in
+  PGN Viewer` with a game up, `Storage`, and `Refresh`, which reads the counts
+  and measures the storage again; Board: `Flip board`, `Edit position`, `Paste
   PGN or FEN` and `Position from the open board`.
 
 ## Actions
 
 **Look at a position** — the board searches for what it shows. Play a move on
 it or click one in the table to go deeper; ← → Home and End walk the moves
-that led there. A position is also set by `Edit position…` (the board
+that led there. A position is also set by `Edit position` (the board
 editor), by `Position from the open board` (the board of the mode the player
 came from, with its moves), both in the Board menu, by Ctrl+V (a FEN, seen from the side to move; bare
 moves, at their end; a game, at its start), and by the explorer's `Search in
@@ -139,7 +139,7 @@ meanwhile. Leaving the mode or searching again before the copy is ready drops
 the open. `Could not keep the game.` on a write failure, with what the disk
 says (`The disk is full.`) when it says something.
 
-**Download TWIC** — `Download TWIC…` in the File menu, and on the page while it is empty, or in the
+**Download TWIC** — `Download TWIC` in the File menu, and on the page while it is empty, or in the
 explorer when the TWIC source has no database → dialog `Download TWIC` with `Weeks` (1–520, default 52) → reads theweekinchess.com/twic for
 the newest issue and imports issues newest first, skipping ones already in the
 file, so the same action starts the database and brings it up to date. Status
@@ -161,7 +161,7 @@ denied.`, `The disk is read-only.`, `The file or folder was not found.`);
 any other error adds nothing and goes only to the log. The explorer
 refreshes when the dialog closes.
 
-**Import PGN** — `Import PGN…` → file picker → the file's games are added to
+**Import PGN** — `Import PGN` → file picker → the file's games are added to
 the same database → `Imported N games · M skipped.`, `No new games · M skipped.`
 when the database has them all, or `This file was already
 imported.` (by SHA-256 of the bytes, so a renamed copy is also caught), or
@@ -207,7 +207,7 @@ count or table of this page or of Players; the explorer's table of first
 moves still counts them. New imports and downloads are indexed as they are
 written.
 
-**Storage** — `Storage…` in the File menu opens a dialog `Storage · <total>`
+**Storage** — `Storage` in the File menu opens a dialog `Storage · <total>`
 (`Storage · measuring…` before the first measurement) with one
 row per store that has bytes, its measured size and its path as a tooltip.
 The total is measured on entering the mode, on `Refresh`, and after a
@@ -215,7 +215,7 @@ download, an import or a delete; a measurement that fails says `Could not
 measure the storage.` on the problem line and the last sizes stay.
 Only derived data has a delete button: `Master games` and leftover copies of
 derived databases (`Leftover master_games.db.pre-v3.bak`, `…unreadable-<stamp>`).
-The bin (`Delete <name>…`) asks `Delete “<name>”?` (`Frees 2.0 GB. Download TWIC and import the PGN
+The bin (`Delete <name>`) asks `Delete “<name>”?` (`Frees 2.0 GB. Download TWIC and import the PGN
 files again to get the games back; the PGN files themselves are not touched.`)
 and really deletes the file and its sidecars; there is no `.trash`. A delete
 is refused while a download or import is writing. Failure: `Could not delete
@@ -272,7 +272,7 @@ instead of failing on SQLite's lock.
   at most once per run; a second set-aside stops with a problem, keeping both
   copies.
 - **Readers** — the explorer's TWIC source and Search's TWIC replies
-  (`SqliteMasterBook`), this page and Players' `Add master games…`
+  (`SqliteMasterBook`), this page and Players' `Add master games`
   (`SqliteMasterCorpus`), and the chess-prep MCP tools, which is why the
   schema stays fixed.
 - **Kept game copies** — `Documents/pgn_collections/database games/`.

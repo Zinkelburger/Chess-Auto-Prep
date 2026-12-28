@@ -202,10 +202,9 @@ const engineSwitchHeight = 18.0;
 const engineRowHeight = 28.0;
 const engineScoreWidth = 54.0;
 
-/// The tab strip at the top of a pane whose content the user can switch —
-/// Moves, Replies, Search in the reading card: the tabs share its width,
-/// each one a target as big as a button, the chosen one filled. The line
-/// is what shows where a dragged tab will land.
+/// The strip of tabs over the window and at the top of a pane: how far a tab
+/// is from its top, the corners of the chosen one, and the line that shows
+/// where a dragged tab will land.
 const paneTabHeight = 34.0;
 
 /// What a line of the small body text takes, in a row that grows with larger
@@ -216,6 +215,14 @@ const paneTabMaxWidth = 220.0;
 const paneTabCloseSize = 26.0;
 const paneTabRadius = 6.0;
 const paneTabUnderline = 2.0;
+
+/// The dot of a tab with unsaved changes, in the place of its close button.
+const unsavedDotSize = 8.0;
+
+/// The arrows at the ends of a strip that scrolls, and how long one of them
+/// takes to turn it.
+const tabArrowWidth = 28.0;
+const tabSlide = Duration(milliseconds: 120);
 
 /// The Audit tab's controls, its status and a finding or two; in a lower
 /// pane they scroll as one.
@@ -278,7 +285,6 @@ const repliesStatusHeight = 44.0;
 const repliesStatusBreak = 280.0;
 const replyShareWidth = engineScoreWidth;
 const replyCoveredWidth = 48.0;
-const repliesMaxWidth = 440.0;
 
 /// How many rows a line opens out to when its chevron is pressed.
 const engineExpandedRows = 6;
@@ -441,13 +447,10 @@ const workspaceMinWidth =
 /// other.
 const editStripBreak = 320.0;
 
-/// The room its tools need on one line: undo and redo, the marks, and
-/// whether the words are saved.
-const editToolsBreak = 400.0;
-
-/// One of the glyph buttons in the edit strip.
-const glyphButtonWidth = 30.0;
-const glyphButtonHeight = 28.0;
+/// One of the buttons in the edit strip, a square, and the corner of the
+/// outline they share, which is that of the note's box under them.
+const glyphButtonExtent = 28.0;
+const glyphButtonRadius = 4.0;
 
 /// What the dividers between panes look like: the outline colour, the
 /// accent while one is being dragged.
@@ -764,25 +767,39 @@ const double playerColumnWidth = 300;
 const pinnedChoiceHeight = 40.0;
 
 /// The gutters of the positions table: how many games reached a position,
-/// and how the player scored from it.
+/// how the player scored from it, and what the engine gives it.
 const positionGamesWidth = 56.0;
-const positionScoreWidth = 52.0;
+const positionScoreWidth = 48.0;
+const positionEvalWidth = 60.0;
 
-/// The gutters of the likely lines table: how often they go into a line, how
-/// far the book goes there, and the row's `⋯`.
+/// The least room for a position's moves beside its numbers.
+const positionMovesLeast = 72.0;
+
+/// The gutters of the likely lines table: how often they go into a line and
+/// how far the book goes there.
 const likelyChanceWidth = 56.0;
 const likelyBookWidth = 72.0;
-const likelyMenuWidth = 40.0;
 
-/// The Players page: how wide its list grows in a wide window, the
-/// search box at the head of its actions, the column a person's saved games
-/// are written in and their Prepared tick's, and the row width under which
-/// the games go below the name instead of beside it.
+/// The narrowest pane with a column for the games of each likely line.
+const likelyCountBreak = 360.0;
+
+/// The Players page: how wide its table grows in a wide window, the search
+/// box over it, the columns of its numbers, its dates and its Prepared
+/// ticks, its header, and the row width under which a person's accounts go
+/// below the name instead of beside it.
 const playersPageWidth = 1040.0;
-const playersSearchWidth = 320.0;
-const personGamesWidth = 280.0;
-const personPreparedWidth = 104.0;
-const personRowBreak = 720.0;
+const playersSearchWidth = 280.0;
+const playersNumberWidth = 64.0;
+const playersDateWidth = 96.0;
+const playersTickWidth = 72.0;
+const playersHeaderHeight = 32.0;
+const personRowBreak = 560.0;
+
+/// The people found for a name being typed: one of them, how many are in
+/// sight at once, and the room to type another username beside the first.
+const foundRowHeight = 48.0;
+const foundRowsShown = 5;
+const accountTypedWidth = 140.0;
 
 /// A named control on one line of a column or a dialog: the row, and the
 /// width a typeable choice takes at its end, which is a number stepper's.

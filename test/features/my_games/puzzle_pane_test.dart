@@ -16,17 +16,13 @@ void main() {
 
   var analyzed = 0;
 
-  Future<void> pumpPane(WidgetTester tester, {int available = 0}) async {
+  Future<void> pumpPane(WidgetTester tester) async {
     analyzed = 0;
     await tester.pumpWidget(
       MaterialApp(
         theme: darkTheme(),
         home: Scaffold(
-          body: PuzzlePane(
-            trainer: w.trainer,
-            available: available,
-            onAnalyze: () => analyzed++,
-          ),
+          body: PuzzlePane(trainer: w.trainer, onAnalyze: () => analyzed++),
         ),
       ),
     );
@@ -47,14 +43,12 @@ void main() {
     return tester.widget<ButtonStyleButton>(button.first).onPressed != null;
   }
 
-  testWidgets('with no sitting it says how many puzzles are ready, and '
-      'nothing when there are none', (tester) async {
+  testWidgets('with no sitting there is nothing to say: the list has the '
+      'button that plays', (tester) async {
     await pumpPane(tester);
-    expect(find.textContaining('ready to play'), findsNothing);
-    await pumpPane(tester, available: 1);
-    expect(find.text('1 puzzle ready to play.'), findsOneWidget);
-    await pumpPane(tester, available: 3);
-    expect(find.text('3 puzzles ready to play.'), findsOneWidget);
+    await w.tactics.load();
+    await tester.pump();
+    expect(find.byType(Text), findsNothing);
   });
 
   testWidgets('a puzzle says whose move it is, how many moves to find, and '
@@ -195,12 +189,11 @@ void main() {
 
   testWidgets('a sitting with no puzzle up says it is paused and can be '
       'ended', (tester) async {
-    await pumpPane(tester, available: 4);
+    await pumpPane(tester);
     await begin(tester);
     w.trainer.putDown();
     await tester.pump();
-    expect(find.text('Session paused; your results are kept.'), findsOne);
-    expect(find.textContaining('ready to play'), findsNothing);
+    expect(find.text('Session paused.'), findsOne);
     await tester.tap(find.text('End session'));
     await tester.pump();
     expect(w.trainer.run, isNull);

@@ -3,11 +3,13 @@ import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/storage/deleted_chapters.dart';
 import 'package:chess_auto_prep/storage/document_ref.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
+import 'package:chess_auto_prep/ui/list_row.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/library_fixture.dart';
+import '../support/menus.dart';
 import '../support/scripted_files.dart';
 import '../support/scripted_store.dart';
 import '../support/status_host.dart';
@@ -52,9 +54,7 @@ void main() {
   }
 
   Future<void> openDeleted(WidgetTester tester) async {
-    await tester.tap(find.byTooltip('More actions'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Deleted chapters'));
+    fixture.library.listDeleted(true);
     await tester.pumpAndSettle();
   }
 
@@ -198,7 +198,7 @@ void main() {
     tester,
   ) async {
     await show(tester, []);
-    await tester.tap(find.text('New repertoire…'));
+    await tester.tap(find.text('New repertoire'));
     await tester.pumpAndSettle();
     expect(find.text('Playing side'), findsNothing);
     await tester.enterText(find.byType(TextField).last, 'Benoni');
@@ -212,9 +212,8 @@ void main() {
 
   testWidgets('a chapter made from a repertoire row opens', (tester) async {
     await show(tester, [benko]);
-    await tester.tap(find.byTooltip('Actions').first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('New chapter…'));
+    await openRowMenu(tester, find.byType(ListRow).first);
+    await tester.tap(find.text('New chapter'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, 'Volga');
     await tester.tap(find.text('Create'));
@@ -227,7 +226,7 @@ void main() {
     tester,
   ) async {
     await show(tester, []);
-    await tester.tap(find.text('New repertoire…'));
+    await tester.tap(find.text('New repertoire'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, 'a/b');
     await tester.tap(find.text('Create'));
@@ -245,9 +244,8 @@ void main() {
     await show(tester, [benko]);
     await tester.tap(find.text('benko'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Actions').last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Rename…'));
+    await openRowMenu(tester, find.byType(ListRow).last);
+    await tester.tap(find.text('Rename'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, 'Mainline');
     await tester.tap(find.text('Rename'));
@@ -257,9 +255,8 @@ void main() {
 
   testWidgets('deleting a repertoire is confirmed first', (tester) async {
     await show(tester, [benko]);
-    await tester.tap(find.byTooltip('Actions').first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Delete…'));
+    await openRowMenu(tester, find.byType(ListRow).first);
+    await tester.tap(find.text('Delete'));
     await tester.pumpAndSettle();
     expect(find.text('Delete repertoire “benko”?'), findsOneWidget);
     expect(
@@ -269,9 +266,8 @@ void main() {
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(fixture.store.documents, isNotEmpty);
-    await tester.tap(find.byTooltip('Actions').first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Delete…'));
+    await openRowMenu(tester, find.byType(ListRow).first);
+    await tester.tap(find.text('Delete'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Delete'));
     await tester.pumpAndSettle();
@@ -285,9 +281,8 @@ void main() {
   /// Opens the Move-to dialog on the chapter row at [row], counting the
   /// repertoire rows and chapter rows on screen from the top.
   Future<void> openMoveDialog(WidgetTester tester, int row) async {
-    await tester.tap(find.byTooltip('Actions').at(row));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Move to…'));
+    await openRowMenu(tester, find.byType(ListRow).at(row));
+    await tester.tap(find.text('Move to'));
     await tester.pumpAndSettle();
   }
 
@@ -363,9 +358,8 @@ void main() {
     await show(tester, [course]);
     await tester.tap(find.text('Course'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Actions').at(1));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Delete…'));
+    await openRowMenu(tester, find.byType(ListRow).at(1));
+    await tester.tap(find.text('Delete'));
     await tester.pumpAndSettle();
     expect(find.textContaining('course file they share'), findsOneWidget);
     expect(find.textContaining('from Deleted chapters'), findsNothing);

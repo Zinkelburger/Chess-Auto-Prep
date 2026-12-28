@@ -75,7 +75,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(w.session.hasHeldEdits, isFalse);
     expect(onDisk(w, ref), contains('c5'));
-    expect(find.text('Saved'), findsOneWidget);
+    expect(find.text('Unsaved changes'), findsNothing);
 
     w.session.playMove('g1f3');
     await tester.pumpAndSettle();
@@ -106,6 +106,33 @@ void main() {
     w.requests.switchTo(Mode.study);
     await tester.pumpAndSettle();
     expect(editing(tester), isFalse);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a study this app may not write comes up on Read, where its '
+      'moves are held, and the next one is on Edit again', (tester) async {
+    final (w, ref) = await openStudy(tester);
+    final outside = studyRef('Outside');
+    w.store.documents[outside] = Opened(
+      twoChapterStudy,
+      scriptedRevision(twoChapterStudy),
+      readOnly: 'it is outside your Documents folder',
+    );
+    await w.requests.openStudy(outside);
+    await tester.pumpAndSettle();
+    expect(editing(tester), isFalse);
+    expect(find.textContaining('nsaved'), findsNothing);
+    w.session.cursor.goTo(NodePath.of([0, 0, 0]));
+    w.session.playMove('b8c6');
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Unsaved changes · this file is read-only'),
+      findsOneWidget,
+    );
+
+    await w.requests.openStudy(ref);
+    await tester.pumpAndSettle();
+    expect(editing(tester), isTrue);
     expect(tester.takeException(), isNull);
   });
 

@@ -44,6 +44,7 @@ and is quarantined if unreadable; *derived* may be discarded and rebuilt.
 | Books | Support `books.json` | JSON, written whole | Kept |
 | Settings | Support `settings.json` | JSON; unknown keys kept ([settings](ARCHITECTURE.md#settings-and-credentials)) | Defaults always valid |
 | Edits held on Read, unsaved | Support `viewer-drafts/<sha256 of path>.json` | JSON | Kept |
+| Analysis boards in the tabs | Support `analysis-boards/<id>.json` | JSON: the board as chapter text, its move and side; `settings.json` names it in `openTabs`; deleted with its tab | Kept |
 | Master games | Support `master_games.db` | SQLite, written by `master_games_import.dart` (and its `shapes`, `lines` and `left_out` index tables by `master_index.dart`), also read by the Python MCP tools | Derived (re-importable) |
 | Engine evaluations | Support `eval_cache.db` | SQLite `evals`; other tables in the file are ignored | Derived |
 | Search finds | Support `finds.db` | SQLite | Derived |
@@ -112,7 +113,8 @@ than mining every game again.
 `people` list) and `opponents/tournaments/<id>.json`
 (`chess-auto-prep/tournament@1`), written by `storage/player_files.dart` under
 the folder lock. A row changed since it was read is refused; unknown fields
-survive. A row that cannot be read (not an object, no ID, a name that is not
+survive. Notes, which save themselves, are put on the row as it is then instead,
+under any that were written there meanwhile. A row that cannot be read (not an object, no ID, a name that is not
 text, or a second row under one ID) is left out with one warning and a log line,
 and every save writes it back where it was. A field of the wrong type in a
 readable row or group reads as absent, is named in the log and is kept as it

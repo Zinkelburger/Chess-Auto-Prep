@@ -156,7 +156,8 @@ listing that books, training and repertoire indexes consume. A change during
 a read invalidates that read. Explicit refresh handles changes made outside
 this process. `DocumentTabs` (`app/document_tabs.dart`) keeps file tabs,
 cursors, viewer drafts with their save revisions, and temporary analysis
-boards; an analysis board never writes its source. It is the one row of tabs of
+boards, which `BoardMemory` keeps in files of the app's own for the next launch;
+an analysis board never writes its source. It is the one row of tabs of
 every mode: a mode's page has a tab too, under its `Mode`, which only leads to
 it, its state staying with the page's own owner. A tab stands for a document
 and not for a path: it follows the repository's events and the session's
@@ -312,7 +313,7 @@ guarded file replacement for formats that must stay files.
 
 | Operation | Guarantee |
 |---|---|
-| An edit on the active board | Reads the current draft; save state is shown separately |
+| An edit on the active board | Reads the current draft; a save that fails is shown separately |
 | A successful durable command | Its required writes are complete; a dependent command reads the committed result |
 | Training after an accepted rating | Later reads see the rating; a failed rating write is retried in order and follows a rename, move or delete made while it waits |
 | Rename, move or committed undo | Document and references are one operation; a crash between them is finished on the next access |
@@ -663,7 +664,8 @@ rewritten from its owner's public API and the theme alone:
   appear only under `ui/` (enforced); a new value is a named token in
   `ui/theme.dart`.
 - Context stays visible: file, side, orientation, selected line, filters and
-  save state (unsaved, saving, saved, failed, conflicted). Real progress,
+  edits that are not saved (held, failed, conflicted); ordinary saving is
+  not reported. Real progress,
   never a fake ETA. Usable at 150% and 200% text scale.
 
 ## Known hard problems

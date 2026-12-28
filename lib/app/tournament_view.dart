@@ -39,7 +39,7 @@ final class TournamentView extends ModeView {
   List<AppAction> actions(ModeMenu menu) => [
     if (run case final run?) ...[
       AppAction(
-        'New tournament…',
+        'New tournament',
         run.running || run.canRetry
             ? null
             : () => unawaited(
@@ -48,7 +48,7 @@ final class TournamentView extends ModeView {
         menu: TopMenu.file,
       ),
       AppAction(
-        'Engines…',
+        'Engines',
         () => unawaited(manageTournamentEngines(menu.context, run)),
         menu: TopMenu.file,
       ),

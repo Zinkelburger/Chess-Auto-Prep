@@ -53,24 +53,31 @@ final class PlayerRatings {
       return null;
     }
     if (data is! Map) return null;
-    final name = [
-      for (final key in ['firstName', 'lastName'])
-        if (data[key] case final String part when part.isNotEmpty) part,
-    ].join(' ');
-    if (name.isEmpty) return null;
-    final ratings = data['ratings'];
-    final regular = [
-      if (ratings is List)
-        for (final row in ratings)
-          if (row case {
-            'ratingSystem': 'R',
-            'rating': final num rating,
-          } when rating >= _least && rating <= _most)
-            rating.toInt(),
-    ];
-    return (name: name, rating: regular.firstOrNull);
+    final name = memberName(data);
+    return name.isEmpty ? null : (name: name, rating: regularRating(data));
   }
-
-  static const _least = 100;
-  static const _most = 3500;
 }
+
+/// The name in a US Chess member's [row] as it is written there; empty when
+/// it has none.
+String memberName(Map row) => [
+  for (final key in ['firstName', 'lastName'])
+    if (row[key] case final String name when name.trim().isNotEmpty)
+      name.trim(),
+].join(' ');
+
+/// The regular rating in a US Chess member's [row]; null for somebody
+/// without one.
+int? regularRating(Map row) => [
+  if (row['ratings'] case final List ratings)
+    for (final kind in ratings)
+      if (kind case {'ratingSystem': 'R', 'rating': final Object rating})
+        ?ratingIn(rating),
+].firstOrNull;
+
+/// [value] where it is a rating a player can have.
+int? ratingIn(Object? value) =>
+    value is num && value >= _least && value <= _most ? value.toInt() : null;
+
+const _least = 100;
+const _most = 3500;

@@ -68,7 +68,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('elsewhere')));
     await tester.pumpAndSettle();
     expect(written, ['lip_mine']);
-    expect(find.text('Saved'), findsOneWidget);
+    expect(find.text('Not saved'), findsNothing);
   });
 
   testWidgets('Enter and then leaving the field write once', (tester) async {
@@ -98,16 +98,15 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
     expect(written, ['lip_mine']);
-    expect(find.text('Saved'), findsOneWidget);
+    expect(find.text('Not saved'), findsNothing);
   });
 
-  testWidgets('a kept token cleared says signed out', (tester) async {
+  testWidgets('a kept token cleared is written as none', (tester) async {
     await pump(tester, secret(load: () async => 'lip_old'));
     await tester.enterText(field(), '');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
     expect(written, ['']);
-    expect(find.text('Signed out'), findsOneWidget);
   });
 
   testWidgets('a value refused says not saved, and stays to be retried', (
@@ -125,7 +124,7 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
     expect(written, ['bad', 'bad']);
-    expect(find.text('Saved'), findsOneWidget);
+    expect(find.text('Not saved'), findsNothing);
   });
 
   testWidgets('a row taken down before its value loads is left alone', (
