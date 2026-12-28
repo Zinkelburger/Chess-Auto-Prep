@@ -233,8 +233,12 @@ class _ReadingCard extends StatelessWidget {
                   child: SingleChildScrollView(
                     child: ValueListenableBuilder(
                       valueListenable: _Changes(
-                        layout ?? tabs,
-                        () => (notes: view._notesUp, marks: view._marksBelong),
+                        Listenable.merge([layout ?? tabs, workspace.settings]),
+                        () => (
+                          notes: view._notesUp,
+                          marks: view._marksBelong,
+                          quiz: workspace.settings.value.quizMarkers,
+                        ),
                       ),
                       builder: (context, up, _) => EditStrip(
                         session: workspace.session,
@@ -243,7 +247,7 @@ class _ReadingCard extends StatelessWidget {
                         onSave: hooks.onSaveHeld,
                         note: !up.notes,
                         marks: up.marks,
-                        studyTools: hooks.studyTools,
+                        quizMarkers: hooks.studyTools && up.quiz,
                         done: !hooks.editSwitch,
                       ),
                     ),
@@ -412,8 +416,6 @@ class _VisibleBody extends StatelessWidget {
                     onPressed: hooks.onStudyLesson,
                     child: const Text('Reveal help and study'),
                   ),
-                  const SizedBox(height: Space.s),
-                  const Text('Your lesson stays ready to resume.'),
                 ],
               ],
             ),

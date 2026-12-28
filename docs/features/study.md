@@ -130,9 +130,13 @@ A move's menu includes **Comment this move**
 and **Add line to study…**, and can be opened by right-click, Shift+F10, or
 the context-menu key while its move token is focused. Move-quality glyphs and
 positional evaluations are separate groups, so choosing `±` keeps an existing
-`!`. Comments retain embedded clocks, engine values and shapes. At a move,
-visible **Quiz starts here** and **Quiz ends here** toggles control the same
-`[%tstart]` / `[%tend]` tokens as the move menu.
+`!`. Comments retain embedded clocks, engine values and shapes. With Settings ▸ Training ▸
+**Quiz markers** on (off by default), a move's menu offers **Start quiz from
+this move** and **End quiz after this move**, and the strip has **Quiz starts
+here** and **Quiz ends here**: `[%tstart]` / `[%tend]` in the move's comment.
+With it off, a move that has a marker still shows its flag, training still
+keeps to it, and the move's menu offers only **Remove quiz start** or **Remove
+quiz end**.
 
 **Game review** is the viewer's (see [pgn-viewer](pgn-viewer.md)), with
 `Annotate PGN` on, so the review's marks and lines go into the chapter.
@@ -156,8 +160,9 @@ This is line practice, not Lichess interactive-lesson authoring.
 
 ## Save and recover
 
-Edits use the shared session and autosave owner (held on Read). Save state
-appears in the edit strip; failures offer the existing retry, copy or reload paths. Save and status
+Edits use the shared session and autosave owner (held on Read). A change that
+saves says nothing; a failure is in the edit strip, with the existing retry,
+copy or reload paths. Save and status
 messages expose live-region semantics. Chapter selection is exposed semantically
 as well as visually.
 

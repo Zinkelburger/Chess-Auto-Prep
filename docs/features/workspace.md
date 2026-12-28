@@ -309,11 +309,16 @@ move menu's changes, the side, undo and redo follow one rule per mode
 | An analysis board, in any mode | taken, no file | taken |
 | Any of these while the board shows something else (`BoardHold`), or a game is being guessed | none taken | stay on the board |
 
+Edit chosen means that edits are written. A document that comes up with held
+edits, from its tab or the list, is therefore on Read. The one exception is a
+file this app may not write: on Edit its marks and notes are held, the switch
+says so on hover, and `Save` asks where they go.
+
 An edit made by hand only ever changes the move the board shows. A lesson, the
 explorer Book's free board, another answer to a puzzle and the Analysis tab's
 board each have the board in the document's place, and the document behind
 takes none until they let go; the Analysis tab's board takes its own. The open
-edit strip keeps its height meanwhile, with its save line and Undo and Redo
+edit strip keeps its height meanwhile, with Undo and Redo
 off, and the glyphs and the note blank. Under a lesson the document's move stays
 too: the arrows under the moves, their keys and `Flip board` are off, and Esc
 leaves the lesson. A step in the file gives the free board back to it.
@@ -351,20 +356,23 @@ shapes` (a move whose comment has arrows or circles), `Fold this line` (a move
 in a variation), `Fold all side lines` or `Open all side lines`, `Copy line PGN`, `Copy FEN`. While the pointer or the arrow
 keys are on `Promote variation`, `Make main line`, `Delete from here` or `Copy
 line PGN`, the moves it would act on are tinted. Plus the mode's entries (`Comment this move` and `Add line
-to study…` in the viewer and Study, the quiz markers in Study). `Comment this
+to study…` in the viewer and Study, the [quiz markers](study.md) in Study). `Comment this
 move` turns to Edit with the caret in the move's note.
 
 **Edit a note or glyph** — `Edit` at the card's foot in Repertoires, the viewer
 and Study, or Board ▸ `Edit moves` elsewhere and on the Analysis tab, opens the
-strip, two lines high: undo and redo, the six marks on the move, `±` (`Judge the position`, whose menu says in
+strip, two lines high: undo and redo, the six marks on the move and `±` (`Judge the position`, whose menu says in
 words what each of its eight marks means; the button shows the one the move
-has) and the save state; then the note. The note's box is one line named for
+has), each a box, filled while the move has the mark and faint where there is
+no move; then the note. The note's box is one line named for
 its move, `Note on 9... b5`, or `Edit note on 9... b5` where there is one: its
 words are in the moves right over it, and in the box from the click that starts
 typing, up to six lines of them. The caret starts after them, or where it was
 when a menu or another window took the keys; an undo in the box goes back over
-this note alone. Edits to save or a save that failed have a line
-of their own over these. The `Notes` tab from a pane's `+` gives the note a
+this note alone. A change that is written says
+nothing about it, and the strip keeps its height. Only what needs an answer has
+a line over these: `Unsaved changes` with `Discard` and `Save` once there are
+held edits, a save that failed, a file that changed on disk. The `Notes` tab from a pane's `+` gives the note a
 whole pane. The comment field edits the prose only; machine
 tokens are re-attached after the prose on save, clearing the prose keeps them,
 and a comment left empty is removed rather than written as `{}`. Clicking
@@ -444,7 +452,7 @@ moves of each game are counted.`
 
 **Analysis board** — a document no file holds (`DocumentSession.isScratch`,
 `lib/chess/pgn/analysis_board.dart`): moves, variations, comments, glyphs, undo
-and redo work as on a chapter; the strip says `Not saved`. The row of tabs' `+`
+and redo work as on a chapter; nothing is said about saving it. The row of tabs' `+`
 opens an empty one. Ctrl+V (`Paste PGN or FEN`) puts a pasted PGN (first
 game, variations and comments kept; `Pasted the first of N games.` when
 there were more), bare moves or a FEN on a new analysis board from any mode

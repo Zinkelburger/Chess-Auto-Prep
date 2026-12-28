@@ -312,7 +312,7 @@ guarded file replacement for formats that must stay files.
 
 | Operation | Guarantee |
 |---|---|
-| An edit on the active board | Reads the current draft; save state is shown separately |
+| An edit on the active board | Reads the current draft; a save that fails is shown separately |
 | A successful durable command | Its required writes are complete; a dependent command reads the committed result |
 | Training after an accepted rating | Later reads see the rating; a failed rating write is retried in order and follows a rename, move or delete made while it waits |
 | Rename, move or committed undo | Document and references are one operation; a crash between them is finished on the next access |
@@ -663,7 +663,8 @@ rewritten from its owner's public API and the theme alone:
   appear only under `ui/` (enforced); a new value is a named token in
   `ui/theme.dart`.
 - Context stays visible: file, side, orientation, selected line, filters and
-  save state (unsaved, saving, saved, failed, conflicted). Real progress,
+  edits that are not saved (held, failed, conflicted); ordinary saving is
+  not reported. Real progress,
   never a fake ETA. Usable at 150% and 200% text scale.
 
 ## Known hard problems

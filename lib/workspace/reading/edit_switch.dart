@@ -42,10 +42,12 @@ class EditSwitch extends StatelessWidget {
             label: Text('Read'),
             tooltip: 'Moves played stay off the file until you save them',
           ),
-          const ButtonSegment(
+          ButtonSegment(
             value: CardSide.edit,
-            label: Text('Edit'),
-            tooltip: 'Moves, notes and arrows save as you go',
+            label: const Text('Edit'),
+            tooltip: session.readOnly == null
+                ? 'Moves, notes and arrows save as you go'
+                : 'This file is read-only: Save puts your changes elsewhere',
           ),
           if (training != null)
             const ButtonSegment(

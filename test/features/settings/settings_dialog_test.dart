@@ -200,7 +200,6 @@ void main() {
       await tester.tap(find.byTooltip('Clear search'));
       await tester.pumpAndSettle();
       expect(find.text('Board coordinates'), findsOneWidget);
-      expect(find.text('Changes save automatically'), findsOneWidget);
     },
   );
 

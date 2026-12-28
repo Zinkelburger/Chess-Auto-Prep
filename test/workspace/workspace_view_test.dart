@@ -213,12 +213,9 @@ void main() {
     expect(find.byTooltip('End (End)'), findsOneWidget);
   });
 
-  testWidgets('reading shows no comment field, no save line and no undo', (
-    tester,
-  ) async {
+  testWidgets('reading shows no comment field and no undo', (tester) async {
     await pump(tester);
     expect(comment, findsNothing);
-    expect(find.text('Saved'), findsNothing);
     expect(find.byTooltip('Undo (Ctrl+Z)'), findsNothing);
     expect(find.text('Engine'), findsOneWidget, reason: 'off keeps the switch');
   });
@@ -229,7 +226,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(editing.value, isTrue);
     expect(comment, findsOneWidget);
-    expect(find.text('Saved'), findsOneWidget);
+    expect(find.byTooltip('Undo (Ctrl+Z)'), findsOneWidget);
     await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
     expect(comment, findsNothing);

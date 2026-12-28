@@ -117,8 +117,8 @@ opened. Turning to the puzzles brings `Puzzle` up, and turning away from them
   game there, `Open the game` opens it at the puzzle, and under `Answer` are
   the answer's own moves. `Play a puzzle to see its game.` / `This puzzle has
   no game.`
-- **Puzzle, idle** — one quiet line: `{n} puzzles ready to play.` (blank with
-  none), or `Session paused; your results are kept.` with `End session`.
+- **Puzzle, idle** — blank, but for a sitting that waits: `Session paused.`
+  with `End session`.
 - **Puzzle, solving** — `White to play` (`· 2 moves` for a longer line), `vs
   opponent · date`, `You played h5 (inaccuracy)` (after the answer: `, allowing
   Be2   +0.6 → -0.1`), a fixed-height feedback line, the buttons (`Show

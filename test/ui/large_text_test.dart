@@ -309,7 +309,7 @@ void main() {
     );
     expect(
       tester.getRect(find.text('Place 10')).bottom,
-      lessThan(tester.getRect(find.text('Changes save automatically')).top),
+      lessThan(dialog.bottom),
     );
   });
 }

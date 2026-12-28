@@ -75,7 +75,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(w.session.hasHeldEdits, isFalse);
     expect(onDisk(w, ref), contains('c5'));
-    expect(find.text('Saved'), findsOneWidget);
+    expect(find.text('Unsaved changes'), findsNothing);
 
     w.session.playMove('g1f3');
     await tester.pumpAndSettle();

@@ -545,8 +545,7 @@ final class ViewerView extends _ReadingView {
       _modes.viewer.file == null ? null : _closeFile(requests);
 }
 
-/// Study: the studies and their chapters, and the quiz markers a
-/// right-click puts on a move. It opens on Edit: a study is written in.
+/// Study: the studies and their chapters. It opens on Edit: a study is written in.
 final class StudyView extends _ReadingView {
   StudyView(
     Workspace workspace,
@@ -609,7 +608,14 @@ final class StudyView extends _ReadingView {
 
   @override
   MoveMenu get moveMenu =>
-      (path) => [...quizMenuItems(workspace.session, path), ..._addLine(path)];
+      (path) => [
+        ...quizMenuItems(
+          workspace.session,
+          path,
+          marks: workspace.settings.value.quizMarkers,
+        ),
+        ..._addLine(path),
+      ];
 
   @override
   Listenable get changes => Listenable.merge([super.changes, _modes.studies]);

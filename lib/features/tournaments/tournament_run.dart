@@ -467,7 +467,7 @@ final class TournamentRun extends ChangeNotifier {
     if (!_disposed) {
       if (result is TournamentSaved<void>) {
         engines = List.unmodifiable(values);
-        engineReport = 'Engine settings saved.';
+        engineReport = null;
       }
       if (result case TournamentFailed(:final message)) engineReport = message;
       registryBusy = false;

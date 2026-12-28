@@ -267,11 +267,8 @@ final class MyGamesView extends ModeView {
   Widget? tab(BuildContext context, WorkspaceTab tab) => switch (tab) {
     WorkspaceTab.puzzle => ListenableBuilder(
       listenable: _training.tactics,
-      builder: (context, _) => PuzzlePane(
-        trainer: _puzzles,
-        onAnalyze: _analyze,
-        available: _training.tactics.toPlay.length,
-      ),
+      builder: (context, _) =>
+          PuzzlePane(trainer: _puzzles, onAnalyze: _analyze),
     ),
     // The set's own moves are the answers: its game stands in for them.
     WorkspaceTab.moves when _setUp => SourceGamePane(

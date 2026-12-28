@@ -573,10 +573,6 @@ class _Control extends StatelessWidget {
       graded: graded,
       asked: !short,
     ),
-    SavingLine() => Text(
-      'Saving…',
-      style: Theme.of(context).textTheme.bodySmall,
-    ),
     LineNotSaved(:final failure) => ProblemLine(
       progressProblem(failure, doing: 'save the rating'),
       action: OutlinedButton(
@@ -584,7 +580,7 @@ class _Control extends StatelessWidget {
         child: const Text('Try again'),
       ),
     ),
-    SittingOver() => const SizedBox.shrink(),
+    SavingLine() || SittingOver() => const SizedBox.shrink(),
   };
 
   Widget _drilling() => switch (lesson.drill.stage) {
