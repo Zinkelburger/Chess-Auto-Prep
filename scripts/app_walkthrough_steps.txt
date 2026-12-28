@@ -251,9 +251,6 @@ viewer-long-list
   tap text="Close file"
   tap text=Fischer
   pause 3
-viewer-game-menu
-  tap text=Game
-  then press Escape
 viewer-search-list
   when pgn_collections/Fischer.pgn
   type text=Spassky tooltip="Search games"
