@@ -6,11 +6,10 @@ import 'package:chess_auto_prep/features/players/player_hunt.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  testWidgets('a finding row in the 300 px column says its kind in full', (
+  testWidgets('a finding row in the 300 px column says the reply nobody tried, its kind on hover', (
     tester,
   ) async {
     final position = PlayerPosition(
@@ -47,12 +46,14 @@ void main() {
         ),
       ),
     );
-    final title = tester.renderObject<RenderParagraph>(
-      find.text('Strong reply absent from these games'),
-    );
-    expect(title.didExceedMaxLines, isFalse);
     expect(find.text('+0.26'), findsOneWidget);
-    expect(find.text('0 games · 1. Nf3 Nc6'), findsOneWidget);
-    expect(find.byTooltip('0 games · 1. Nf3 Nc6'), findsOneWidget);
+    expect(find.text('0 games · never met 1. Nf3 Nc6'), findsOneWidget);
+    expect(
+      find.byTooltip(
+        'Strong reply absent from these games\n0 games · 1. Nf3 Nc6',
+      ),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
   });
 }

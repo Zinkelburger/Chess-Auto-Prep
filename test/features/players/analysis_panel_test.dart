@@ -84,6 +84,7 @@ void main() {
             onMasterGames: (_) => masterGames++,
             onDownload: (range) => downloaded = range,
             onBack: () => backs++,
+            onAbout: () {},
           ),
         ),
       ),

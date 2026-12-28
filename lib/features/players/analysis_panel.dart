@@ -6,38 +6,35 @@ import 'package:flutter/material.dart';
 import '../../chess/players/download_range.dart';
 import '../../chess/players/player.dart';
 import '../../ui/app_icons.dart';
+import '../../ui/column_top.dart';
 import '../../ui/list_message.dart';
 import '../../ui/list_row.dart';
 import '../../ui/listening_state.dart';
-import '../../ui/pane_header.dart';
-import '../../ui/problem_line.dart';
-import '../../ui/progress_line.dart';
-import '../../ui/row_actions.dart';
-import '../../ui/search_field.dart';
 import '../../ui/segments.dart';
 import '../../ui/theme.dart';
 import 'analysis_filters.dart';
 import 'analysis_rows.dart';
 import 'download_dialog.dart';
 import 'findings_view.dart';
-import 'person_about.dart';
 import 'person_actions.dart';
+import 'person_games.dart';
 import 'person_header.dart';
 import 'player_analysis.dart';
+import 'player_dialogs.dart';
 import 'player_games.dart';
 import 'player_hunt.dart';
 import 'players.dart';
 import 'players_problem.dart';
 
 /// The column of the person open in Players: the way back to the list, who
-/// they are and what is known of them, where their games stand, the colour
-/// they are looked at from, then the search and the filters over the three
-/// lists they narrow — positions, games and the engine's findings. A row
-/// clicked opens its game on the board.
+/// they are, where their games stand, the colour they are looked at from and
+/// which of the three lists shows — positions, games or the engine's
+/// findings — then the search and the filters that narrow it. A row clicked
+/// opens its game on the board. What is known of them is the About tab's.
 ///
-/// Everything under the name scrolls as one, so opening a fold in a short
-/// window never squeezes the list away; the colour and the list switch stay
-/// in view at the top of it.
+/// Everything under the name scrolls as one, so opening the filters in a
+/// short window never squeezes the list away; the colour and the list switch
+/// stay in view at the top of it.
 class AnalysisPanel extends StatefulWidget {
   const AnalysisPanel({
     super.key,
@@ -51,6 +48,7 @@ class AnalysisPanel extends StatefulWidget {
     required this.onMasterGames,
     required this.onDownload,
     required this.onBack,
+    required this.onAbout,
   });
   final Players players;
   final PlayerAnalysis analysis;
@@ -65,6 +63,9 @@ class AnalysisPanel extends StatefulWidget {
   /// Back to the list, as it was left.
   final VoidCallback onBack;
 
+  /// Shows what is known of them, with the accounts suggested for them.
+  final VoidCallback onAbout;
+
   /// Asks which of the master games are the player's and adds them.
   final ValueChanged<BuildContext> onMasterGames;
   final void Function(PlayerDownloadRange range) onDownload;
@@ -75,7 +76,6 @@ class AnalysisPanel extends StatefulWidget {
 class _AnalysisPanelState extends State<AnalysisPanel>
     with ListeningState<AnalysisPanel> {
   late final _search = TextEditingController(text: widget.analysis.query);
-  bool _aboutOpen = false;
   bool _filtersOpen = false;
 
   /// Whether the findings list shows the ones put aside instead.
@@ -103,10 +103,6 @@ class _AnalysisPanelState extends State<AnalysisPanel>
     if (range != null && mounted) widget.onDownload(range);
   }
 
-  void _toggleAbout() {
-    if (mounted) setState(() => _aboutOpen = !_aboutOpen);
-  }
-
   void _toggleFilters() {
     if (mounted) setState(() => _filtersOpen = !_filtersOpen);
   }
@@ -117,12 +113,7 @@ class _AnalysisPanelState extends State<AnalysisPanel>
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([
-      owner,
-      widget.players,
-      widget.hunt,
-      widget.person.saved,
-    ]),
+    listenable: Listenable.merge([owner, widget.players, widget.hunt]),
     builder: (context, _) {
       final player = owner.player;
       return Column(
@@ -134,12 +125,11 @@ class _AnalysisPanelState extends State<AnalysisPanel>
             onBack: widget.onBack,
             onStep: widget.onStep,
           ),
-          if (player != null) PersonTitle(player: player, menu: _menu(player)),
-          if (widget.players.error != null)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: Space.m),
-              child: PlayersProblem(widget.players),
-            ),
+          if (player != null) _title(player),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: Space.m),
+            child: PlayersProblem(widget.players),
+          ),
           Expanded(
             child: player == null
                 ? _nobody()
@@ -156,66 +146,47 @@ class _AnalysisPanelState extends State<AnalysisPanel>
       ? const ListMessage.loading('Reading players…')
       : const SizedBox.shrink();
 
-  /// What is seldom done to the person, with the ways to get their games.
-  Widget _menu(Player player) => RowActions(
-    tooltip: 'Player actions',
-    children: widget.person.openMenu(
-      context,
-      player,
-      games: [
-        // Only a player with an account has games to download.
-        if (player.accounts.isNotEmpty)
-          rowAction(
-            'Get games',
-            () => unawaited(_getGames(player)),
-            busy: owner.busy || owner.deletingPlayer,
-            icon: AppIcons.download,
-          ),
-        rowAction(
-          'Add PGN',
-          widget.onImport,
-          busy: owner.busy,
-          icon: AppIcons.open,
-        ),
-        rowAction(
-          'Add master games',
-          () => widget.onMasterGames(context),
-          busy: owner.busy,
-          icon: AppIcons.add,
-        ),
-        rowAction(
-          'Refresh',
-          () => unawaited(owner.select(player)),
-          busy: owner.busy,
-          icon: AppIcons.refresh,
-        ),
-      ],
-    ),
+  Widget _title(Player player) => PersonTitle(
+    player: player,
+    onEdit: widget.players.busy ? null : () => _edit(player),
   );
+
+  void _edit(Player player) =>
+      unawaited(editPlayer(context, widget.players, player: player));
 
   List<Widget> _person(Player player) {
     final corpus = owner.corpus;
+    final strangers = corpus?.strangers;
     return [
       SliverToBoxAdapter(
-        child: PersonPrep(player: player, person: widget.person),
-      ),
-      SliverToBoxAdapter(
-        child: PersonAbout(
-          player: player,
-          person: widget.person,
-          open: _aboutOpen,
-          onToggle: _toggleAbout,
+        child: GamesLine(
+          analysis: owner,
+          onDownload: player.accounts.isEmpty
+              ? null
+              : () => unawaited(_getGames(player)),
+          onStudy: () => widget.person.onStudy(player),
         ),
       ),
-      SliverToBoxAdapter(child: _Status(analysis: owner)),
+      if (strangers != null && strangers.names.isNotEmpty && !owner.busy)
+        SliverToBoxAdapter(
+          child: WhoIsIt(
+            player: player,
+            players: widget.players,
+            strangers: strangers,
+          ),
+        ),
       if (corpus != null && corpus.games.isEmpty)
         SliverToBoxAdapter(
-          child: _NoGames(
-            canDownload: player.accounts.isNotEmpty,
-            onDownload: () => unawaited(_getGames(player)),
-            onImport: widget.onImport,
-            onMasterGames: () => widget.onMasterGames(context),
-          ),
+          child: corpus.unmatched > 0 || owner.busy
+              ? null
+              : NoGames(
+                  player: player,
+                  onDownload: () => unawaited(_getGames(player)),
+                  onAccounts: widget.onAbout,
+                  onEdit: () => _edit(player),
+                  onImport: widget.onImport,
+                  onMasterGames: () => widget.onMasterGames(context),
+                ),
         )
       // The controls are there while the games are read, so the lists come
       // up under them without moving anything.
@@ -225,39 +196,26 @@ class _AnalysisPanelState extends State<AnalysisPanel>
   }
 
   List<Widget> _lists(Player player) {
-    final shown = owner.gameIndexes;
+    final filters = AnalysisFilters.active(owner);
     return [
       _pinned(
         Segments<Side>(
-          segments: const [
-            ButtonSegment(value: Side.white, label: Text('As White')),
-            ButtonSegment(value: Side.black, label: Text('As Black')),
+          segments: [
+            for (final (side, name) in const [
+              (Side.white, 'White'),
+              (Side.black, 'Black'),
+            ])
+              ButtonSegment(
+                value: side,
+                label: Text(name),
+                tooltip: _gamesAs(side),
+              ),
           ],
           selected: owner.side,
           narrow: true,
           onChanged: (v) => owner.setSide(v),
         ),
       ),
-      SliverToBoxAdapter(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: Space.m),
-          child: SearchField(
-            controller: _search,
-            hint: 'Search games',
-            onChanged: owner.search,
-          ),
-        ),
-      ),
-      SliverToBoxAdapter(
-        child: _GameCount(
-          games: owner.corpus == null ? null : shown.length,
-          filters: AnalysisFilters.active(owner),
-          filtersOpen: _filtersOpen,
-          onFilters: _toggleFilters,
-        ),
-      ),
-      if (_filtersOpen)
-        SliverToBoxAdapter(child: AnalysisFilters(analysis: owner)),
       _pinned(
         Segments<PlayerList>(
           segments: const [
@@ -273,13 +231,39 @@ class _AnalysisPanelState extends State<AnalysisPanel>
           onChanged: (v) => owner.configure(list: v),
         ),
       ),
+      SliverToBoxAdapter(
+        child: SearchLine(
+          controller: _search,
+          hint: 'Search games',
+          onChanged: owner.search,
+          actions: [
+            ColumnButton(
+              icon: AppIcons.filter,
+              tooltip: filters == 0 ? 'Filters' : 'Filters ($filters)',
+              selected: filters > 0,
+              onPressed: _toggleFilters,
+            ),
+          ],
+        ),
+      ),
+      if (_filtersOpen)
+        SliverToBoxAdapter(child: AnalysisFilters(analysis: owner)),
+      if (owner.list != PlayerList.openings)
+        const SliverToBoxAdapter(child: Divider(height: 1)),
       if (owner.corpus != null)
         ...switch (owner.list) {
           PlayerList.openings => _positions(),
-          PlayerList.games => _games(shown),
+          PlayerList.games => _games(owner.gameIndexes),
           PlayerList.weaknesses => _findings(player),
         },
     ];
+  }
+
+  String? _gamesAs(Side side) {
+    final games = owner.corpus?.games;
+    if (games == null) return null;
+    final count = games.where((game) => game.side == side).length;
+    return count == 1 ? '1 game' : '$count games';
   }
 
   /// A choice that stays at the top of the column while the lists scroll
@@ -294,20 +278,27 @@ class _AnalysisPanelState extends State<AnalysisPanel>
   );
 }
 
+Widget _hairline(BuildContext context, int index) => const Divider(height: 1);
+
 extension on _AnalysisPanelState {
   List<Widget> _positions() {
-    final positions = owner.positions.take(100).toList();
+    // Where every game starts says nothing of them.
+    final positions = owner.positions
+        .where((at) => at.line.isNotEmpty)
+        .take(100)
+        .toList();
     final unranked =
         owner.order == PositionOrder.badEval && owner.evals.isEmpty;
     return [
       SliverToBoxAdapter(child: PositionsHeader(analysis: owner)),
+      const SliverToBoxAdapter(child: Divider(height: 1)),
       if (unranked)
         SliverToBoxAdapter(
           child: ListMessage(
             'No position has an engine evaluation yet.',
             action: TextButton(
               onPressed: () => owner.configure(list: PlayerList.weaknesses),
-              child: const Text('Run engine analysis to rank evaluations'),
+              child: const Text('Analyze with engine'),
             ),
           ),
         )
@@ -318,11 +309,12 @@ extension on _AnalysisPanelState {
           ),
         )
       else
-        SliverList.builder(
+        SliverList.separated(
+          separatorBuilder: _hairline,
           itemCount: positions.length,
           itemBuilder: (context, i) => PositionRow(
             position: positions[i],
-            eval: owner.evals[positions[i].key],
+            evals: owner.evals,
             onOpen: () => widget.onOpen(positions[i].games.first, positions[i]),
           ),
         ),
@@ -337,8 +329,8 @@ extension on _AnalysisPanelState {
         ),
       )
     else
-      SliverFixedExtentList.builder(
-        itemExtent: rowExtent(context, twoLineRowHeight),
+      SliverList.separated(
+        separatorBuilder: _hairline,
         itemCount: indexes.length,
         itemBuilder: (context, i) => PlayerGameRow(
           game: owner.corpus!.games[indexes[i]],
@@ -365,7 +357,8 @@ extension on _AnalysisPanelState {
           onShowDismissed: _dismissedShown,
         ),
       ),
-      SliverList.builder(
+      SliverList.separated(
+        separatorBuilder: _hairline,
         itemCount: shown.length,
         itemBuilder: (context, i) => FindingRow(
           finding: shown[i],
@@ -383,169 +376,6 @@ extension on _AnalysisPanelState {
       ),
     ];
   }
-}
-
-/// Where the player's games stand: how many and how fresh, what is being
-/// read or downloaded with the way to stop it, and anything that went wrong.
-class _Status extends StatelessWidget {
-  const _Status({required this.analysis});
-
-  final PlayerAnalysis analysis;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final status = analysis.status;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(Space.m, Space.xs, Space.m, Space.s),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // The same room whatever it says and with Cancel or without, so
-          // the end of a read does not move the lists.
-          ConstrainedBox(
-            constraints: BoxConstraints(
-              minHeight: rowExtent(context, listRowHeight),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(status ?? '', style: theme.textTheme.labelSmall),
-                ),
-                ClipRect(
-                  child: Align(
-                    widthFactor: analysis.busy ? 1 : 0,
-                    child: Visibility.maintain(
-                      visible: analysis.busy,
-                      child: TextButton(
-                        onPressed: analysis.busy ? analysis.cancel : null,
-                        child: const Text('Cancel'),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          ProgressLine(active: analysis.busy),
-          if (analysis.error case final error?) ...[
-            ProblemLine(error),
-            Wrap(
-              spacing: Space.s,
-              children: [
-                OutlinedButton(
-                  onPressed: analysis.busy ? null : analysis.retry,
-                  child: const Text('Try again'),
-                ),
-                if (analysis.errorDetail case final detail?)
-                  TextButton(
-                    onPressed: () => showDialog<void>(
-                      context: context,
-                      builder: (context) => AlertDialog(
-                        title: const Text('Problem details'),
-                        content: SingleChildScrollView(
-                          child: SelectableText(detail),
-                        ),
-                        actions: [
-                          TextButton(
-                            onPressed: () => Navigator.pop(context),
-                            child: const Text('Close'),
-                          ),
-                        ],
-                      ),
-                    ),
-                    child: const Text('Details'),
-                  ),
-              ],
-            ),
-          ],
-          for (final warning in analysis.warnings) ProblemLine(warning),
-        ],
-      ),
-    );
-  }
-}
-
-/// A player with no games yet: the ways to get some.
-class _NoGames extends StatelessWidget {
-  const _NoGames({
-    required this.canDownload,
-    required this.onDownload,
-    required this.onImport,
-    required this.onMasterGames,
-  });
-
-  /// Whether the player has an account to download from.
-  final bool canDownload;
-  final VoidCallback onDownload;
-  final VoidCallback onImport, onMasterGames;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: Space.m),
-    child: Wrap(
-      spacing: Space.s,
-      runSpacing: Space.s,
-      children: [
-        if (canDownload)
-          FilledButton.icon(
-            onPressed: onDownload,
-            icon: const Icon(AppIcons.download, size: IconSize.action),
-            label: const Text('Get games'),
-          ),
-        if (canDownload)
-          OutlinedButton.icon(
-            onPressed: onImport,
-            icon: const Icon(AppIcons.open, size: IconSize.action),
-            label: const Text('Add PGN'),
-          )
-        else
-          FilledButton.icon(
-            onPressed: onImport,
-            icon: const Icon(AppIcons.open, size: IconSize.action),
-            label: const Text('Add PGN'),
-          ),
-        OutlinedButton.icon(
-          onPressed: onMasterGames,
-          icon: const Icon(AppIcons.add, size: IconSize.action),
-          label: const Text('Add master games'),
-        ),
-      ],
-    ),
-  );
-}
-
-/// How many games the colour, the search and the filters let through, with
-/// the way to the filters beside it.
-class _GameCount extends StatelessWidget {
-  const _GameCount({
-    required this.games,
-    required this.filters,
-    required this.filtersOpen,
-    required this.onFilters,
-  });
-
-  /// Null until the games are read.
-  final int? games;
-
-  /// How many filters are on.
-  final int filters;
-  final bool filtersOpen;
-  final VoidCallback onFilters;
-
-  @override
-  Widget build(BuildContext context) => CountLine(
-    games == null ? '' : '$games ${games == 1 ? 'game' : 'games'}',
-    action: TextButton.icon(
-      onPressed: onFilters,
-      icon: Icon(
-        filtersOpen ? AppIcons.showLess : AppIcons.showMore,
-        size: IconSize.action,
-      ),
-      iconAlignment: IconAlignment.end,
-      label: Text(filters == 0 ? 'Filters' : 'Filters ($filters)'),
-    ),
-  );
 }
 
 /// One of the column's choices, held at its top while the lists pass under.

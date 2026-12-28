@@ -140,7 +140,11 @@ void main() {
       'Add PGN',
       'Analyze with engine',
       'Train these lines',
-      'Add line to prep study',
+      'Refresh',
+      'Prep study',
+      'Link study',
+      'Edit player',
+      'Remove player',
     ];
 
     testWidgets('until the directory is read, offers nothing to do to '
@@ -152,7 +156,7 @@ void main() {
         expect(on(actions, label), isFalse, reason: label);
       }
       expect(entry(actions, 'Get games'), isNull);
-      expect(entry(actions, 'Add line to prep study'), isNull);
+      expect(entry(actions, 'Add to prep study'), isNull);
     });
 
     testWidgets('the column retries the pending save after entry reloads '
@@ -192,6 +196,8 @@ void main() {
         expect(on(actions, label), isTrue, reason: label);
       }
       expect(entry(actions, 'Get games'), isNull);
+      // Nothing is on the board to add yet.
+      expect(on(actions, 'Add to prep study'), isFalse);
       final now = w.parts.players.directory.players.single;
       final online = now.edited({'lichess': 'alex'});
       await tester.runAsync(
@@ -292,7 +298,7 @@ void main() {
       await openLine(tester, view);
       expect(
         w.requests.status,
-        'Games changed. Reload this player before opening a result.',
+        'These games changed on disk.',
       );
       expect(w.session.cursor.value.isRoot, isTrue);
     });

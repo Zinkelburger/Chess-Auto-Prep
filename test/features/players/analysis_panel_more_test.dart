@@ -64,6 +64,7 @@ void main() {
             onMasterGames: (_) {},
             onDownload: (_) {},
             onBack: () {},
+            onAbout: () {},
           ),
         ),
       ),
@@ -148,7 +149,7 @@ void main() {
       }),
     );
     await show(tester);
-    await tester.tap(find.text('Filters'));
+    await tester.tap(find.byTooltip('Filters'));
     await tester.pump();
     ChoiceField field() => tester.widget<ChoiceField>(find.byType(ChoiceField));
     expect(field().text, 'All dates');
@@ -173,20 +174,20 @@ void main() {
       }),
     );
     await show(tester);
-    await tester.tap(find.text('Filters'));
+    await tester.tap(find.byTooltip('Filters'));
     await tester.pump();
     for (final label in ['Minimum games', 'From move']) {
       await tester.tap(find.byTooltip('Increase $label'));
       await tester.pump();
     }
     expect((analysis().minGames, analysis().fromMove), (2, 2));
-    expect(find.text('Filters (2)'), findsOneWidget);
+    expect(find.byTooltip('Filters (2)'), findsOneWidget);
     for (final label in ['Minimum games', 'From move']) {
       await tester.tap(find.byTooltip('Decrease $label'));
       await tester.pump();
     }
     expect((analysis().minGames, analysis().fromMove), (1, 1));
-    expect(find.text('Filters'), findsOneWidget);
+    expect(find.byTooltip('Filters'), findsOneWidget);
   });
 
   testWidgets('once positions have evaluations, the table sorts by them and '

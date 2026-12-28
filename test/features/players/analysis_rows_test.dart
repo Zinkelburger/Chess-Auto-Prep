@@ -77,18 +77,23 @@ void main() {
     )..addGame(0, '*');
     await show(
       tester,
-      PositionRow(position: position, eval: null, onOpen: () {}),
+      PositionRow(position: position, evals: const {}, onOpen: () {}),
     );
-    expect(find.text('+0 =0 −0 · 1 unfinished'), findsOneWidget);
+    expect(find.byTooltip('1.e4\n+0 =0 −0 · 1 unfinished'), findsOneWidget);
     expect(find.text('–'), findsOneWidget);
     position
       ..addGame(1, '1-0')
       ..addGame(2, '*');
     await show(
       tester,
-      PositionRow(position: position, eval: 35, onOpen: () {}),
+      PositionRow(
+        position: position,
+        evals: {position.key: 35},
+        onOpen: () {},
+      ),
     );
-    expect(find.textContaining('+1 =0 −0 · 2 unfinished · '), findsOneWidget);
+    expect(find.byTooltip('1.e4\n+1 =0 −0 · 2 unfinished'), findsOneWidget);
+    expect(find.text('+0.35'), findsOneWidget);
     expect(find.text('100%'), findsOneWidget);
     expect(find.text('3'), findsOneWidget);
   });

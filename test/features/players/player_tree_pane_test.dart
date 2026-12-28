@@ -1,4 +1,4 @@
-// The Player openings tab: what the chosen player's games did from the
+// The Openings tab: what the chosen player's games did from the
 // board's position, a row per move with its games and share, the move
 // played on the board when its row is pressed, the ones the book plays
 // marked and the replies it has no answer to called a gap, the games listed under them,
@@ -99,25 +99,26 @@ void main() {
     await tester.runAsync(() => analysis().select(alex));
     await board(tester, const []);
     await show(tester, canSave: true);
-    expect(find.text('Alex as White · 3 games'), findsOneWidget);
     expect(find.text('2 · 67%'), findsOneWidget);
     expect(find.text('1 · 33%'), findsOneWidget);
-    // Nothing is on the board yet, so there is no line to save, but the
-    // button keeps its room: the moves stay where they are once one is played.
-    await tester.tap(find.text('Add line to prep study'));
-    expect(saves, 0);
+    // Nothing is on the board yet, so there is no line to add; what is under
+    // the button stays where it is once there is.
+    expect(find.text('Add to prep study'), findsNothing);
+    final room = tester.getSize(find.byType(ListView));
     final header = tester.getTopLeft(find.text('W / D / B'));
-    expect(find.text('Alex – Bob'), findsOneWidget);
-    expect(find.text('Eve – Alex'), findsNothing);
-    await tester.tap(find.text('Alex – Dee'));
+    // Every game is Alex's: a row names who it was against.
+    expect(find.text('Bob'), findsOneWidget);
+    expect(find.text('Eve'), findsNothing);
+    expect(find.textContaining('Alex'), findsNothing);
+    await tester.tap(find.text('Dee'));
     expect(opened, [1], reason: 'the newest game is the first');
     await tester.tap(find.text('e4'));
     await tester.pump();
     expect(w.session.cursor.currentMove?.san, 'e4');
-    expect(find.text('Alex as White · 2 games'), findsOneWidget);
     expect(find.text('1 · 50%'), findsNWidgets(2));
     expect(tester.getTopLeft(find.text('W / D / B')), header);
-    await tester.tap(find.text('Add line to prep study'));
+    expect(tester.getSize(find.byType(ListView)), room);
+    await tester.tap(find.text('Add to prep study'));
     expect(saves, 1);
   });
 
@@ -126,7 +127,7 @@ void main() {
     analysis().setSide(Side.black);
     await board(tester, const []);
     await show(tester);
-    expect(find.text('Alex as Black · 1 game'), findsOneWidget);
+    expect(find.text('Eve'), findsOneWidget);
     expect(find.text('1 · 100%'), findsOneWidget);
   });
 
@@ -141,13 +142,13 @@ void main() {
     );
     await tester.tap(find.text('Go to the first move'));
     expect(starts, 1);
-    await tester.tap(find.text('Add line to prep study'));
+    await tester.tap(find.text('Add to prep study'));
     expect(saves, 1);
 
     // Where nothing can take the line, it is not offered.
     await show(tester);
     expect(find.text('Go to the first move'), findsOneWidget);
-    expect(find.text('Add line to prep study'), findsNothing);
+    expect(find.text('Add to prep study'), findsNothing);
 
     analysis().search('nobody');
     await tester.pump();

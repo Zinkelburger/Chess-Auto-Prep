@@ -8,6 +8,7 @@ import '../features/players/analysis_panel.dart';
 import '../features/players/download_dialog.dart';
 import '../features/players/likely_lines.dart';
 import '../features/players/master_games_dialog.dart';
+import '../features/players/person_about.dart';
 import '../features/players/person_actions.dart';
 import '../features/players/player_analysis.dart';
 import '../features/players/player_book.dart';
@@ -20,6 +21,7 @@ import '../storage/chapter_files.dart';
 import '../ui/app_action.dart';
 import '../ui/pane_tabs.dart';
 import '../ui/screen_keys.dart';
+import '../ui/status_bar.dart' show StatusAction;
 import '../workspace/book/book_chip.dart';
 import '../workspace/document/session_results.dart';
 import '../workspace/workspace.dart';
@@ -42,16 +44,18 @@ final class PlayersView extends ModeView {
          workspace,
          PaneTabs(
            const [
-             PaneTab(WorkspaceTab.player, 'Player openings', pinned: true),
+             PaneTab(WorkspaceTab.player, 'Openings', pinned: true),
              PaneTab(WorkspaceTab.moves, 'Game'),
              PaneTab(WorkspaceTab.playerBook, 'My book'),
              PaneTab(WorkspaceTab.explorer, 'Explorer'),
+             PaneTab(WorkspaceTab.about, 'About'),
              PaneTab(WorkspaceTab.search, 'Expectimax'),
            ],
            open: const [
              WorkspaceTab.moves,
              WorkspaceTab.playerBook,
              WorkspaceTab.explorer,
+             WorkspaceTab.about,
            ],
          ),
        );
@@ -103,9 +107,7 @@ final class PlayersView extends ModeView {
     final game = corpus.games[index];
     fen ??= at?.fen;
     if (!await analysis.currentSources()) {
-      requests.say(
-        'Games changed. Reload this player before opening a result.',
-      );
+      requests.say('These games changed on disk.', action: _refresh);
       return false;
     }
     final result = await requests.openGame(
@@ -119,9 +121,7 @@ final class PlayersView extends ModeView {
     }
     if (workspace.session.persistedRevision !=
         analysis.revisionOf(game.source.file)) {
-      requests.say(
-        'This file changed. Reload the player before opening a result.',
-      );
+      requests.say('These games changed on disk.', action: _refresh);
       return false;
     }
     if (fen != null) {
@@ -130,6 +130,15 @@ final class PlayersView extends ModeView {
     }
     return true;
   }
+
+  StatusAction get _refresh => (
+    label: 'Refresh',
+    onPressed: () {
+      if (players.analysis.player case final player?) {
+        unawaited(players.analysis.select(player));
+      }
+    },
+  );
 
   /// [line] in the newest of their games that came to it by those moves.
   Future<bool> _openLine(LikelyLine line) async {
@@ -178,6 +187,7 @@ final class PlayersView extends ModeView {
     onMasterGames: (context) => unawaited(_masterGames(context)),
     onDownload: (range) => unawaited(players.download(range)),
     onBack: players.showDirectory,
+    onAbout: () => layout.reveal(WorkspaceTab.about),
   );
   @override
   Widget? tab(BuildContext context, WorkspaceTab tab) => switch (tab) {
@@ -206,6 +216,11 @@ final class PlayersView extends ModeView {
       onBooks: requests.editBooks,
       onGames: _moreGames,
     ),
+    WorkspaceTab.about => PersonAbout(
+      analysis: players.analysis,
+      person: _person,
+      onImport: () => unawaited(players.importPgn()),
+    ),
     _ => null,
   };
 
@@ -231,28 +246,49 @@ final class PlayersView extends ModeView {
 
   /// What is done with the person open, their games and the board.
   List<AppAction> _openActions(ModeMenu menu) {
+    final player = players.analysis.player;
+    return [
+      ..._gamesActions(menu, player),
+      ..._preparing(player),
+      if (player != null) ..._editing(menu, player),
+      ...documentEntries(menu),
+    ];
+  }
+
+  /// File: what of theirs comes in, and what goes.
+  List<AppAction> _gamesActions(ModeMenu menu, Player? player) {
     final analysis = players.analysis;
-    final player = analysis.player;
     final idle = player != null && !analysis.busy;
+    AppAction file(String label, VoidCallback? run) =>
+        AppAction(label, run, menu: TopMenu.file);
     return [
       if (player != null && player.accounts.isNotEmpty)
-        AppAction(
+        file(
           'Get games',
           idle && !analysis.deletingPlayer
               ? () => unawaited(_getGames(menu.context, player))
               : null,
-          menu: TopMenu.file,
         ),
-      AppAction(
-        'Add PGN',
-        idle ? () => unawaited(players.importPgn()) : null,
-        menu: TopMenu.file,
-      ),
-      AppAction(
+      file('Add PGN', idle ? () => unawaited(players.importPgn()) : null),
+      file(
         'Add master games',
         idle ? () => unawaited(_masterGames(menu.context)) : null,
-        menu: TopMenu.file,
       ),
+      file('Refresh', idle ? () => unawaited(analysis.select(player)) : null),
+      if (player != null && _person.canDeleteGames(player))
+        file(
+          'Delete saved games',
+          players.directory.busy || players.saved.deleting.contains(player.id)
+              ? null
+              : () => unawaited(_person.deleteGames(menu.context, player)),
+        ),
+    ];
+  }
+
+  /// Player: what is worked out about them and kept for the game.
+  List<AppAction> _preparing(Player? player) {
+    final analysis = players.analysis;
+    return [
       AppAction(
         'Analyze with engine',
         analysis.corpus == null || players.hunt.running
@@ -269,17 +305,36 @@ final class PlayersView extends ModeView {
       }, menu: TopMenu.player),
       if (player != null) ...[
         AppAction(
-          PersonActions.studyLabel(player),
+          'Prep study',
           () => unawaited(players.openStudy(player)),
           menu: TopMenu.player,
         ),
         AppAction(
-          'Add line to prep study',
-          () => unawaited(players.saveLine()),
+          'Add to prep study',
+          players.hasLine ? () => unawaited(players.saveLine()) : null,
           menu: TopMenu.player,
         ),
       ],
-      ...documentEntries(menu),
+    ];
+  }
+
+  /// Player: their record in the directory.
+  List<AppAction> _editing(ModeMenu menu, Player player) {
+    final free = !players.directory.busy;
+    AppAction record(String label, void Function() run) =>
+        AppAction(label, free ? run : null, menu: TopMenu.player);
+    return [
+      record('Link study', () => unawaited(players.linkStudy(player))),
+      record(
+        'Edit player',
+        () => unawaited(
+          editPlayer(menu.context, players.directory, player: player),
+        ),
+      ),
+      record(
+        'Remove player',
+        () => unawaited(_person.remove(menu.context, player)),
+      ),
     ];
   }
 

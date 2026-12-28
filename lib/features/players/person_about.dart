@@ -1,12 +1,21 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 
 import '../../chess/players/player.dart';
 import '../../chess/tactics/game_ids.dart';
 import '../../ui/app_icons.dart';
+import '../../ui/list_message.dart';
+import '../../ui/list_row.dart';
+import '../../ui/listening_state.dart';
 import '../../ui/theme.dart';
+import '../../ui/tool_button.dart';
 import 'person_actions.dart';
+import 'person_row.dart' show PreparedTick;
+import 'player_analysis.dart';
 import 'player_lookup.dart';
+import 'players.dart';
 
 /// `Lichess alexk, alex2 · Chess.com akim · US Chess 12345678`: where a
 /// person plays, a site once with every username there.
@@ -24,173 +33,313 @@ String accountsLine(Player player) {
   ].join(' · ');
 }
 
-/// What is known of the person open, folded into one line that starts with
-/// the notes on them: their accounts, the accounts suggested for them, the
-/// groups they are in and the studies linked to them.
+/// The About tab: the notes on the person open, which save themselves, then
+/// their accounts and the ones suggested for them, the groups they are in,
+/// and the studies and PGN files linked to them.
 class PersonAbout extends StatelessWidget {
   const PersonAbout({
     super.key,
-    required this.player,
+    required this.analysis,
     required this.person,
-    required this.open,
-    required this.onToggle,
+    required this.onImport,
   });
 
-  final Player player;
+  final PlayerAnalysis analysis;
   final PersonActions person;
 
-  /// Whether the fold is open; the column keeps it from person to person.
-  final bool open;
-  final VoidCallback onToggle;
+  /// Asks for a PGN file and links it.
+  final VoidCallback onImport;
+
+  Players get _players => person.players;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      _line(context),
-      if (open)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(Space.m, 0, Space.m, Space.s),
-          child: _details(context),
-        ),
-    ],
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([analysis, _players]),
+    builder: (context, _) {
+      final player = _players.withId(analysis.player?.id);
+      if (player == null) return const ListMessage('Nobody is open.');
+      return ListView(
+        // Each person's from the top.
+        key: PageStorageKey(player.id),
+        padding: const EdgeInsets.all(Space.l),
+        children: [
+          _Section('Notes', [
+            const SizedBox(height: Space.xs),
+            NotesBox(
+              key: ValueKey(player.id),
+              player: player,
+              players: _players,
+            ),
+          ]),
+          _Section('Accounts', _accounts(player)),
+          if (_players.groups.isNotEmpty)
+            _Section(
+              'Groups',
+              [
+                for (final group in _players.groups)
+                  if (group.contains(player.id)) _group(context, player, group),
+              ],
+              action: person.otherGroups(player).isEmpty
+                  ? null
+                  : (
+                      label: 'Add to group',
+                      run: _players.busy
+                          ? null
+                          : () => unawaited(person.addToGroup(context, player)),
+                    ),
+            ),
+          _Section(
+            'Studies',
+            _studies(player),
+            action: (label: 'Link study', run: () => person.onLink(player)),
+          ),
+          _Section(
+            'PGN files',
+            [
+              for (final file in player.files)
+                _Row(
+                  p.basename(file),
+                  tooltip: file,
+                  remove: 'Unlink ${p.basename(file)}',
+                  onRemove: _save(player, () => player.withoutFiles([file])),
+                ),
+            ],
+            action: (label: 'Add PGN', run: analysis.busy ? null : onImport),
+          ),
+        ],
+      );
+    },
   );
 
-  Widget _line(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final suggested = suggestedAccounts(player);
-    final notes = player.text('notes').trim().split('\n').first;
-    return Tooltip(
-      message: open
-          ? 'Hide what is known of them'
-          : 'Accounts, notes, '
-                'groups and studies',
-      child: Semantics(
-        expanded: open,
-        child: InkWell(
-          onTap: onToggle,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: Space.m,
-              vertical: Space.xs,
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    open
-                        ? 'About'
-                        : [
-                            if (notes.isNotEmpty) notes,
-                            ?suggested,
-                            accountsLine(player),
-                          ].join(' · '),
-                    style: text.bodySmall,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                const SizedBox(width: Space.xs),
-                Icon(
-                  open ? AppIcons.showLess : AppIcons.showMore,
-                  size: IconSize.action,
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
+  /// What saves [player] as [edited]; off while another save is going.
+  VoidCallback? _save(Player player, Player Function() edited) => _players.busy
+      ? null
+      : () => unawaited(_players.save(edited(), expected: player));
+
+  List<Widget> _accounts(Player player) {
+    String known(String key) => player.text(key);
+    return [
+      for (final account in player.accounts)
+        _Fact(account.site.label, account.username),
+      if (known('uscf_id').isNotEmpty) _Fact('US Chess', known('uscf_id')),
+      if (known('fide_id').isNotEmpty) _Fact('FIDE', known('fide_id')),
+      PlayerLookup(player: player, owner: _players),
+    ];
   }
 
-  Widget _details(BuildContext context) {
-    final theme = Theme.of(context);
-    final ink = bodySmallInk(theme);
-    final notes = player.text('notes').trim();
-    final fide = player.text('fide_id');
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+  /// A group they are in: a click steps through it from here.
+  Widget _group(BuildContext context, Player player, PlayerGroup group) => _Row(
+    group.name,
+    tooltip: 'Step through ${group.name}',
+    onTap: () => _players.showGroup(group.id),
+    trailing: PreparedTick(player: player, group: group, person: person),
+    remove: 'Remove from ${group.name}',
+    onRemove: _players.busy
+        ? null
+        : () => unawaited(person.removeFromGroup(context, player, group)),
+  );
+
+  List<Widget> _studies(Player player) => [
+    _Row(
+      'Prep study',
+      tooltip: 'Open your study on this player',
+      onTap: () => person.onStudy(player),
+      remove: PersonActions.hasPrep(player) ? 'Unlink prep study' : null,
+      onRemove: _players.busy
+          ? null
+          : () => unawaited(_players.unlinkPrep(player)),
+    ),
+    for (final link in player.studies)
+      _Row(
+        [p.basenameWithoutExtension(link.path), ?link.chapter].join(' · '),
+        tooltip: link.path,
+        onTap: () => person.onLinkedStudy(link.path, link.chapter),
+        remove: 'Unlink study',
+        onRemove: _save(player, () => player.withoutStudy(link)),
+      ),
+  ];
+}
+
+/// The notes on [player] as a plain box: what is typed is the owner's from
+/// the first letter, and saved once the typing rests.
+class NotesBox extends StatefulWidget {
+  const NotesBox({super.key, required this.player, required this.players});
+
+  final Player player;
+  final Players players;
+
+  @override
+  State<NotesBox> createState() => _NotesBoxState();
+}
+
+class _NotesBoxState extends State<NotesBox> with ListeningState<NotesBox> {
+  late final _text = TextEditingController(text: _kept);
+
+  String get _kept => widget.players.notes.of(
+    widget.players.withId(widget.player.id) ?? widget.player,
+  );
+
+  @override
+  Listenable listenableOf(NotesBox widget) => widget.players;
+
+  /// Notes that came from elsewhere show; what is typed here is the owner's
+  /// already.
+  @override
+  void changed() {
+    if (_text.text != _kept) _text.text = _kept;
+  }
+
+  @override
+  void dispose() {
+    unawaited(widget.players.notes.save());
+    _text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: 'Notes',
+    child: TextField(
+      controller: _text,
+      minLines: 6,
+      maxLines: null,
+      keyboardType: TextInputType.multiline,
+      style: Theme.of(context).textTheme.bodyMedium,
+      onChanged: (words) => widget.players.notes.type(widget.player, words),
+    ),
+  );
+}
+
+/// [rows] with a hairline over each, under their [name] and the way to one
+/// more at the end of its line.
+class _Section extends StatelessWidget {
+  const _Section(this.name, this.rows, {this.action});
+
+  final String name;
+  final List<Widget> rows;
+  final ({String label, VoidCallback? run})? action;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: Space.l),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SelectableText(accountsLine(player), style: ink),
-        if (fide.isNotEmpty) SelectableText('FIDE $fide', style: ink),
-        PlayerLookup(player: player, owner: person.players),
-        if (notes.isNotEmpty) ...[
-          const SizedBox(height: Space.s),
-          SelectableText(notes, style: ink),
-        ],
-        ..._named(theme, 'Groups', [
-          for (final group in person.players.groups)
-            if (group.contains(player.id)) _group(context, group),
-          if (person.otherGroups(player).isNotEmpty)
-            TextButton(
-              onPressed: person.players.busy
-                  ? null
-                  : () => person.addToGroup(context, player),
-              child: const Text('Add to group'),
-            ),
-        ]),
-        ..._named(theme, 'Studies', [
-          for (final link in player.studies) _study(theme, link),
-          TextButton(
-            onPressed: () => person.onLink(player),
-            child: const Text('Link study'),
+        ConstrainedBox(
+          constraints: BoxConstraints(
+            minHeight: rowExtent(context, listRowHeight),
           ),
-        ]),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  name,
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+              ),
+              if (action case (:final label, :final run))
+                TextButton(onPressed: run, child: Text(label)),
+            ],
+          ),
+        ),
+        ...rows,
+      ],
+    ),
+  );
+}
+
+/// One thing linked to the person: a click opens it, × takes it off them.
+class _Row extends StatelessWidget {
+  const _Row(
+    this.name, {
+    this.tooltip,
+    this.onTap,
+    this.trailing,
+    this.remove,
+    this.onRemove,
+  });
+
+  final String name;
+  final String? tooltip;
+  final VoidCallback? onTap;
+  final Widget? trailing;
+
+  /// What × does; none when there is nothing to take off.
+  final String? remove;
+  final VoidCallback? onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final words = Text(
+      name,
+      style: bodySmallInk(Theme.of(context)),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+    );
+    return Column(
+      children: [
+        const Divider(height: 1),
+        ListRow(
+          onTap: onTap,
+          padding: EdgeInsets.zero,
+          child: Row(
+            children: [
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: switch (tooltip) {
+                    final tip? => Tooltip(message: tip, child: words),
+                    null => words,
+                  },
+                ),
+              ),
+              ?trailing,
+              if (remove case final remove?)
+                ToolButton(
+                  icon: AppIcons.remove,
+                  tooltip: remove,
+                  size: IconSize.menu,
+                  onPressed: onRemove,
+                ),
+            ],
+          ),
+        ),
       ],
     );
   }
+}
 
-  /// [things] under their [name]; nothing when there are none.
-  List<Widget> _named(ThemeData theme, String name, List<Widget> things) => [
-    if (things.isNotEmpty) ...[
-      const SizedBox(height: Space.s),
-      Text(name, style: theme.textTheme.labelSmall),
-      const SizedBox(height: Space.xs),
-      Wrap(
-        spacing: Space.xs,
-        runSpacing: Space.xs,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: things,
+/// `US Chess   12345678`: the number or name can be selected and copied.
+class _Fact extends StatelessWidget {
+  const _Fact(this.name, this.value);
+
+  final String name;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      const Divider(height: 1),
+      ConstrainedBox(
+        constraints: BoxConstraints(
+          minHeight: rowExtent(context, listRowHeight),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(name, style: Theme.of(context).textTheme.bodySmall),
+            ),
+            Expanded(
+              flex: 3,
+              child: SelectableText(
+                value,
+                maxLines: 1,
+                style: bodySmallInk(Theme.of(context)),
+              ),
+            ),
+          ],
+        ),
       ),
     ],
-  ];
-
-  /// A group they are in: a click steps through it from here.
-  Widget _group(BuildContext context, PlayerGroup group) => _chip(
-    Theme.of(context),
-    group.name,
-    tooltip: 'Step through ${group.name}',
-    onPressed: () => person.players.showGroup(group.id),
-    remove: 'Remove from ${group.name}',
-    onRemove: () => person.removeFromGroup(context, player, group),
-  );
-
-  Widget _study(ThemeData theme, StudyLink link) => _chip(
-    theme,
-    link.chapter ?? p.basenameWithoutExtension(link.path),
-    onPressed: () => person.onLinkedStudy(link.path, link.chapter),
-    remove: 'Unlink study',
-    onRemove: () =>
-        person.players.save(player.withoutStudy(link), expected: player),
-  );
-
-  Widget _chip(
-    ThemeData theme,
-    String label, {
-    String? tooltip,
-    required VoidCallback onPressed,
-    required String remove,
-    required VoidCallback onRemove,
-  }) => InputChip(
-    label: Text(label),
-    labelStyle: bodySmallInk(theme),
-    tooltip: tooltip,
-    visualDensity: VisualDensity.compact,
-    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-    padding: EdgeInsets.zero,
-    labelPadding: const EdgeInsets.only(left: Space.s),
-    deleteButtonTooltipMessage: remove,
-    onPressed: onPressed,
-    onDeleted: person.players.busy ? null : onRemove,
   );
 }

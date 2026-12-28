@@ -4,7 +4,10 @@ import 'package:flutter/material.dart';
 import '../../chess/pgn/game_summary.dart' show shownResult;
 import '../../chess/pgn/shown_names.dart';
 import '../../ui/app_icons.dart';
+import '../../ui/list_row.dart';
+import '../../ui/longest_fit.dart';
 import '../../ui/move_notation.dart';
+import '../../ui/text_scale.dart';
 import '../../ui/theme.dart';
 import 'player_analysis.dart';
 import 'player_games.dart';
@@ -23,29 +26,17 @@ class PositionsHeader extends StatelessWidget {
     final order = analysis.order;
     final byScore =
         order == PositionOrder.lowScore || order == PositionOrder.highScore;
+    final scale = textScaleOf(context);
     return SizedBox(
-      height: searchHeaderHeight,
+      height: searchHeaderHeight * scale,
       child: Row(
         children: [
           const SizedBox(width: Space.m),
-          Text('Position', style: Theme.of(context).textTheme.labelSmall),
-          if (analysis.evals.isNotEmpty) ...[
-            const SizedBox(width: Space.m),
-            // A width of its own, as the other columns have: a sorter's
-            // label flexes, which a row cannot lay out at an unbounded width.
-            SizedBox(
-              width: positionScoreWidth,
-              child: _Sorter(
-                label: 'Eval',
-                tooltip: 'Worst engine evaluation first',
-                active: order == PositionOrder.badEval,
-                onTap: () => analysis.configure(order: PositionOrder.badEval),
-              ),
-            ),
-          ],
-          const Spacer(),
+          Expanded(
+            child: Text('Moves', style: Theme.of(context).textTheme.labelSmall),
+          ),
           SizedBox(
-            width: positionGamesWidth,
+            width: positionGamesWidth * scale,
             child: _Sorter(
               label: 'Games',
               tooltip: 'Most played first',
@@ -54,7 +45,7 @@ class PositionsHeader extends StatelessWidget {
             ),
           ),
           SizedBox(
-            width: positionScoreWidth,
+            width: positionScoreWidth * scale,
             child: _Sorter(
               label: 'Score',
               tooltip: order == PositionOrder.lowScore
@@ -69,6 +60,16 @@ class PositionsHeader extends StatelessWidget {
               ),
             ),
           ),
+          if (analysis.evals.isNotEmpty)
+            SizedBox(
+              width: positionScoreWidth * scale,
+              child: _Sorter(
+                label: 'Eval',
+                tooltip: 'Worst engine evaluation first',
+                active: order == PositionOrder.badEval,
+                onTap: () => analysis.configure(order: PositionOrder.badEval),
+              ),
+            ),
           const SizedBox(width: Space.m),
         ],
       ),
@@ -128,89 +129,85 @@ class _Sorter extends StatelessWidget {
   }
 }
 
-/// One position the player reached: the moves to it, how often, and how
-/// they scored from it; under the moves, wins, draws and losses the way a
-/// crosstable writes them, and the engine's score once there is one.
+/// One position the player reached: the last moves to it that fit, how many
+/// games had it and how they scored from it, and the engine's score once a
+/// pass gave any. All the moves, and the wins, draws and losses, are on hover.
 class PositionRow extends StatelessWidget {
   const PositionRow({
     super.key,
     required this.position,
-    required this.eval,
+    required this.evals,
     required this.onOpen,
   });
 
   final PlayerPosition position;
 
-  /// The engine's packed score from the player's side, when a pass gave one.
-  final int? eval;
+  /// The engine's packed scores from the player's side, by position; none
+  /// before a pass, and then there is no column for them.
+  final Map<String, int> evals;
   final VoidCallback onOpen;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final scheme = Theme.of(context).colorScheme;
     final at = position;
-    final muted = monoText.copyWith(color: theme.colorScheme.onSurfaceVariant);
     final score = at.score;
-    return InkWell(
+    final moves = [
+      for (final moves in at.shortLabels) displaySan(context, moves),
+    ];
+    final scale = textScaleOf(context);
+    Widget number(double width, String words, {bool muted = false}) => SizedBox(
+      width: width * scale,
+      child: Text(
+        words,
+        style: monoText.copyWith(
+          color: muted ? scheme.onSurfaceVariant : scheme.onSurface,
+        ),
+        textAlign: TextAlign.end,
+        maxLines: 1,
+        softWrap: false,
+      ),
+    );
+    return ListRow(
       onTap: onOpen,
-      child: Container(
-        // As tall as a row of the other lists; taller when the moves wrap.
-        constraints: const BoxConstraints(minHeight: twoLineRowHeight),
-        padding: const EdgeInsets.symmetric(
-          horizontal: Space.m,
-          vertical: Space.xs,
-        ),
-        child: Row(
-          children: [
-            Expanded(child: _line(context, theme)),
-            SizedBox(
-              width: positionGamesWidth,
-              child: Text(
-                '${at.count}',
-                style: muted,
-                textAlign: TextAlign.end,
+      child: Row(
+        children: [
+          Expanded(
+            child: Tooltip(
+              message: [
+                moves.first,
+                [
+                  '+${at.wins} =${at.draws} −${at.losses}',
+                  if (at.unknown > 0) '${at.unknown} unfinished',
+                ].join(' · '),
+              ].join('\n'),
+              child: LongestFit(
+                choices: moves,
+                style: monoText.copyWith(color: scheme.onSurface),
               ),
             ),
-            SizedBox(
-              width: positionScoreWidth,
-              child: Text(
-                score == null ? '–' : '${(score * 100).round()}%',
-                style: monoText.copyWith(color: theme.colorScheme.onSurface),
-                textAlign: TextAlign.end,
+          ),
+          number(positionGamesWidth, '${at.count}', muted: true),
+          number(
+            positionScoreWidth,
+            score == null ? '–' : '${(score * 100).round()}%',
+          ),
+          if (evals.isNotEmpty)
+            switch (evals[at.key]) {
+              final eval? => number(
+                positionScoreWidth,
+                scoreFromPacked(eval).text,
               ),
-            ),
-          ],
-        ),
+              null => number(positionScoreWidth, '–', muted: true),
+            },
+        ],
       ),
     );
   }
-
-  Widget _line(BuildContext context, ThemeData theme) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text(
-        // A move stays on the line of its number.
-        displaySan(context, position.label).replaceAll('. ', '.\u00A0'),
-        style: monoText.copyWith(color: theme.colorScheme.onSurface),
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-      ),
-      Text(
-        [
-          '+${position.wins} =${position.draws} −${position.losses}',
-          if (position.unknown > 0) '${position.unknown} unfinished',
-          if (eval case final eval?) scoreFromPacked(eval).text,
-        ].join(' · '),
-        style: theme.textTheme.labelSmall,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      ),
-    ],
-  );
 }
 
-/// One of the player's games: who it was against, by surname, and how it
-/// ended, then when, in which opening and where. The whole name is on hover.
+/// One of the player's games: who it was against, by surname, the opening
+/// and how it ended. The whole name, when and where are on hover.
 class PlayerGameRow extends StatelessWidget {
   const PlayerGameRow({
     super.key,
@@ -227,50 +224,35 @@ class PlayerGameRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final opponent = game.tag(game.side == Side.white ? 'Black' : 'White');
-    return InkWell(
+    final muted = monoText.copyWith(color: theme.colorScheme.onSurfaceVariant);
+    final where = [
+      game.date,
+      game.tag('Event'),
+    ].where((word) => word.isNotEmpty && word != '?').join(' · ');
+    return ListRow(
       onTap: onOpen,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: Space.m),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Tooltip(
-                    message: names.spoken(opponent),
-                    child: Text(
-                      opponent.isEmpty
-                          ? 'Unknown opponent'
-                          : names.short(opponent),
-                      style: bodySmallInk(theme),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: Space.s),
-                Text(
-                  shownResult(game.result),
-                  style: monoText.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
+      child: Row(
+        children: [
+          Expanded(
+            child: Tooltip(
+              message: [
+                if (opponent.isNotEmpty) names.spoken(opponent),
+                if (where.isNotEmpty) where,
+              ].join('\n'),
+              child: Text(
+                opponent.isEmpty ? 'Unknown opponent' : names.short(opponent),
+                style: bodySmallInk(theme),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
-            Text(
-              [
-                game.date,
-                game.tag('ECO'),
-                game.tag('Event'),
-              ].where((word) => word.isNotEmpty && word != '?').join(' · '),
-              style: theme.textTheme.labelSmall,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
-        ),
+          ),
+          for (final word in [game.tag('ECO'), shownResult(game.result)])
+            if (word.isNotEmpty && word != '?') ...[
+              const SizedBox(width: Space.m),
+              Text(word, style: muted),
+            ],
+        ],
       ),
     );
   }

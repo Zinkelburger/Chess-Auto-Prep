@@ -137,7 +137,7 @@ void main() {
     w.parts.players.directory.showGroup(club.id);
     await settle(tester);
     await open(tester, 0);
-    final prep = find.text('New prep study');
+    final prep = find.text('Prep study');
     final at = tester.getTopLeft(prep);
     for (final to in [1, 2]) {
       await tester.tap(find.byTooltip('Next player: ${people[to].name}'));
@@ -159,7 +159,7 @@ void main() {
     await tester.tap(underTabs('Player 00'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    final colour = find.text('As White');
+    final colour = find.text('White');
     final name = underTabs('Player 00');
     final before = (tester.getTopLeft(colour), tester.getTopLeft(name));
     w.store.hold = false;
@@ -208,7 +208,7 @@ void main() {
   testWidgets('removing the person open goes to the list', (tester) async {
     await show(tester);
     await open(tester, 6);
-    await tester.tap(find.byTooltip('Player actions'));
+    await tester.tap(find.text('Player'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Remove player'));
     await tester.pumpAndSettle();

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../chess/players/player.dart';
 import '../../storage/master_players.dart';
 import '../../ui/check_row.dart';
+import '../../ui/dialog_content.dart';
 import '../../ui/form_dialog.dart';
 import '../../ui/list_message.dart';
 import '../../ui/theme.dart';
@@ -85,8 +86,36 @@ class _MasterGamesDialogState extends State<_MasterGamesDialog> {
   int get _count => _chosen.fold(0, (sum, person) => sum + person.games);
 
   @override
-  Widget build(BuildContext context) => FormDialog(
-    title: 'Add ${widget.player.name}’s master games',
+  Widget build(BuildContext context) => switch (_search) {
+    MasterNotFound(:final sentence, :final noDatabase) => _nothing(
+      sentence,
+      noDatabase,
+    ),
+    _ => _form(context),
+  };
+
+  /// Nobody to choose: what is missing, and the way to it.
+  Widget _nothing(String sentence, bool noDatabase) => AlertDialog(
+    title: const Text('Add master games'),
+    content: DialogContent(child: Text(sentence)),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Close'),
+      ),
+      if (noDatabase)
+        FilledButton(
+          onPressed: () {
+            Navigator.pop(context);
+            widget.onDatabases();
+          },
+          child: const Text('Open Databases'),
+        ),
+    ],
+  );
+
+  Widget _form(BuildContext context) => FormDialog(
+    title: 'Add master games',
     width: dialogWide,
     confirm: _chosen.isEmpty ? 'Add games' : 'Add ${_games(_count)}',
     onConfirm: _chosen.isEmpty ? null : () => unawaited(_add()),
@@ -100,19 +129,9 @@ class _MasterGamesDialogState extends State<_MasterGamesDialog> {
   static const _listHeight = 240.0;
 
   Widget _body(BuildContext context) => switch (_search) {
-    null => const ListMessage.loading('Searching the master games…', inset: 0),
-    MasterNotFound(:final sentence, :final noDatabase) => ListMessage(
-      sentence,
+    null || MasterNotFound() => const ListMessage.loading(
+      'Searching the master games…',
       inset: 0,
-      action: noDatabase
-          ? OutlinedButton(
-              onPressed: () {
-                Navigator.pop(context);
-                widget.onDatabases();
-              },
-              child: const Text('Open Databases'),
-            )
-          : null,
     ),
     MasterFound(:final people) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -123,7 +142,8 @@ class _MasterGamesDialogState extends State<_MasterGamesDialog> {
         ),
         const SizedBox(height: Space.s),
         Expanded(
-          child: ListView.builder(
+          child: ListView.separated(
+            separatorBuilder: (_, _) => const Divider(height: 1),
             itemCount: people.length,
             itemBuilder: (context, i) => _person(people[i]),
           ),
@@ -134,10 +154,12 @@ class _MasterGamesDialogState extends State<_MasterGamesDialog> {
 
   Widget _person(MasterPerson person) {
     // Every way the games write one person, on one line; all on hover.
-    final label = [person.names.join(' / '), ..._facts(person)].join(' · ');
+    final names = person.names.join(' / ');
+    final facts = _facts(person).join(' · ');
     return CheckRow(
-      label: label,
-      tooltip: label,
+      label: names,
+      detail: facts,
+      tooltip: '$names\n$facts',
       value: _chosen.contains(person),
       onChanged: _adding
           ? null

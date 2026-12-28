@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../../chess/players/player.dart';
 import '../../ui/app_icons.dart';
+import '../../ui/list_sizes.dart';
 import '../../ui/pane_header.dart';
 import '../../ui/theme.dart';
 import '../../ui/tool_button.dart';
-import 'person_actions.dart';
 import 'person_row.dart';
 import 'players.dart';
 
@@ -43,6 +43,7 @@ class PersonNavigation extends StatelessWidget {
       return ToolButton(
         icon: icon,
         tooltip: player == null ? name : '$name: ${player.name}',
+        extent: const Size(rowMenuWidth, columnButtonSize),
         onPressed: player == null ? null : () => onStep(player),
       );
     }
@@ -75,56 +76,38 @@ class PersonNavigation extends StatelessWidget {
   }
 }
 
-/// The person's name and rating, with everything seldom done to them
-/// behind [menu].
+/// The person's name and rating, and the pencil that edits them.
 class PersonTitle extends StatelessWidget {
-  const PersonTitle({super.key, required this.player, required this.menu});
+  const PersonTitle({super.key, required this.player, required this.onEdit});
 
   final Player player;
-  final Widget menu;
+
+  /// Null while a save is on its way.
+  final VoidCallback? onEdit;
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(left: Space.m, right: Space.s),
+    padding: const EdgeInsets.only(left: Space.m, right: Space.xs),
     child: Row(
       children: [
-        Expanded(
-          child: PersonName(
-            player,
-            style: Theme.of(context).textTheme.titleMedium,
+        Flexible(
+          child: Tooltip(
+            message: player.name,
+            child: PersonName(
+              player,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
           ),
         ),
-        menu,
+        const SizedBox(width: Space.xs),
+        ToolButton(
+          icon: AppIcons.edit,
+          tooltip: 'Edit player',
+          size: IconSize.menu,
+          extent: const Size.square(columnButtonSize),
+          onPressed: onEdit,
+        ),
       ],
     ),
   );
-}
-
-/// The prep for the person: their study, and in a group the tick that says
-/// it is done.
-class PersonPrep extends StatelessWidget {
-  const PersonPrep({super.key, required this.player, required this.person});
-
-  final Player player;
-  final PersonActions person;
-
-  @override
-  Widget build(BuildContext context) {
-    final group = person.players.group;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(Space.m, 0, Space.m, Space.xs),
-      child: Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          OutlinedButton(
-            onPressed: () => person.onStudy(player),
-            child: Text(PersonActions.studyLabel(player)),
-          ),
-          if (group != null && group.contains(player.id))
-            PreparedTick(player: player, group: group, person: person),
-        ],
-      ),
-    );
-  }
 }

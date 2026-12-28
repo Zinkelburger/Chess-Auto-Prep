@@ -1,5 +1,5 @@
 // The account research folded under a person's row: what it says closed and
-// open, and that Use account links the account beside the ones the person
+// open, and that Use links the account beside the ones the person
 // has, records who confirmed it, and offers it no more.
 import 'package:chess_auto_prep/chess/players/player.dart';
 import 'package:chess_auto_prep/features/players/player_lookup.dart';
@@ -54,67 +54,54 @@ void main() {
     expect(find.byType(Text), findsNothing);
   });
 
-  testWidgets('research with nothing to open is one quiet line', (
-    tester,
-  ) async {
+  testWidgets('research that found nothing shows nothing', (tester) async {
     await show(
       tester,
       Player.create('Alex').edited({
         'lookup': {'status': 'not_found'},
       }),
     );
-    expect(find.text('Account lookup · not found'), findsOneWidget);
-    expect(find.byType(TextButton), findsNothing);
-    await show(
-      tester,
-      Player.create('Alex').edited({'lookup': <String, Object?>{}}),
-    );
-    expect(find.text('Account lookup · saved research'), findsOneWidget);
+    expect(find.byType(Text), findsNothing);
   });
 
-  testWidgets('suggested accounts are counted closed and listed open, each '
-      'with its evidence', (tester) async {
+  testWidgets('suggested accounts are listed, each with its '
+      'evidence', (tester) async {
     await show(tester, Player.create('Alex').edited({'lookup': research}));
-    expect(find.text('4 suggested accounts'), findsOneWidget);
-    expect(find.text('needs review'), findsOneWidget);
-    expect(find.text('Lichess alexk'), findsNothing);
-    await tester.tap(find.text('4 suggested accounts'));
-    await tester.pump();
     expect(find.text('Lichess alexk'), findsOneWidget);
     expect(find.text('Same club'), findsOneWidget);
     expect(find.text('Chess.com alex_k'), findsOneWidget);
     expect(find.text('icc alexk'), findsOneWidget);
-    expect(find.text('No evidence saved.'), findsNWidgets(3));
-    expect(find.text('Ask at the club'), findsOneWidget);
+    // Said to the tools that look, not to the player.
+    expect(find.text('Ask at the club'), findsNothing);
     // An account on a site the app does not know, or with no name, cannot
     // be linked.
     final buttons = tester
-        .widgetList<TextButton>(find.widgetWithText(TextButton, 'Use account'))
+        .widgetList<OutlinedButton>(find.widgetWithText(OutlinedButton, 'Use'))
         .toList();
     expect(
       [for (final b in buttons) b.onPressed != null],
       [true, true, false, false],
     );
-    await tester.tap(find.text('4 suggested accounts'));
-    await tester.pump();
-    expect(find.text('Lichess alexk'), findsNothing);
   });
 
-  testWidgets('one suggested account is said in the singular', (tester) async {
-    await show(
-      tester,
-      Player.create('Alex').edited({
-        'lookup': {
+  test('the accounts suggested are counted', () {
+    Player withResearch(Object? lookup) =>
+        Player.create('Alex').edited({'lookup': lookup});
+    expect(suggestedAccounts(withResearch(research)), '4 suggested accounts');
+    expect(
+      suggestedAccounts(
+        withResearch({
           'candidates': [
             {'site': 'lichess', 'username': 'alexk'},
           ],
-        },
-      }),
+        }),
+      ),
+      '1 suggested account',
     );
-    expect(find.text('1 suggested account'), findsOneWidget);
+    expect(suggestedAccounts(Player.create('Alex')), isNull);
   });
 
-  testWidgets('Use account links it beside the person\'s other accounts '
+  testWidgets('Use links it beside the person\'s other accounts '
       'there, and records it confirmed by the user', (tester) async {
     final person = await saved(
       tester,
@@ -125,10 +112,8 @@ void main() {
       }),
     );
     await show(tester, person);
-    await tester.tap(find.text('4 suggested accounts'));
-    await tester.pump();
     await tester.runAsync(() async {
-      await tester.tap(find.widgetWithText(TextButton, 'Use account').first);
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Use').first);
       await owner.pending.settle();
     });
     final now = store.players.values.single;
@@ -152,7 +137,7 @@ void main() {
     ]);
   });
 
-  testWidgets('Use account adds a first confirmed account to none', (
+  testWidgets('Use adds a first confirmed account to none', (
     tester,
   ) async {
     final person = await saved(
@@ -160,10 +145,8 @@ void main() {
       Player.create('Alex').edited({'lookup': research}),
     );
     await show(tester, person);
-    await tester.tap(find.text('4 suggested accounts'));
-    await tester.pump();
     await tester.runAsync(() async {
-      await tester.tap(find.widgetWithText(TextButton, 'Use account').at(1));
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Use').at(1));
       await owner.pending.settle();
     });
     final now = store.players.values.single;
@@ -177,10 +160,8 @@ void main() {
   testWidgets('nothing is linked while the directory is busy', (tester) async {
     owner.busy = true;
     await show(tester, Player.create('Alex').edited({'lookup': research}));
-    await tester.tap(find.text('4 suggested accounts'));
-    await tester.pump();
-    final buttons = tester.widgetList<TextButton>(
-      find.widgetWithText(TextButton, 'Use account'),
+    final buttons = tester.widgetList<OutlinedButton>(
+      find.widgetWithText(OutlinedButton, 'Use'),
     );
     expect(buttons.every((b) => b.onPressed == null), isTrue);
     owner.busy = false;

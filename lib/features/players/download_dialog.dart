@@ -46,7 +46,7 @@ class _DownloadDialogState extends State<_DownloadDialog> {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     return FormDialog(
-      title: 'Get ${widget.player.name}’s games',
+      title: 'Get games',
       confirm: 'Get games',
       onConfirm: speeds.isEmpty
           ? null
@@ -82,7 +82,7 @@ class _DownloadDialogState extends State<_DownloadDialog> {
             ),
             const SizedBox(height: Space.s),
             _amount(),
-            const SizedBox(height: Space.s),
+            const Divider(height: Space.xl),
             ..._timeControls(context),
           ],
         ),
@@ -90,7 +90,7 @@ class _DownloadDialogState extends State<_DownloadDialog> {
     );
   }
 
-  /// The time controls to download, and what a download does with them.
+  /// The time controls to download.
   /// With none chosen the dialog's problem line says so, held empty
   /// otherwise, so the buttons do not move when the last chip goes off.
   List<Widget> _timeControls(BuildContext context) {
@@ -110,8 +110,6 @@ class _DownloadDialogState extends State<_DownloadDialog> {
             ),
         ],
       ),
-      const SizedBox(height: Space.s),
-      Text('New games are added to the ones already saved.', style: small),
     ];
   }
 

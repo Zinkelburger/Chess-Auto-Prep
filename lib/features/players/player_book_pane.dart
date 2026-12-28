@@ -162,7 +162,7 @@ class _PlayerBookPaneState extends State<PlayerBookPane> {
       return _say(
         'No games as ${_colour(theirs)}, $others as '
         '${_colour(ours)}.',
-        (label: 'As ${_colour(ours)}', run: () => analysis.setSide(ours)),
+        (label: 'Show ${_colour(ours)}', run: () => analysis.setSide(ours)),
       );
     }
     if (book.problem case final problem?) {
@@ -184,20 +184,40 @@ class _PlayerBookPaneState extends State<PlayerBookPane> {
         inset: Space.m,
       );
     }
+    return LayoutBuilder(
+      builder: (context, box) => _lines(
+        context,
+        found,
+        counted: box.maxWidth >= likelyCountBreak * textScaleOf(context),
+      ),
+    );
+  }
+
+  /// The table, with a column for how many games each line is from where
+  /// [counted] says there is room.
+  Widget _lines(
+    BuildContext context,
+    LikelyLines found, {
+    required bool counted,
+  }) {
+    final ours = analysis.side.opposite;
     final cursor = widget.session.cursor.fen;
+    final words = _count(found);
     return ListView(
       children: [
-        CountLine(_count(found, theirs), action: _more(context, found)),
+        if (words.isNotEmpty) CountLine(words, action: _more(context, found)),
         if (found.lines.isEmpty)
           ListMessage(
             'None of them go into your ${_colour(ours)} book.',
             inset: Space.m,
           )
         else
-          const _Header(),
-        for (final line in found.lines)
+          _Header(counted: counted),
+        for (final line in found.lines) ...[
+          const Divider(height: 1),
           _LineRow(
             line: line,
+            counted: counted,
             chapter: switch (line.place?.chapter) {
               final ref? => book.nameOf(ref, ours),
               null => null,
@@ -208,14 +228,18 @@ class _PlayerBookPaneState extends State<PlayerBookPane> {
             onBook: widget.onBook,
             onAddLine: () => widget.onAddLine(line),
           ),
+        ],
+        if (found.lines.isNotEmpty) const Divider(height: 1),
         ?_otherColour(ours),
       ],
     );
   }
 
-  static String _count(LikelyLines found, Side theirs) => [
-    '${found.games == 1 ? '1 game' : '${found.games} games'}'
-        ' as ${_colour(theirs)}',
+  /// What the table does not say by itself: that it is from few games, and
+  /// how many replies the book has no answer to.
+  static String _count(LikelyLines found) => [
+    if (found.games < scarceGames)
+      found.games == 1 ? '1 game' : '${found.games} games',
     if (found.gaps > 0) found.gaps == 1 ? '1 gap' : '${found.gaps} gaps',
   ].join(' · ');
 
@@ -260,7 +284,7 @@ class _PlayerBookPaneState extends State<PlayerBookPane> {
         padding: const EdgeInsets.symmetric(vertical: Space.s),
         child: TextButton(
           onPressed: () => analysis.setSide(side),
-          child: Text('As ${_colour(side)}: $said'),
+          child: Text('${_colour(side)}: $said'),
         ),
       ),
     );
@@ -278,7 +302,9 @@ class _PlayerBookPaneState extends State<PlayerBookPane> {
 
 /// The names over the rows' columns.
 class _Header extends StatelessWidget {
-  const _Header();
+  const _Header({required this.counted});
+
+  final bool counted;
 
   @override
   Widget build(BuildContext context) {
@@ -298,6 +324,12 @@ class _Header extends StatelessWidget {
         child: Row(
           children: [
             Expanded(child: Text('Line', style: style)),
+            if (counted)
+              column(
+                positionGamesWidth * scale,
+                'Games',
+                'How many of their games went here',
+              ),
             column(
               likelyChanceWidth * scale,
               'Likely',
@@ -305,7 +337,7 @@ class _Header extends StatelessWidget {
             ),
             column(
               likelyBookWidth * scale,
-              'Your book',
+              'Book to',
               'The move your longest line here goes to, or that it has no '
                   'answer',
             ),
@@ -320,6 +352,7 @@ class _Header extends StatelessWidget {
 class _LineRow extends StatelessWidget {
   const _LineRow({
     required this.line,
+    required this.counted,
     required this.chapter,
     required this.selected,
     required this.hover,
@@ -329,6 +362,7 @@ class _LineRow extends StatelessWidget {
   });
 
   final LikelyLine line;
+  final bool counted;
 
   /// The chapter of the book it is in, and whose where every repertoire of
   /// the book may have one of that name.
@@ -365,7 +399,7 @@ class _LineRow extends StatelessWidget {
             place == null ? null : () => onBook(place),
             icon: AppIcons.openElsewhere,
           ),
-          rowAction('Add line to prep study', onAddLine, icon: AppIcons.add),
+          rowAction('Add to prep study', onAddLine, icon: AppIcons.add),
         ],
         child: Row(
           children: [
@@ -380,19 +414,30 @@ class _LineRow extends StatelessWidget {
                       color: theme.colorScheme.onSurface,
                     ),
                   ),
-                  Text(
-                    [
-                      record.games == 1 ? '1 game' : '${record.games} games',
-                      '+${record.wins} =${record.draws} −${record.losses}',
-                      ?chapter,
-                    ].join(' · '),
-                    style: theme.textTheme.labelSmall,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                  if (chapter case final chapter?)
+                    Text(
+                      chapter,
+                      style: theme.textTheme.labelSmall,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                 ],
               ),
             ),
+            if (counted)
+              SizedBox(
+                width: positionGamesWidth * scale,
+                child: Tooltip(
+                  message: '+${record.wins} =${record.draws} −${record.losses}',
+                  child: Text(
+                    '${record.games}',
+                    style: monoText.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                    textAlign: TextAlign.end,
+                  ),
+                ),
+              ),
             SizedBox(
               width: likelyChanceWidth * scale,
               child: Text(

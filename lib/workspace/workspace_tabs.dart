@@ -21,8 +21,9 @@ enum WorkspaceTab {
   puzzle('Puzzle'),
   book('Book'),
   filter('Filter'),
-  player('Player openings'),
-  playerBook('My book');
+  player('Openings'),
+  playerBook('My book'),
+  about('About');
 
   const WorkspaceTab(this.title);
 
@@ -41,7 +42,8 @@ List<PaneTab<WorkspaceTab>> get _documentTabs => [
         tab != WorkspaceTab.solitaire &&
         tab != WorkspaceTab.train &&
         tab != WorkspaceTab.player &&
-        tab != WorkspaceTab.playerBook)
+        tab != WorkspaceTab.playerBook &&
+        tab != WorkspaceTab.about)
       tab.tab,
 ];
 

@@ -77,6 +77,15 @@ final class Player {
     ],
   });
 
+  /// This person without the linked PGN files [paths]; every other entry is
+  /// kept as it was.
+  Player withoutFiles(Iterable<String> paths) => edited({
+    'pgn_files': [
+      for (final file in _kept(fields['pgn_files']))
+        if (!paths.contains(file)) file,
+    ],
+  });
+
   /// The fields that hold a value of a type this app does not read them as,
   /// so read as absent.
   List<String> get unreadFields => [

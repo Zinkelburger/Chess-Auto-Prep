@@ -13,6 +13,7 @@ class CheckRow extends StatelessWidget {
     required this.value,
     required this.onChanged,
     this.tooltip,
+    this.detail,
   });
 
   final String label;
@@ -23,6 +24,9 @@ class CheckRow extends StatelessWidget {
 
   /// What the setting does, when its name does not say.
   final String? tooltip;
+
+  /// What is known of the thing ticked, quieter at the end of the line.
+  final String? detail;
 
   @override
   Widget build(BuildContext context) {
@@ -48,13 +52,20 @@ class CheckRow extends StatelessWidget {
             ),
             const SizedBox(width: Space.s),
             Flexible(
+              fit: detail == null ? FlexFit.loose : FlexFit.tight,
               child: Text(
                 label,
-                style: Theme.of(context).textTheme.bodySmall,
+                style: detail == null
+                    ? Theme.of(context).textTheme.bodySmall
+                    : bodySmallInk(Theme.of(context)),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
             ),
+            if (detail case final detail?) ...[
+              const SizedBox(width: Space.m),
+              Text(detail, style: Theme.of(context).textTheme.labelSmall),
+            ],
           ],
         ),
       ),

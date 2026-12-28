@@ -114,6 +114,7 @@ class WorkspaceView extends StatelessWidget {
     WorkspaceTab.filter,
     WorkspaceTab.player,
     WorkspaceTab.playerBook,
+    WorkspaceTab.about,
   };
 
   /// The tabs in sight, one for each pane that has any.
@@ -390,7 +391,8 @@ class _VisibleBody extends StatelessWidget {
     WorkspaceTab.puzzle ||
     WorkspaceTab.book ||
     WorkspaceTab.filter ||
-    WorkspaceTab.solitaire => false,
+    WorkspaceTab.solitaire ||
+    WorkspaceTab.about => false,
   };
 
   @override
@@ -512,7 +514,9 @@ class _TabBody extends StatelessWidget {
       WorkspaceTab.puzzle => supplied,
       WorkspaceTab.book || WorkspaceTab.solitaire => supplied,
       WorkspaceTab.filter => supplied,
-      WorkspaceTab.player || WorkspaceTab.playerBook => supplied,
+      WorkspaceTab.player ||
+      WorkspaceTab.playerBook ||
+      WorkspaceTab.about => supplied,
     };
   }
 }

@@ -39,10 +39,6 @@ final class PersonActions {
 
   static bool hasPrep(Player player) => player.text('prep_file').isNotEmpty;
 
-  /// What the button that opens the person's prep study is called.
-  static String studyLabel(Player player) =>
-      hasPrep(player) ? 'Open prep study' : 'New prep study';
-
   /// The `⋯` menu of [player]'s row, which takes them out of [group] where
   /// the list is a group's and out of the directory where it is everyone.
   List<Widget> rowMenu(
@@ -50,7 +46,7 @@ final class PersonActions {
     Player player,
     PlayerGroup? group,
   ) => [
-    rowAction(studyLabel(player), () => onStudy(player)),
+    rowAction('Prep study', () => onStudy(player)),
     _edit(context, player),
     rowAction('Link study', () => onLink(player)),
     ..._seldom(context, player),
@@ -63,20 +59,6 @@ final class PersonActions {
         busy: players.busy,
         icon: AppIcons.remove,
       ),
-  ];
-
-  /// The `⋯` menu of the column [player] is open in, with the ways to get
-  /// their [games] in the middle. Their studies and groups are in the
-  /// column itself.
-  List<Widget> openMenu(
-    BuildContext context,
-    Player player, {
-    required List<Widget> games,
-  }) => [
-    _edit(context, player),
-    ...games,
-    ..._seldom(context, player),
-    _remove(context, player),
   ];
 
   Widget _edit(BuildContext context, Player player) => rowAction(
@@ -93,15 +75,12 @@ final class PersonActions {
     icon: AppIcons.remove,
   );
 
-  /// Offered only where there is something to unlink or delete.
+  /// Whether some of the downloads of [player] would go.
+  bool canDeleteGames(Player player) => (saved.of(player)?.deletable ?? 0) > 0;
+
+  /// Offered only where there is something to delete.
   List<Widget> _seldom(BuildContext context, Player player) => [
-    if (hasPrep(player))
-      rowAction(
-        'Unlink prep study',
-        () => players.unlinkPrep(player),
-        busy: players.busy,
-      ),
-    if ((saved.of(player)?.deletable ?? 0) > 0)
+    if (canDeleteGames(player))
       rowAction(
         'Delete saved games',
         () => deleteGames(context, player),

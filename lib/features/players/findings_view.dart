@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../ui/app_icons.dart';
 import '../../ui/check_row.dart';
 import '../../ui/field_row.dart';
+import '../../ui/list_row.dart';
+import '../../ui/longest_fit.dart';
 import '../../ui/move_notation.dart';
 import '../../ui/number_field.dart';
 import '../../ui/problem_line.dart';
@@ -71,7 +73,7 @@ class _EngineRunState extends State<EngineRun> {
           if (hunt.practicalWarning case final warning?)
             Text(warning, style: theme.textTheme.bodySmall),
           if (hunt.error case final error?) ProblemLine(error),
-          _summary(hunt, theme),
+          ?_summary(hunt, theme),
         ],
       ),
     );
@@ -119,46 +121,40 @@ class _EngineRunState extends State<EngineRun> {
   );
 
   /// What the last run came to, and the way to the findings put aside.
-  /// Before any run, what the button looks for.
-  Widget _summary(PlayerHunt hunt, ThemeData theme) {
-    final checked =
-        '${hunt.done} ${hunt.done == 1 ? 'position' : 'positions'} checked';
-    if (hunt.findings.isEmpty) {
-      final words = hunt.running
-          ? ''
-          : hunt.total > 0
-          ? '$checked · no findings'
-          : 'Finds positions this player handles badly, and strong replies '
-                'their opponents never tried.';
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(0, Space.s, Space.s, Space.xs),
-        child: Text(words, style: theme.textTheme.labelSmall),
-      );
-    }
-    final found = hunt.findings.length;
-    return Row(
-      children: [
-        Expanded(
-          child: Text(
-            hunt.running
-                ? '$found ${found == 1 ? 'finding' : 'findings'} so far'
-                : '$found ${found == 1 ? 'finding' : 'findings'} · '
-                      '${hunt.done} checked',
-            style: theme.textTheme.labelSmall,
-            maxLines: 2,
+  Widget? _summary(PlayerHunt hunt, ThemeData theme) {
+    if (hunt.total == 0 && hunt.findings.isEmpty) return null;
+    final found = switch (hunt.findings.length) {
+      0 => 'No findings',
+      1 => '1 finding',
+      final n => '$n findings',
+    };
+    return ConstrainedBox(
+      constraints: BoxConstraints(minHeight: rowExtent(context, listRowHeight)),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              hunt.running && hunt.findings.isEmpty
+                  ? ''
+                  : hunt.running
+                  ? '$found so far'
+                  : '$found · ${hunt.done} checked',
+              style: theme.textTheme.labelSmall,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
-        ),
-        TextButton(
-          onPressed: widget.dismissed == 0 && !widget.showDismissed
-              ? null
-              : () => widget.onShowDismissed(!widget.showDismissed),
-          child: Text(
-            widget.showDismissed
-                ? 'Back to findings'
-                : 'Dismissed (${widget.dismissed})',
-          ),
-        ),
-      ],
+          if (widget.dismissed > 0 || widget.showDismissed)
+            TextButton(
+              onPressed: () => widget.onShowDismissed(!widget.showDismissed),
+              child: Text(
+                widget.showDismissed
+                    ? 'Back to findings'
+                    : 'Dismissed (${widget.dismissed})',
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -242,9 +238,9 @@ class _EngineFields extends StatelessWidget {
   );
 }
 
-/// One finding: what kind it is and the engine's score from the player's
-/// side, the moves to the position, then how many games reached it and the
-/// reply that punishes it.
+/// One finding: the last moves to the position that fit and the engine's
+/// score from the player's side, over how many games reached it and how it
+/// goes on, or the reply nobody has tried on them. All of it on hover.
 class FindingRow extends StatelessWidget {
   const FindingRow({
     super.key,
@@ -266,73 +262,58 @@ class FindingRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
+    final ink = monoText.copyWith(color: theme.colorScheme.onSurface);
     final games = finding.position.count;
-    return InkWell(
+    final counted = games == 1 ? '1 game' : '$games games';
+    final onward = displaySan(context, finding.continuation);
+    final moves = [
+      for (final moves in finding.position.shortLabels)
+        displaySan(context, moves),
+    ];
+    return ListRow(
       onTap: onOpen,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(Space.m, Space.xs, 0, Space.xs),
-        child: Row(
-          children: [
-            Expanded(
+      height: twoLineRowHeight,
+      padding: const EdgeInsets.only(left: Space.m),
+      child: Row(
+        children: [
+          Expanded(
+            child: Tooltip(
+              message: [
+                finding.title,
+                ...moves.take(1),
+                '$counted · $onward',
+              ].join('\n'),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _title(theme),
+                  LongestFit(
+                    choices: moves.isEmpty ? const ['Start'] : moves,
+                    style: ink,
+                  ),
                   Text(
-                    displaySan(
-                      context,
-                      finding.position.label,
-                    ).replaceAll('. ', '.\u00A0'),
-                    style: monoText.copyWith(color: scheme.onSurface),
-                    maxLines: 2,
+                    [
+                      counted,
+                      finding.unseen ? 'never met $onward' : onward,
+                    ].join(' · '),
+                    style: theme.textTheme.labelSmall,
+                    maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  _continuation(context, theme, games),
                 ],
               ),
             ),
-            ToolButton(
-              icon: dismissed ? AppIcons.undo : AppIcons.close,
-              tooltip: dismissed ? 'Restore finding' : 'Dismiss finding',
-              size: IconSize.menu,
-              onPressed: onToggle,
-            ),
-          ],
-        ),
+          ),
+          const SizedBox(width: Space.s),
+          Text(finding.score.text, style: ink),
+          ToolButton(
+            icon: dismissed ? AppIcons.undo : AppIcons.close,
+            tooltip: dismissed ? 'Restore finding' : 'Dismiss finding',
+            size: IconSize.menu,
+            onPressed: onToggle,
+          ),
+        ],
       ),
     );
   }
-
-  /// How often the position came up and the engine's line from it, on two
-  /// lines as the moves above; a longer line is all there on hover.
-  Widget _continuation(BuildContext context, ThemeData theme, int games) {
-    final words = displaySan(
-      context,
-      '$games ${games == 1 ? 'game' : 'games'} · ${finding.continuation}',
-    );
-    return Tooltip(
-      message: words,
-      child: Text(
-        words,
-        style: theme.textTheme.labelSmall,
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-      ),
-    );
-  }
-
-  /// The kind of finding in full, wrapping when the column is narrow, and
-  /// the score at the end of its first line.
-  Widget _title(ThemeData theme) => Row(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Expanded(child: Text(finding.title, style: theme.textTheme.labelSmall)),
-      const SizedBox(width: Space.s),
-      Text(
-        finding.score.text,
-        style: monoText.copyWith(color: theme.colorScheme.onSurface),
-      ),
-    ],
-  );
 }

@@ -321,7 +321,7 @@ final class PlayerModes {
       requests.say(
         directory.needsRetry
             ? 'The prep study is saved, but the link to ${player.name} was not. Retry the player save.'
-            : 'The prep study is saved, but the link to ${player.name} was not. Open prep study again to link it.',
+            : 'The prep study is saved, but the link to ${player.name} was not. Press Prep study again to link it.',
       );
       return null;
     }
@@ -602,22 +602,26 @@ final class PlayerModes {
     }
   }
 
+  /// Whether the board has moves on it that [saveLine] could add.
+  bool get hasLine =>
+      workspace.session.cursor.value.indexes.isNotEmpty ||
+      workspace.session.cursor.commentLine.value != null;
+
+  /// Adds the line on the board to the prep study of the person open. They
+  /// stay up; the bar says it was added, with the way there.
   Future<void> saveLine() async {
     final player = analysis.player;
     if (player == null) return;
     final side = analysis.side.opposite;
     final cursor = workspace.session.cursor;
-    // A line shown from a comment becomes moves on an analysis board first.
-    if (cursor.commentLine.value != null &&
-        await requests.analysis.newAnalysisBoard() is! RequestDone) {
-      return;
-    }
-    if (_disposed) return;
     // Taken now: the user may open another document while the study is made.
     final board = foundLineDraft(workspace.session);
     if (board == null) return;
+    final shown = cursor.commentLine.value;
     final at = [
       for (final move in workspace.session.tree!.lineTo(cursor.value)) move.san,
+      if (shown != null)
+        for (final move in shown.moves.take(shown.at + 1)) move.san,
     ];
     final as = side == Side.white ? 'As White' : 'As Black';
     final added = await _owed(
@@ -635,7 +639,16 @@ final class PlayerModes {
     if (_disposed || added == null) return;
     switch (added.result) {
       case StudyDone(:final chapter):
-        await requests.openStudy(added.ref, chapter: chapter ?? 0, at: at);
+        requests.say(
+          'Added to the prep study.',
+          action: (
+            label: 'Open',
+            onPressed: () => unawaited(
+              requests.openStudy(added.ref, chapter: chapter ?? 0, at: at),
+            ),
+          ),
+          problem: false,
+        );
       case StudyProblem(:final sentence):
         requests.say(sentence);
     }

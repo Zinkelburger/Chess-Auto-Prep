@@ -406,9 +406,12 @@ players-person-my-book
   pause 1
 players-get-games-dialog
   when games_library/chesscom_bigmanarkhangelsk.pgn
-  tap tooltip="Player actions"
-  tap text="Get games"
+  tap tooltip="Get games"
   then press Escape
+players-person-about
+  when games_library/chesscom_bigmanarkhangelsk.pgn
+  tap text=About
+  pause 1
 
 [Databases]
 databases-games
