@@ -29,5 +29,5 @@ Future<void> markLines(
   if (!sure || state is! TrainerReady || state.progress != asked.progress) {
     return;
   }
-  await trainer.changeProgress(state.progress.mark(state.lines, known: known));
+  await trainer.mark(state.lines, known: known);
 }

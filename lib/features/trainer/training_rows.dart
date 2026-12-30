@@ -140,12 +140,9 @@ class TrainingLineRow extends StatelessWidget {
                 ? 'Include in training'
                 : 'Exclude from training',
             () => unawaited(
-              trainer.changeProgress(
-                progress.setExcluded(
-                  line,
-                  excluded: status != LineStatus.excluded,
-                ),
-              ),
+              trainer.setExcluded([
+                line,
+              ], excluded: status != LineStatus.excluded),
             ),
             busy: progress.stale,
           ),
@@ -164,9 +161,7 @@ class TrainingLineRow extends StatelessWidget {
     final known = !progress.reviewOf(line).untrained;
     return rowAction(
       known ? 'Mark untrained' : 'Mark learned',
-      () => unawaited(
-        trainer.changeProgress(progress.mark([line], known: !known)),
-      ),
+      () => unawaited(trainer.mark([line], known: !known)),
       busy: progress.stale,
     );
   }

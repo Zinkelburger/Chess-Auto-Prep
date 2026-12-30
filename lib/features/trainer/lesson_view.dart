@@ -326,19 +326,14 @@ class _OnLine extends StatelessWidget {
   /// back.
   Future<void> _exclude(Say say) async {
     final line = lesson.line;
-    final progress = switch (trainer.state) {
-      TrainerReady(:final progress) => progress,
-      _ => null,
-    };
     await lesson.exclude();
-    if (lesson.notExcluded != null || progress == null) return;
+    if (lesson.notExcluded != null) return;
     say(
       'Excluded “${line.name}” from training.',
       action: (
         label: 'Undo',
-        onPressed: () => unawaited(
-          trainer.changeProgress(progress.setExcluded(line, excluded: false)),
-        ),
+        onPressed: () =>
+            unawaited(trainer.setExcluded([line], excluded: false)),
       ),
       problem: false,
     );

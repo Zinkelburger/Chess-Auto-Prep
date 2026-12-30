@@ -4,6 +4,7 @@ import 'package:chess_auto_prep/chess/training/line_order.dart';
 import 'package:chess_auto_prep/chess/training/records.dart';
 import 'package:chess_auto_prep/chess/training/schedule.dart';
 import 'package:chess_auto_prep/chess/training/sitting.dart';
+import 'package:chess_auto_prep/chess/training/training_line.dart';
 import 'package:chess_auto_prep/chess/training/training_options.dart';
 import 'package:chess_auto_prep/engines/engine_supervisor.dart';
 import 'package:chess_auto_prep/features/trainer/lesson.dart';
@@ -776,6 +777,58 @@ void main() {
       await tester.tap(find.text('Undo'));
       await tester.pumpAndSettle();
       expect(progress.status(first), isNot(LineStatus.excluded));
+    });
+
+    /// Excludes the line being asked, and answers it.
+    Future<TrainingLine> exclude(WidgetTester tester) async {
+      trainer.learn();
+      await tester.pumpAndSettle();
+      final line = trainer.lesson!.line;
+      await tester.tap(find.text('Show line'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Exclude'));
+      await tester.pumpAndSettle();
+      expect(files.reviews[line.key]!.excluded, isTrue);
+      return line;
+    }
+
+    testWidgets('Undo of Exclude puts the line back in the progress that is '
+        'up, when it was read again since', (tester) async {
+      await pump(tester);
+      final line = await exclude(tester);
+      await trainer.reload();
+      await tester.pumpAndSettle();
+      expect(find.text('0 learned · 1 untrained · 1 excluded'), findsOneWidget);
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(files.reviews[line.key]!.excluded, isFalse);
+      expect(find.text('0 learned · 2 untrained'), findsOneWidget);
+    });
+
+    testWidgets('Undo of Exclude reaches the line when another chapter is '
+        'trained since, and coming back finds it', (tester) async {
+      await pump(tester);
+      final line = await exclude(tester);
+      trainer.leave();
+      final other = chapterRef('KID', 'Other');
+      fixture.store.documents[other] = Opened(
+        _chapter,
+        scriptedRevision(_chapter),
+      );
+      await fixture.session.open(other);
+      await tester.pumpAndSettle();
+      expect(
+        (trainer.state as TrainerReady).lines.first.key.source,
+        other.path,
+      );
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(files.reviews[line.key]!.excluded, isFalse);
+      expect(files.reviewChanges.last.before?.excluded, isTrue);
+      expect(trainer.progressProblem, isNull);
+      await fixture.session.open(fixture.ref);
+      await tester.pumpAndSettle();
+      expect(find.text('0 learned · 2 untrained'), findsOneWidget);
     });
   });
 

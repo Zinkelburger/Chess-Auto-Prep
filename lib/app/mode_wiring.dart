@@ -131,6 +131,7 @@ final class TrainingWiring {
       time: (now: env.now, jitter: env.jitter),
       books: workspace.books,
       catalog: catalog,
+      documents: env.store,
       pendingWrites: env.pendingWrites,
     );
     modes = TrainingModes(

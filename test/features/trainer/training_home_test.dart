@@ -614,6 +614,17 @@ void main() {
     );
   });
 
+  testWidgets('a change that did not save is no longer said once the progress '
+      'is read again', (tester) async {
+    await pump(tester);
+    progress.nextWrite = const ProgressFailed('disk full');
+    await markEvery(tester, 'learned');
+    const said = 'Could not save training progress: disk full';
+    expect(find.text(said), findsOneWidget);
+    await option(tester, 'Reload progress');
+    expect(find.text(said), findsNothing);
+  });
+
   testWidgets('unsaved changes are said not to be in the training, until '
       'they are saved', (tester) async {
     await pump(tester);

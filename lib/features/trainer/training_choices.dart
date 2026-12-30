@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 
 import '../../chess/training/line_order.dart';
 import '../../chess/training/sitting.dart';
-import '../../chess/training/training_line.dart';
 import '../../ui/check_row.dart';
 import '../../ui/choice_field.dart';
 import '../../ui/field_row.dart';
@@ -110,7 +109,10 @@ class TrainingChoices extends StatelessWidget {
       ?mark(known: true),
       ?mark(known: false),
       if (excluded.isNotEmpty)
-        _act('Include excluded lines', () => unawaited(_include(excluded))),
+        _act(
+          'Include excluded lines',
+          () => unawaited(trainer.setExcluded(excluded, excluded: false)),
+        ),
       if (open && selection.scope != TrainScope.book)
         _act(
           selection.scope == TrainScope.chapter
@@ -143,17 +145,6 @@ class TrainingChoices extends StatelessWidget {
     onTap: onTap,
     child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
   );
-
-  /// One at a time, stopping at the first that is not saved: its problem is
-  /// over the lines.
-  Future<void> _include(List<TrainingLine> lines) async {
-    for (final line in lines) {
-      await trainer.changeProgress(
-        ready.progress.setExcluded(line, excluded: false),
-      );
-      if (trainer.progressProblem != null) return;
-    }
-  }
 
   static const _orderWidth = 176.0;
 }

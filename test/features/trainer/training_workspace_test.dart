@@ -1,3 +1,4 @@
+import 'package:chess_auto_prep/chess/training/schedule.dart';
 import 'package:chess_auto_prep/chess/training/training_line.dart';
 import 'package:chess_auto_prep/chess/training/training_options.dart';
 import 'package:chess_auto_prep/engines/engine_supervisor.dart';
@@ -6,9 +7,11 @@ import 'package:chess_auto_prep/features/trainer/trainer_state.dart';
 import 'package:chess_auto_prep/features/trainer/training_scope.dart';
 import 'package:chess_auto_prep/features/trainer/training_selection.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
+import 'package:chess_auto_prep/storage/document_repository.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/storage/settings.dart';
 import 'package:chess_auto_prep/storage/settings_store.dart';
+import 'package:chess_auto_prep/storage/training_rows.dart';
 import 'package:chess_auto_prep/workspace/analysis/engine_analysis.dart';
 import 'package:chess_auto_prep/workspace/book/repertoire_catalog.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -261,6 +264,62 @@ void main() {
       expect(ready.progress.reviewOf(first).excluded, isTrue);
     },
   );
+
+  test('a line marked untrained has the schedule it had when learned again '
+      'after its repertoire was renamed', () async {
+    final documents = DocumentRepository(session.store);
+    addTearDown(documents.dispose);
+    final catalog = RepertoireCatalog(
+      files: files,
+      documents: documents,
+      root: '/repertoires',
+    );
+    addTearDown(catalog.dispose);
+    await catalog.refresh();
+    trainer.dispose();
+    trainer = Trainer(
+      session: session.session,
+      chapters: ScopeReader(files: files, documents: documents),
+      documents: documents,
+      files: progress,
+      analysis: analysis,
+      catalog: catalog,
+      settings: settings,
+      time: (now: () => DateTime.utc(2026), jitter: () => 0),
+      books: booksWith(),
+    );
+    trainer.selection.showRepertoire(catalog.repertoires.single);
+    await trainer.reload();
+    final line = lines().last;
+    final had = Review(
+      key: line.key,
+      lineName: line.name,
+      intervalDays: 40,
+      due: DateTime.utc(2026, 2),
+      lastRating: 'easy',
+      passes: 6,
+    );
+    progress.reviews[line.key] = had;
+    await trainer.reload();
+    await (trainer.state as TrainerReady).progress.mark([line], known: false);
+    expect(progress.reviews[line.key]!.untrained, isTrue);
+
+    // No lesson is running: the scope is loaded afresh under the new name,
+    // and the store moved the row with the files.
+    final forgotten = progress.reviews.remove(line.key)!;
+    final now = (source: ref('Indian', 'Other').path, id: line.key.id);
+    progress.reviews[now] = reviewUnder(forgotten, now.source);
+    files.listing = Repertoires([
+      folder('Indian', ['Main', 'Other']),
+    ]);
+    await documents.moveFolder('/repertoires/KID', '/repertoires/Indian');
+    await pumpEventQueue();
+    final moved = lines().last;
+    expect(moved.key, now);
+    await (trainer.state as TrainerReady).progress.mark([moved], known: true);
+    expect(progress.reviews.keys, [now]);
+    expect(progress.reviews[now], reviewUnder(had, now.source));
+  });
 
   test('a chapter that comes up is what is trained; one only looked at is '
       'not', () async {

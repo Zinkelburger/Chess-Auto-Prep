@@ -17,6 +17,7 @@ import '../../storage/document_repository.dart';
 import '../../storage/pending_writes.dart';
 import '../../storage/settings_store.dart';
 import '../../storage/training_progress.dart';
+import '../../storage/training_rows.dart' show reviewUnder;
 import '../../storage/training_store.dart';
 import '../../workspace/analysis/engine_analysis.dart';
 import '../../workspace/board/board_claim.dart';
@@ -61,6 +62,7 @@ class Trainer extends ChangeNotifier {
     required this._time,
     required this._books,
     RepertoireCatalog? catalog,
+    this._documents,
     PendingWrites? pendingWrites,
     this.settings,
   }) : selection = TrainingSelection(catalog, settings),
@@ -79,18 +81,82 @@ class Trainer extends ChangeNotifier {
     _savedRevision = _session.persistedRevision;
     _session.persistedChanges.addListener(_saved);
     _books.addListener(_bookChanged);
+    _documents?.addListener(_followMove);
     _catalog?.addListener(_catalogChanged);
   }
 
-  String? progressProblem;
-  Future<void> changeProgress(Future<ProgressWrite> write) async {
-    final result = await write;
-    if (_disposed) return;
-    progressProblem = result is ProgressWritten
+  /// Why the last change asked for here was not saved; null once one is, or
+  /// the progress is read again.
+  String? get progressProblem => _progressProblem;
+  String? _progressProblem;
+
+  /// Takes [lines] out of every queue, or puts them back: one at a time,
+  /// stopping at the first that is not saved.
+  Future<void> setExcluded(
+    List<TrainingLine> lines, {
+    required bool excluded,
+  }) async {
+    for (final line in lines) {
+      final saved = await _change({
+        line.key.source,
+      }, (progress) => progress.setExcluded(line, excluded: excluded));
+      if (!saved) return;
+    }
+  }
+
+  /// Puts [lines] on the schedule as known, or back to untrained, at once.
+  Future<void> mark(List<TrainingLine> lines, {required bool known}) => _change(
+    {for (final line in lines) line.key.source},
+    (progress) => progress.mark(lines, known: known),
+  );
+
+  /// Makes [change] to the progress in use when it is made, not to one the
+  /// caller saw before: that one may have been replaced, and a write through
+  /// it would leave the screen and the file apart. When the files at [paths]
+  /// are out of the scope by now, as when Undo comes after another chapter
+  /// came up, their progress is read for this one change. Whether it was
+  /// saved.
+  Future<bool> _change(
+    Set<String> paths,
+    Future<ProgressWrite> Function(TrainingProgress progress) change,
+  ) async {
+    await _loadsSettled();
+    if (_disposed) return false;
+    final state = _state;
+    final result = state is TrainerReady && paths.every(state.reads)
+        ? await change(state.progress)
+        : await _changeElsewhere(paths, change);
+    if (_disposed) return false;
+    _progressProblem = result is ProgressWritten
         ? null
         : words.progressProblem(result, doing: 'save training progress');
     trained.value++;
     notifyListeners();
+    return result is ProgressWritten;
+  }
+
+  Future<ProgressWrite> _changeElsewhere(
+    Set<String> paths,
+    Future<ProgressWrite> Function(TrainingProgress progress) change,
+  ) async {
+    final observed = <String, Revision>{};
+    for (final path in paths) {
+      final file = await _chapters.linesAt(path, const []);
+      if (file == null) return const ProgressFailed('its file is not there');
+      observed[path] = file.revision;
+    }
+    final read = await _files.read(paths, observed: observed);
+    if (read case final ProgressWrite failed) return failed;
+    final progress = _progressOf(read as ProgressLoaded);
+    final result = await change(progress);
+    progress.dispose();
+    // The scope may have come back to the file while this was written, with
+    // rows read before it was.
+    await _loadsSettled();
+    if (_state case final TrainerReady ready when paths.any(ready.reads)) {
+      await _readAgain();
+    }
+    return result;
   }
 
   /// Counts the times progress may have changed outside a running lesson: a
@@ -143,12 +209,50 @@ class Trainer extends ChangeNotifier {
   final PendingWrites pendingWrites;
   final Books _books;
 
+  final DocumentRepository? _documents;
+
+  /// A file or folder went somewhere else, in or out of the scope and lesson
+  /// or not: the schedules set aside for its lines go along, as the store
+  /// moves the ones in use.
+  void _followMove() {
+    final change = _documents!.lastChange;
+    if (change?.movedTo == null || _setAside.isEmpty) return;
+    final moved = {
+      for (final MapEntry(:key, :value) in _setAside.entries)
+        if (change!.pathAfter(key.source) case final source)
+          (source: source, id: key.id): reviewUnder(value, source),
+    };
+    _setAside
+      ..clear()
+      ..addAll(moved);
+  }
+
+  // How an edit of the open chapter, and then its save, arrive here. Three
+  // listeners hear of it, in this order, each with the one part that is its
+  // own and the field that stops it doing that part twice:
+  //
+  // 1. [_follow], from the session when the edit is made: the moves changed.
+  //    The lines are worked out again over the same progress ([_relined]).
+  //    [_read] holds the chapter they were worked out from, so the session
+  //    speaking again of the same chapter does nothing.
+  // 2. [_catalogChanged], from the repository when the file is written: a
+  //    file under the scope changed. For the open chapter's own save there is
+  //    nothing left to do ([_followedSave]); every other change reads the
+  //    scope again. [_catalogInputs] is the change last handled, for the
+  //    catalog speaks again when its listing comes in.
+  // 3. [_saved], from the saver with the receipt: the file is at a new
+  //    version. The progress writes against that one from now on.
+  //    [_savedRevision] is the version last handled, for the saver speaks at
+  //    every change of its state.
+  //
+  // A save is only the workspace's own if its receipt starts from the version
+  // the progress was read against. If not, [_saved] reads the scope again.
+
   int _catalogInputs = -1;
 
   /// A document under the scope was created, saved, moved or deleted, or
-  /// the list was read again. The workspace's saves of the open chapter
-  /// reach the lines through the session instead ([_follow], [_saved]),
-  /// unless the file holds other chapters of the scope too; sections of the
+  /// the list was read again. A file that holds other chapters of the scope
+  /// besides the open one is read again after its save too; sections of the
   /// file outside the scope do not count.
   void _catalogChanged() {
     if (_state is TrainerIdle) return;
@@ -275,7 +379,8 @@ class Trainer extends ChangeNotifier {
   final EngineAnalysis _analysis;
   final TrainerTime _time;
 
-  /// The schedules of the lines marked untrained since the app started.
+  /// The schedules of the lines marked untrained since the app started,
+  /// under the names their files have now ([_followMove]).
   final _setAside = <LineKey, Review>{};
   TrainerState _state = const TrainerIdle();
 
@@ -535,6 +640,10 @@ class Trainer extends ChangeNotifier {
   /// The waits [_loadsSettled] has open, which [dispose] ends.
   final _settling = <Completer<void>>{};
 
+  /// Whether the sitting was put down for another document at some time
+  /// ([suspend]). From then until it ends the board says nothing of what is
+  /// trained: that is the chapter last [_read], which what came up on the
+  /// board meanwhile must not replace.
   bool _retained = false;
 
   /// What was on the board when the lesson last took it: a lesson is resumed
@@ -712,7 +821,10 @@ class Trainer extends ChangeNotifier {
     if (lesson == null || state is! TrainerReady) return _load(force: true);
     final scope = change == null ? state : _relocated(state, lesson, change);
     final load = _loads.begin();
-    // The chapter on the board as it stands, unless its file is ahead of it.
+    // First with the chapter on the board as it stands there. Where its file
+    // is ahead of it, that is not one version of the file, so then all from
+    // the files; twice, because a save can land between reading a file's
+    // lines and its progress. A second miss loads the scope afresh.
     for (final board in [true, false, false]) {
       final chapters = await _sittingChapters(scope, onBoard: board);
       if (load.overtaken) return;
@@ -727,6 +839,7 @@ class Trainer extends ChangeNotifier {
         progress: scope.progress,
         study: scope.study,
       );
+      _progressProblem = null;
       _tookUp();
       return;
     }
@@ -909,23 +1022,27 @@ class Trainer extends ChangeNotifier {
       for (final c in chapters) c.ref.path,
     }, observed: observed);
     if (load.overtaken) return;
+    // What could not be saved is not in what was read.
+    if (read is ProgressLoaded) _progressProblem = null;
     _become(switch (read) {
       ProgressLoaded() => TrainerReady(
         chapters: chapters,
         study: study,
-        progress: TrainingProgress(
-          files: _files,
-          loaded: read,
-          time: _time,
-          pendingWrites: pendingWrites,
-          setAside: _setAside,
-        ),
+        progress: _progressOf(read),
       ),
       _ => TrainerFailed(read),
     });
     // An edit made while the files were read is in the lines too.
     _follow();
   }
+
+  TrainingProgress _progressOf(ProgressLoaded read) => TrainingProgress(
+    files: _files,
+    loaded: read,
+    time: _time,
+    pendingWrites: pendingWrites,
+    setAside: _setAside,
+  );
 
   /// The version of each file [chapters] were read from, or null when they
   /// are not of one: several course chapters may share a file, and mixing an
@@ -967,6 +1084,7 @@ class Trainer extends ChangeNotifier {
     _session.persistedChanges.removeListener(_saved);
     _books.removeListener(_bookChanged);
     _catalog?.removeListener(_catalogChanged);
+    _documents?.removeListener(_followMove);
     leave();
     final state = _state;
     if (state is TrainerReady) state.progress.dispose();

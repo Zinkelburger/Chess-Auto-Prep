@@ -89,6 +89,10 @@ final class TrainerReady extends TrainerState {
     return byKey;
   }();
 
+  /// Whether the file at [path] is one the scope reads, so [progress] has its
+  /// lines' rows.
+  bool reads(String path) => chapters.any((c) => c.ref.path == path);
+
   /// The line [key] names, if the scope has it.
   TrainingLine? lineOf(LineKey key) => _byKey[key]?.$1;
 
