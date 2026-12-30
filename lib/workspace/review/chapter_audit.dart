@@ -121,8 +121,12 @@ final class ChapterAudit extends ChangeNotifier {
   final AuditStore Function() _storeOf;
   final ReplyModel _model;
 
-  /// The opponent model the settings choose, whose shares a finding shows.
-  OpponentModel get model => _settings.value.opponentModel;
+  /// The opponent model whose shares a finding shows: the one the audit
+  /// asked, whatever the settings choose since.
+  OpponentModel get model => (_replies ?? _model.chosen).model;
+
+  /// The model and rating the last audit started with.
+  ChosenReplies? _replies;
   final SettingsStore _settings;
   final BookMoves _book;
   final RemoteQueue _lookups;
@@ -244,15 +248,17 @@ final class ChapterAudit extends ChangeNotifier {
     _dismissed = _storeOf().dismissed();
     _audited = source;
     _found = [];
+    final replies = _replies = _model.chosen;
     _set(AuditRunning(checked: 0, of: positions.length));
     final run = _Run(
       positions: positions,
+      replies: replies,
       chessDb: askChessDb ? ChessDbMoves(_lookups.run()) : null,
     );
     _jobs.take(run, 'auditing', kind: EngineJobKind.audit);
     _holding = run;
     try {
-      final walk = await _gapWalk(ticket, chapter, source);
+      final walk = await _gapWalk(ticket, chapter, source, replies);
       if (walk != null) {
         run.walk = walk;
         await _walk(run, ticket);
@@ -278,6 +284,7 @@ final class ChapterAudit extends ChangeNotifier {
     Ticket ticket,
     Chapter chapter,
     ChapterRef source,
+    ChosenReplies replies,
   ) async {
     await _book.ready(again: true);
     if (ticket.overtaken) return null;
@@ -289,7 +296,7 @@ final class ChapterAudit extends ChangeNotifier {
       ),
       side: chapter.side,
       floor: 1 / _settings.value.coverOnceIn,
-      shares: _model.sharesAt,
+      shares: replies.sharesAt,
       overtaken: () => ticket.overtaken,
     );
   }
@@ -372,7 +379,7 @@ final class ChapterAudit extends ChangeNotifier {
         passedOver: scores.unscored,
       );
     }
-    final shares = await _model.sharesAt(position.fen);
+    final shares = await run.replies.sharesAt(position.fen);
     Fen? leadsInto(String uci) =>
         pvMoves(position.fen, [uci]).firstOrNull?.after;
     List<StrongReply> replies(List<ScoredMove> lines, {required bool db}) =>
@@ -521,9 +528,10 @@ final class _EngineWhenAsked implements PositionEvaluator {
 /// One run's inputs, what the gap walk found, and the engine it started,
 /// if it needed one.
 final class _Run {
-  _Run({required this.positions, required this.chessDb});
+  _Run({required this.positions, required this.replies, required this.chessDb});
 
   final List<AuditPosition> positions;
+  final ChosenReplies replies;
   final ChessDbMoves? chessDb;
 
   /// The chapter and the book walked, once they are.

@@ -95,7 +95,8 @@ class _FindsPanelState extends State<FindsPanel>
   bool _following = false;
 
   @override
-  Listenable? listenableOf(FindsPanel widget) => widget.session;
+  Listenable listenableOf(FindsPanel widget) =>
+      Listenable.merge([widget.session, widget.finds]);
 
   @override
   void changed() {

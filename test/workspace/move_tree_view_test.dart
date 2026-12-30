@@ -307,6 +307,28 @@ void main() {
     expect(weightOf('d4'), isNull);
   });
 
+  testWidgets('another heading over the same moves takes the place of the '
+      'last one', (tester) async {
+    final fixture = await openSession(annotatedChapter);
+    addTearDown(fixture.dispose);
+    Future<void> headed(String heading) => tester.pumpWidget(
+      MaterialApp(
+        theme: darkTheme(),
+        home: Scaffold(
+          body: MoveTreeView(session: fixture.session, heading: Text(heading)),
+        ),
+      ),
+    );
+    await headed('Viewer');
+    await tester.pump();
+    await headed('Study');
+    expect(find.text('Study'), findsOneWidget);
+    expect(find.text('Viewer'), findsNothing);
+    fixture.session.cursor.forward();
+    await tester.pump();
+    expect(find.text('Study'), findsOneWidget);
+  });
+
   testWidgets('with no moves, a heading taller than the pane scrolls', (
     tester,
   ) async {

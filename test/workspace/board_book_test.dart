@@ -137,6 +137,40 @@ void main() {
     expect(book.state, isA<BoardBookChecked>());
   });
 
+  test('a check still reading when the board changes says nothing of what '
+      'is up instead', () async {
+    files.hold = true;
+    book.watch();
+    await pumpEventQueue();
+    expect(book.state, isA<BoardBookReading>());
+    await fixture.session.showAnalysisBoard();
+    expect(book.state, isA<BoardBookIdle>());
+    files
+      ..hold = false
+      ..releaseAll();
+    await pumpEventQueue();
+    expect(book.state, isA<BoardBookIdle>());
+  });
+
+  test('while the repertoires are read again a verdict stays for its own '
+      'game and goes with it', () async {
+    book.watch();
+    await pumpEventQueue();
+    expect(book.state, isA<BoardBookChecked>());
+    files.hold = true;
+    shelf.forget();
+    await pumpEventQueue();
+    expect(book.state, isA<BoardBookChecked>(), reason: 'the same game');
+    fixture.session.showGame(1);
+    await pumpEventQueue();
+    expect(book.state, isA<BoardBookReading>(), reason: 'another game');
+    files
+      ..hold = false
+      ..releaseAll();
+    await pumpEventQueue();
+    expect(book.state, isA<BoardBookChecked>());
+  });
+
   test('a closed board book stays quiet', () async {
     book.dispose();
     book.watch();

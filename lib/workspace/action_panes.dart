@@ -193,10 +193,8 @@ class _Split extends StatelessWidget {
     );
   }
 
-  /// Moves [node]'s divider by [by] pixels of [total], keeping each side
-  /// at least a narrow pane's width.
-  // Render constraints do not change the saved proportions. Widening the
-  // window restores the user's allocation, including nested splits.
+  /// The least and the most of [total] pixels [node]'s first side may have,
+  /// so that each side keeps a narrow pane's width.
   (double, double) _bounds(
     ActionPaneSplit node,
     double total,
@@ -223,6 +221,9 @@ class _Split extends StatelessWidget {
     return across ? toolPaneMinWidth * scale : paneMinHeight;
   }
 
+  /// Moves [node]'s divider by [by] pixels of [total], within [_bounds].
+  /// Only a drag changes the saved proportions, never the room there is:
+  /// widening the window restores the user's allocation, nested splits too.
   void _resize(double by, double total, bool across, double scale) {
     if (total <= 0) return;
     final now = _current();

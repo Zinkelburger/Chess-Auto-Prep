@@ -809,6 +809,12 @@ void main() {
     final lines = session.chapter!.lines;
     expect(hasReview(lines[0].tree!), isFalse);
     expect(hasReview(lines[1].tree!), isTrue);
+    expect(
+      review.problem,
+      'One game changed and was not annotated. Analyze the games again.',
+      reason: 'the second going well does not hide the first',
+    );
+    expect(review.unreviewedGames, [0]);
 
     final single = review.start();
     await pumpEventQueue();

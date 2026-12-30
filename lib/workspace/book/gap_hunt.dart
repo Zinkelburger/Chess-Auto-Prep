@@ -270,7 +270,7 @@ final class GapHunt extends ChangeNotifier {
         book: book,
         side: side,
         floor: 1 / _settings.value.coverOnceIn,
-        shares: _model.sharesAt,
+        shares: _model.chosen.sharesAt,
         overtaken: () => ticket.overtaken,
         played: _played,
       );

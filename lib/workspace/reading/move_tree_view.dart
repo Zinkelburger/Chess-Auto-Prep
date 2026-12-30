@@ -64,8 +64,8 @@ class MoveTreeView extends StatefulWidget {
   final ({GameTree tree, ValueChanged<NodePath> onRead})? preview;
 
   /// What heads the moves, as a book heads a game: it is the top of the
-  /// text and scrolls away with it. It is kept with the lines built for a
-  /// tree, so it listens for whatever it shows.
+  /// text and scrolls away with it. It listens for whatever it shows: a move
+  /// of the cursor builds neither it nor the lines again.
   final Widget? heading;
 
   /// What the mode showing the move list adds to a move's menu, under the
@@ -89,8 +89,18 @@ class _MoveTreeViewState extends State<MoveTreeView>
   final _found = ScrolledMove();
   final _touched = TouchedMoves();
 
-  /// The lines last built, and the tree, orientation and folds they show.
-  ({GameTree tree, Side side, int folds, Widget lines})? _built;
+  /// The list last built, and the tree, orientation and folds its lines
+  /// show. Under another heading the lines are kept and only the list is new.
+  ({
+    GameTree tree,
+    Side side,
+    int folds,
+    MoveBlocks blocks,
+    _LineBuilder builder,
+    Widget? heading,
+    Widget list,
+  })?
+  _built;
 
   LineFolds get _folds => widget.session.cursor.folds;
 
@@ -222,16 +232,31 @@ class _MoveTreeViewState extends State<MoveTreeView>
           return _foundSoFar(tree, shownTo);
         }
         final side = widget.session.orientation;
-        final built = _built;
-        if (built != null &&
-            identical(built.tree, tree) &&
-            built.side == side &&
-            built.folds == _folds.revision) {
-          return built.lines;
-        }
-        final lines = _lines(tree, side);
-        _built = (tree: tree, side: side, folds: _folds.revision, lines: lines);
-        return lines;
+        final folds = _folds.revision;
+        final built = switch (_built) {
+          final last?
+              when identical(last.tree, tree) &&
+                  last.side == side &&
+                  last.folds == folds =>
+            last,
+          _ => null,
+        };
+        final heading = widget.heading;
+        if (built != null && built.heading == heading) return built.list;
+        final (blocks, builder) = built == null
+            ? _lines(tree)
+            : (built.blocks, built.builder);
+        final list = _list(blocks, builder, side);
+        _built = (
+          tree: tree,
+          side: side,
+          folds: folds,
+          blocks: blocks,
+          builder: builder,
+          heading: heading,
+          list: list,
+        );
+        return list;
       },
     );
   }
@@ -272,7 +297,7 @@ class _MoveTreeViewState extends State<MoveTreeView>
     );
   }
 
-  Widget _lines(GameTree tree, Side side) {
+  (MoveBlocks, _LineBuilder) _lines(GameTree tree) {
     _selection.reset();
     // The record of a sitting is short, and its owner moves about in it.
     final folds = widget.preview == null ? _folds : null;
@@ -291,21 +316,24 @@ class _MoveTreeViewState extends State<MoveTreeView>
       onLeave: leaveMove,
       preview: widget.preview,
     );
-    return LinePreviewOverlay(
-      preview: preview,
-      orientation: side,
-      child: MoveList(
-        // Another game starts at the top: the scroll offset belongs to the
-        // game it was scrolled in, and an edit keeps it.
-        key: ValueKey((widget.session.source, widget.session.game)),
-        blocks: blocks,
-        cursor: widget.session.cursor,
-        heading: widget.heading,
-        build: builder.block,
-        onFold: folds == null ? null : _fold,
-      ),
-    );
+    return (blocks, builder);
   }
+
+  Widget _list(MoveBlocks blocks, _LineBuilder builder, Side side) =>
+      LinePreviewOverlay(
+        preview: preview,
+        orientation: side,
+        child: MoveList(
+          // Another game starts at the top: the scroll offset belongs to the
+          // game it was scrolled in, and an edit keeps it.
+          key: ValueKey((widget.session.source, widget.session.game)),
+          blocks: blocks,
+          cursor: widget.session.cursor,
+          heading: widget.heading,
+          build: builder.block,
+          onFold: widget.preview == null ? _fold : null,
+        ),
+      );
 }
 
 /// What a mode adds to the menu on the move at `path`.
@@ -349,8 +377,7 @@ final class _LineBuilder {
   /// entries are the mode's as they are then.
   final MoveMenu moveMenu;
 
-  /// Asked for the moves under a move to be taken out, so the screen can say
-  /// what went and offer it back.
+  /// Asked for a move and those under it to be taken out.
   final ValueChanged<NodePath> onDeleteFrom;
 
   /// Folds the variation with this first move away, or opens it.

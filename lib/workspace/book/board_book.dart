@@ -46,6 +46,10 @@ final class BoardBook extends ChangeNotifier {
   /// What the last check was of: another input checks again.
   Object? _checked;
 
+  /// The game the verdict in [state] is about, by its file and index: while
+  /// that one is checked again its verdict stays, another game's never does.
+  Object? _verdictOf;
+
   /// A pane showing the verdict is up: check now, and again whenever the
   /// game or the book changes while it is.
   void watch() {
@@ -74,8 +78,9 @@ final class BoardBook extends ChangeNotifier {
     );
     if (inputs == _checked) return;
     _checked = inputs;
+    // The check under way is of what was on the board before.
+    _checks.cancel();
     if (_session.shownTo != null) {
-      _checks.cancel();
       return _become(const BoardBookHidden());
     }
     if (chapter == null || game == null || _session.isScratch) {
@@ -90,8 +95,10 @@ final class BoardBook extends ChangeNotifier {
     final line = chapter.lines[game];
     final tree = line.tree;
     if (tree == null) return _become(const BoardBookIdle());
+    final about = (_session.source, game);
     if (_shelf.stale) {
-      if (_state is! BoardBookChecked) _become(const BoardBookReading());
+      final stays = _state is BoardBookChecked && _verdictOf == about;
+      if (!stays) _become(const BoardBookReading());
       await _shelf.read(gone: () => ticket.overtaken);
       if (ticket.overtaken) return;
       // A read that ended fresh notified, which checked again.
@@ -105,6 +112,7 @@ final class BoardBook extends ChangeNotifier {
       text: line.text,
     );
     final files = _shelf.bookFiles((ref) => _books.contains(book, ref));
+    _verdictOf = about;
     _become(
       BoardBookChecked(
         game: played,

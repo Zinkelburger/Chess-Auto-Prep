@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:chess_auto_prep/chess/audit/chapter_audit.dart';
+import 'package:chess_auto_prep/chess/fen.dart';
+import 'package:chess_auto_prep/chess/opponent_model.dart';
 import 'package:chess_auto_prep/chess/pgn/analysis_board.dart';
 import 'package:chess_auto_prep/engines/engine_supervisor.dart';
 import 'package:chess_auto_prep/engines/move_policy.dart';
@@ -24,6 +26,7 @@ import '../support/audit_fixture.dart';
 import '../support/book_moves_fixture.dart';
 import '../support/scripted_engine.dart';
 import '../support/scripted_files.dart';
+import '../support/scripted_policy.dart';
 import '../support/scripted_store.dart';
 import '../support/session_fixture.dart';
 
@@ -36,6 +39,17 @@ const french = '''
 
 1. e4 e6 2. d4 *
 ''';
+
+/// Counts what it is asked and expects nothing.
+final class CountingShares implements MovePolicy {
+  int asked = 0;
+
+  @override
+  Future<ModelAnswer> policy(Fen fen, int elo) async {
+    asked++;
+    return const ModelShares({});
+  }
+}
 
 void main() {
   late SessionFixture fixture;
@@ -76,6 +90,7 @@ void main() {
     RemoteQueue? lookups,
     Future<EngineStart> Function()? launch,
     double e6 = 0.01,
+    OpponentModels? models,
   }) {
     final book = BookOver(fixture.session, files: files, store: fixture.store);
     addTearDown(book.dispose);
@@ -91,7 +106,7 @@ void main() {
       evalCache: () => cache,
       store: () => store,
       model: ReplyModel(
-        models: OpponentModels.same(AuditShares(e6: e6)),
+        models: models ?? OpponentModels.same(AuditShares(e6: e6)),
         settings: settings,
       ),
       settings: settings,
@@ -395,6 +410,26 @@ void main() {
     expect(jobs.heldByOther(Object()), isFalse);
     expect(analysis.sharing, isFalse);
     expect(aliveAtLaunch, [0, 0], reason: 'one audit engine at a time');
+  });
+
+  test('an audit asks one model from start to end, and its findings keep '
+      'that model\'s name', () async {
+    final dsc = CountingShares();
+    final hold = Completer<void>();
+    engine.hold = hold.future;
+    final audit = auditWith(
+      models: EachModel(maia: const AuditShares(), dsc: dsc),
+    );
+    final running = audit.start();
+    await pumpEventQueue();
+    await settings.update(
+      settings.value.copyWith(opponentModel: OpponentModel.dsc),
+    );
+    hold.complete();
+    await running;
+    expect(audit.findings.whereType<StrongReply>(), isNotEmpty);
+    expect(dsc.asked, 0);
+    expect(audit.model, OpponentModel.maia);
   });
 
   test('a dismissal the store cannot keep still hides the finding, and '

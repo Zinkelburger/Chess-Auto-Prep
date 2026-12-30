@@ -320,9 +320,20 @@ final class _Walk {
     return true;
   }
 
-  /// Works out what is covered at every spot from the spots after it,
-  /// until nothing changes: a line can come round to where it was, and a
-  /// game that only repeats leaves nothing open.
+  /// Works out what is covered at every spot from the spots after it.
+  ///
+  /// A line can come round to where it was, so the spots are no order in
+  /// which each comes after all it depends on. Every spot therefore starts
+  /// as covered whole, but for the gaps, and is worked out again from the
+  /// spots after it until nothing changes. A gap takes from the spots that
+  /// lead to it, so values only ever go down, and they are never below
+  /// nothing: the rounds come to rest. Starting from covered is what makes a
+  /// game that only repeats leave nothing open: with A leading to B and B
+  /// back to A, neither can lose anything unless a gap takes it, whereas
+  /// started from nothing each would wait for the other for good. Round a
+  /// loop a loss shrinks each time by the share of games that go round it,
+  /// so what is left under [_settled] is dropped rather than followed for
+  /// ever.
   void _cover() {
     // A spot's moves mostly lead to ones found after it.
     final back = spots.values.toList().reversed.toList();

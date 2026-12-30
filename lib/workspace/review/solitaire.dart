@@ -192,17 +192,7 @@ final class Solitaire extends ChangeNotifier {
       _session.chapter != null && _session.tree?.children.isNotEmpty == true;
 
   /// How many of [side]'s main-line moves the setup would ask for.
-  int get movesToGuess {
-    final tree = _session.tree;
-    if (tree == null) return 0;
-    var at = _startPath;
-    var count = 0;
-    while (tree.nodeAt(at.mainChild) != null) {
-      if (_toMove(at) == side) count++;
-      at = at.mainChild;
-    }
-    return count;
-  }
+  int get movesToGuess => _countFrom(_startPath);
 
   /// Shows the setup: the side at the bottom guesses, from the start.
   void offer() {

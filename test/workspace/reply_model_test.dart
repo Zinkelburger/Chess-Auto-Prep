@@ -69,6 +69,25 @@ void main() {
     );
   });
 
+  test('a job keeps the model and rating it started with', () async {
+    final dsc = CountingPolicy();
+    final both = ReplyModel(
+      models: EachModel(maia: policy, dsc: dsc),
+      settings: settings,
+    );
+    final job = both.chosen;
+    await settings.update(
+      settings.value.copyWith(
+        opponentModel: OpponentModel.dsc,
+        opponentElo: 1500,
+      ),
+    );
+    await job.sharesAt(Fen.initial);
+    expect(job.model, OpponentModel.maia);
+    expect(policy.asked, ['${Fen.initial.position}@2000']);
+    expect(dsc.asked, isEmpty);
+  });
+
   test('a failure is not kept, so the next ask tries again', () async {
     const after = Fen(
       'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1',

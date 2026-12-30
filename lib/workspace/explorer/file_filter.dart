@@ -264,7 +264,8 @@ final class FileFilter extends ChangeNotifier {
     } on TimeoutException {
       problem =
           'Filtering took too long. Simplify the rules or clear the filter.';
-    } on Object {
+    } on Object catch (error) {
+      log.w('filter the open file', error);
       problem =
           'Could not filter these games. Change the rules or clear the filter.';
     }

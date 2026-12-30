@@ -38,7 +38,6 @@ final class GameReview extends ChangeNotifier {
   final DocumentSession session;
   final EngineJobs _jobs;
   final Future<EngineStart> Function() launch;
-  Engine? _engine;
   Search? _search;
   Object? _chapter;
   bool _disposed = false;
@@ -78,18 +77,11 @@ final class GameReview extends ChangeNotifier {
     return last.values;
   }
 
-  List<MoveNode> get _mainline {
-    final result = <MoveNode>[];
-    var move = session.tree?.children.firstOrNull;
-    while (move != null) {
-      result.add(move);
-      move = move.children.firstOrNull;
-    }
-    return result;
-  }
-
   /// Positions on the main line: the start, then after each move.
-  int get positions => session.tree == null ? 0 : _mainline.length + 1;
+  int get positions => switch (session.tree) {
+    final tree? => tree.mainLine.length + 1,
+    null => 0,
+  };
 
   List<ReviewValue?> get values {
     if (running && identical(session.chapter, _chapter)) {
@@ -99,7 +91,7 @@ final class GameReview extends ChangeNotifier {
     if (tree == null) return const [];
     final List<ReviewValue?> stored = [
       storedReviewValue(tree.rootComment),
-      for (final move in _mainline) storedReviewValue(move.comment),
+      for (final move in tree.mainLine) storedReviewValue(move.comment),
     ];
     return _lastHere ?? stored;
   }
@@ -107,8 +99,18 @@ final class GameReview extends ChangeNotifier {
   /// Whether the game on the board carries this review's annotations.
   bool get annotated {
     final tree = session.tree;
-    return tree != null && hasReview(tree);
+    if (tree == null) return false;
+    if (_looked case (final at, final has) when identical(at, tree)) {
+      return has;
+    }
+    final has = hasReview(tree);
+    _looked = (tree, has);
+    return has;
   }
+
+  /// The tree last looked through for a review, and whether it has one: the
+  /// pane asks on every move of the cursor, and looking reads every comment.
+  (GameTree, bool)? _looked;
 
   /// What the switch shows: the game's own state once it has a review in
   /// it, otherwise what the next review will do.
@@ -190,11 +192,7 @@ final class GameReview extends ChangeNotifier {
     _values.clear();
     notifyListeners();
     bool current() => ticket.current && identical(session.chapter, chapter);
-    try {
-      final started = await launch();
-      if (started case StartFailed(:final reason)) throw EngineFailure(reason);
-      final engine = _engine = (started as Started).engine;
-      if (!current()) return;
+    await _withEngine('game review', current, (engine) async {
       for (final fen in positions) {
         if (!current()) return;
         final value = await _evaluate(engine, fen, requestedDepth);
@@ -220,26 +218,44 @@ final class GameReview extends ChangeNotifier {
       } finally {
         _applying = false;
       }
+    });
+  }
+
+  /// Runs [review] with an engine of its own, and says when it could not
+  /// finish while it is still [current]. However it ends the engine is let
+  /// go, the machine is free for another job, and nothing is running.
+  Future<void> _withEngine(
+    String what,
+    bool Function() current,
+    Future<void> Function(Engine engine) review,
+  ) async {
+    Engine? engine;
+    try {
+      switch (await launch()) {
+        case StartFailed(:final reason):
+          throw EngineFailure(reason);
+        case Started(engine: final started):
+          engine = started;
+          await review(started);
+      }
     } on Object catch (error) {
       if (current()) {
-        log.w('review game', error);
-        problem = 'Game review could not finish: $error';
+        log.w(what, error);
+        problem = 'The $what could not finish: $error';
       }
-    } finally {
-      _search = null;
-      final engine = _engine;
-      _engine = null;
-      try {
-        await engine?.quit();
-      } on Object catch (error) {
-        log.w('close game review engine', error);
-        if (!_disposed) problem = 'The review engine could not close cleanly.';
-      }
-      running = false;
-      // The engine is free again, so another job may start.
-      _jobs.release(this);
-      if (!_disposed) notifyListeners();
     }
+    _search = null;
+    try {
+      await engine?.quit();
+    } on Object catch (error) {
+      log.w('close the $what engine', error);
+      if (!_disposed) problem = 'The review engine could not close cleanly.';
+    }
+    _batchSource = null;
+    batch = null;
+    running = false;
+    _jobs.release(this);
+    if (!_disposed) notifyListeners();
   }
 
   /// While every game of the file is being reviewed: which one of how many.
@@ -303,8 +319,10 @@ final class GameReview extends ChangeNotifier {
 
   /// Reviews every game of the open file that has no review, one after
   /// another, writing each into its game as it ends: one undoable edit per
-  /// game. Moving between the games goes on while it runs; another file, an
-  /// edit to a game's main line or Stop ends it, keeping what was written.
+  /// game. Moving between the games goes on while it runs; another file or
+  /// Stop ends it, keeping what was written. A game whose main line the user
+  /// changed meanwhile, or whose edit was refused, is left as it is and
+  /// [problem] counts it.
   Future<void> startAll() async {
     if (_disposed || running) return;
     followReadEdit();
@@ -330,10 +348,8 @@ final class GameReview extends ChangeNotifier {
     _chapter = null;
     _batchSource = source;
     bool current() => ticket.current && session.source == source;
-    try {
-      final started = await launch();
-      if (started case StartFailed(:final reason)) throw EngineFailure(reason);
-      final engine = _engine = (started as Started).engine;
+    var unwritten = 0;
+    await _withEngine('review of the games', current, (engine) async {
       for (final (number, game) in games.indexed) {
         if (!current()) return;
         batch = (game: number + 1, of: games.length);
@@ -348,37 +364,33 @@ final class GameReview extends ChangeNotifier {
           notifyListeners();
         }
         if (!current()) return;
-        _applying = true;
-        try {
-          problem = session.apply(
-            (now) => _sameMainline(now, game.index, game.fens)
-                ? annotateGame(now, values, game: game.index)
-                : const ChapterUnchanged(),
-            hold: _holdEdits,
-          );
-        } finally {
-          _applying = false;
-        }
+        if (_writeInto(game.index, game.fens, values)) continue;
+        // The next game going well does not make up for this one.
+        unwritten++;
+        problem = unwritten == 1
+            ? 'One game changed and was not annotated. Analyze the games again.'
+            : '$unwritten games changed and were not annotated. '
+                  'Analyze the games again.';
       }
-    } on Object catch (error) {
-      if (current()) {
-        log.w('review every game', error);
-        problem = 'The review of the games could not finish: $error';
-      }
+    });
+  }
+
+  /// Writes the review of game [index], read at [fens], into it. False when
+  /// the file did not take the edit, which the log says why, or the game is
+  /// no longer the one reviewed.
+  bool _writeInto(int index, List<Fen> fens, List<ReviewValue> values) {
+    var same = false;
+    _applying = true;
+    try {
+      final refused = session.apply((now) {
+        same = _sameMainline(now, index, fens);
+        return same
+            ? annotateGame(now, values, game: index)
+            : const ChapterUnchanged();
+      }, hold: _holdEdits);
+      return same && refused == null;
     } finally {
-      _batchSource = null;
-      batch = null;
-      _search = null;
-      final engine = _engine;
-      _engine = null;
-      try {
-        await engine?.quit();
-      } on Object catch (error) {
-        log.w('close game review engine', error);
-      }
-      running = false;
-      _jobs.release(this);
-      if (!_disposed) notifyListeners();
+      _applying = false;
     }
   }
 
@@ -399,15 +411,10 @@ final class GameReview extends ChangeNotifier {
   }
 
   /// The start, then the position after each move of [tree]'s main line.
-  static List<Fen> _mainlineFens(GameTree tree) {
-    final positions = <Fen>[tree.rootFen];
-    var move = tree.children.firstOrNull;
-    while (move != null) {
-      positions.add(move.fen);
-      move = move.children.firstOrNull;
-    }
-    return positions;
-  }
+  static List<Fen> _mainlineFens(GameTree tree) => [
+    tree.rootFen,
+    for (final move in tree.mainLine) move.fen,
+  ];
 
   Future<ReviewValue> _evaluate(Engine engine, Fen fen, int depth) async {
     final search = _search = engine.analyse(fen, multiPv: 1, depth: depth);

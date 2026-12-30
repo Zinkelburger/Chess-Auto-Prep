@@ -301,10 +301,18 @@ final class ReplyModel {
   final SettingsStore _settings;
   final _cache = <String, Map<String, double>>{};
 
+  /// The model and rating the settings choose now, for a job to ask from
+  /// start to end whatever the user chooses meanwhile.
+  ChosenReplies get chosen => ChosenReplies._(
+    this,
+    _settings.value.opponentModel,
+    _settings.value.opponentElo,
+  );
+
   /// The chosen model's answer for [fen] at the chosen rating.
-  Future<ModelAnswer> answerAt(Fen fen) async {
-    final model = _settings.value.opponentModel;
-    final elo = _settings.value.opponentElo;
+  Future<ModelAnswer> answerAt(Fen fen) => chosen.answerAt(fen);
+
+  Future<ModelAnswer> _ask(OpponentModel model, int elo, Fen fen) async {
     final key = '${model.name}|${fen.position}|$elo';
     final cached = _cache[key];
     if (cached != null) return ModelShares(cached);
@@ -315,6 +323,20 @@ final class ReplyModel {
     }
     return answer;
   }
+
+  /// The shares at [fen], or null when the model could not say.
+  Future<Map<String, double>?> sharesAt(Fen fen) => chosen.sharesAt(fen);
+}
+
+/// One model at one rating, asked through the [ReplyModel]'s kept answers.
+final class ChosenReplies {
+  const ChosenReplies._(this._replies, this.model, this._elo);
+
+  final ReplyModel _replies;
+  final OpponentModel model;
+  final int _elo;
+
+  Future<ModelAnswer> answerAt(Fen fen) => _replies._ask(model, _elo, fen);
 
   /// The shares at [fen], or null when the model could not say.
   Future<Map<String, double>?> sharesAt(Fen fen) async =>

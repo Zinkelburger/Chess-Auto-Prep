@@ -43,9 +43,9 @@ class GameReviewPane extends StatelessWidget {
       final values = review.values;
       final reviewed = values.any((v) => v != null);
       final tree = review.session.tree;
-      final moves = _mainline(tree);
+      final moves = [...?tree?.mainLine];
       final rootWhite = tree?.rootFen.whiteToMove ?? true;
-      final marks = _marks(tree, moves, values);
+      final marks = _marks(tree, moves, values, annotated: review.annotated);
       return ListView(
         padding: const EdgeInsets.all(Space.m),
         children: [
@@ -88,28 +88,17 @@ class GameReviewPane extends StatelessWidget {
     },
   );
 
-  static List<MoveNode> _mainline(GameTree? tree) {
-    final moves = <MoveNode>[];
-    var move = tree?.children.firstOrNull;
-    while (move != null) {
-      moves.add(move);
-      move = move.children.firstOrNull;
-    }
-    return moves;
-  }
-
   /// Each position's mark, as the moves show it. Values read back from a
   /// game the review annotated carry no engine lines, so the marks are the
   /// ones it wrote; otherwise each move is asked as the review asks it.
   static List<ReviewMark?> _marks(
     GameTree? tree,
     List<MoveNode> moves,
-    List<ReviewValue?> values,
-  ) {
+    List<ReviewValue?> values, {
+    required bool annotated,
+  }) {
     final written =
-        tree != null &&
-        hasReview(tree) &&
-        !values.any((value) => value?.pv.isNotEmpty ?? false);
+        annotated && !values.any((value) => value?.pv.isNotEmpty ?? false);
     return [
       for (var ply = 0; ply < values.length; ply++)
         if (ply == 0 || ply > moves.length || tree == null)

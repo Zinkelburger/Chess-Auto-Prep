@@ -690,14 +690,10 @@ Regression contracts and open risks, not a feature list:
   publication stay tied to their captured input.
 - **Platforms.** Linux process-kill tests do not prove Windows/macOS engine
   cleanup after the app is killed, or power-loss durability anywhere.
-- **Size pressure.** No file sits at the 1,000-line cap.
-  `workspace/document/document_session.dart` has room since navigation moved to
-  `DocumentCursor`, undo and redo to `document_steps.dart` and the analysis
-  board to `analysis_pages.dart`; what is left
-  (opening, edits, held edits, the analysis board) writes the same shown
-  document and file, so a further split would scatter one owner's state. Extract a collaborator only when it owns
-  a complete responsibility; do not loosen caps or fragment files to pass
-  them.
+- **Large owners.** `workspace/document/document_session.dart` is long because
+  opening, edits, held edits and the analysis board all write the same shown
+  document and file: a further split would scatter one owner's state. Extract a
+  collaborator only when it owns a complete responsibility.
 
 ## References
 

@@ -503,6 +503,9 @@ final class Explorer extends ChangeNotifier {
       }
       return;
     }
+    // The board came back to [fen] while this was out, and rests there to
+    // ask what has just been answered.
+    _rest?.cancel();
     _show(_shown(fen, answer));
   }
 

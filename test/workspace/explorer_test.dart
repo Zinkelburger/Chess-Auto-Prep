@@ -12,6 +12,7 @@ import 'package:chess_auto_prep/storage/settings_store.dart';
 import 'package:chess_auto_prep/workspace/explorer/explorer.dart';
 import 'package:chess_auto_prep/workspace/explorer/local_games.dart';
 import 'package:chess_auto_prep/workspace/explorer/whole_games.dart';
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -208,6 +209,33 @@ void main() {
     expect(shown().rows.first.san, 'e4', reason: 'at once');
     await pumpEventQueue();
     expect(lichess.asked, hasLength(2));
+  });
+
+  test('coming back to a position still being asked about does not ask '
+      'again once it is answered', () {
+    fakeAsync((async) {
+      final held = HeldExplorerApi();
+      explorer = explorerOver(
+        fixture.session,
+        settings: settings,
+        lichess: held,
+        book: book,
+        thisFile: thisFile,
+        myGames: myGames,
+        debounce: const Duration(milliseconds: 250),
+      )..addListener(_shown);
+      async.elapse(const Duration(milliseconds: 250));
+      expect(held.waiting, 1);
+      fixture.session.cursor
+        ..forward()
+        ..back();
+      held.answer(const ExplorerFetched(startAnswer));
+      async.flushMicrotasks();
+      expect(explorer.state, isA<ExplorerShown>());
+      async.elapse(const Duration(seconds: 1));
+      expect(held.waiting, 0);
+      expect(explorer.state, isA<ExplorerShown>());
+    });
   });
 
   test('a fetch that throws, one that returns nothing, a 429 and a 500 '
