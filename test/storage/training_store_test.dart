@@ -16,6 +16,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
 import '../support/other_copy_lock.dart';
+import '../support/training_move.dart';
 
 /// A review row as existing files hold it, 11 columns.
 String _review(String source, String id, {String name = 'Mainline'}) =>
@@ -307,9 +308,11 @@ void main() {
         await file(streaksFile).readAsBytes(),
         utf8.encode('$bom$streaksHeader\n$kept$kid,line_1,2,1,0\n'),
       );
-      final moved = await TrainingRecords(
-        documents,
-      ).repoint(DocumentRef(kid), DocumentRef(benko));
+      final moved = await repointed(
+        TrainingRecords(documents),
+        DocumentRef(kid),
+        DocumentRef(benko),
+      );
       expect((moved as Repointed).rowsChanged, 2);
     });
   }

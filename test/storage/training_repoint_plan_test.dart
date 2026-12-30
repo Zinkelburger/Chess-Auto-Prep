@@ -7,6 +7,8 @@ import 'package:chess_auto_prep/storage/training_rows.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
+import '../support/training_move.dart';
+
 const names = [reviewsFile, streaksFile, historyFile, attemptsFile];
 const reviewsHeader =
     'repertoire_id,line_id,line_name,difficulty,interval_days,due_utc,last_rating,last_reviewed_utc,pass_count,fail_count,excluded';
@@ -55,57 +57,51 @@ void main() {
     },
   );
 
-  test(
-    'plan matches repoint bytes and count while leaving all files and backups untouched',
-    () async {
-      final before = {
-        reviewsFile:
-            '$reviewsHeader\r\n${review(from.path)}\r\n${review('/unrelated.pgn')}\r\n',
-        streaksFile:
-            'repertoire_id,line_id,move_index,correct_streak,learned\n${from.path},line,1,2,true\n',
-        historyFile:
-            '$historyHeader\n${from.path},line,2026-08-31T00:00:00Z,good,false,trainer\n',
-        attemptsFile:
-            '${jsonEncode({
-              'repertoireId': from.path,
-              'futureField': {
-                'preserve': [1, 'two'],
-              },
-            })}\n'
-            '{ "repertoireId": "/unrelated.pgn", "unknown": 17 }\n',
-      };
-      for (final entry in before.entries) {
-        await file(entry.key).writeAsString(entry.value);
-      }
-      final plan = await records.plan(from, to);
-      expect(plan.rowsChanged, 4);
-      expect(plan.files.map((entry) => entry.name), names);
-      for (final entry in plan.files) {
-        expect(entry.before, before[entry.name]);
-        expect(entry.after, contains(to.path));
-        expect(await file(entry.name).readAsString(), entry.before);
-      }
-      expect(
-        await Directory(
-          p.join(documents.path, '.cap-reference-history'),
-        ).exists(),
-        isFalse,
-      );
-      final attempts = plan.files.last.after!.split('\n');
-      expect((jsonDecode(attempts.first) as Map)['futureField'], {
-        'preserve': [1, 'two'],
-      });
-      expect(
-        attempts[1],
-        '{ "repertoireId": "/unrelated.pgn", "unknown": 17 }',
-      );
-      final result = await records.repoint(from, to) as Repointed;
-      expect(result.rowsChanged, plan.rowsChanged);
-      for (final entry in plan.files) {
-        expect(await file(entry.name).readAsString(), entry.after);
-      }
-    },
-  );
+  test('a plan holds the bytes and count of the move and touches no file', () async {
+    final before = {
+      reviewsFile:
+          '$reviewsHeader\r\n${review(from.path)}\r\n${review('/unrelated.pgn')}\r\n',
+      streaksFile:
+          'repertoire_id,line_id,move_index,correct_streak,learned\n${from.path},line,1,2,true\n',
+      historyFile:
+          '$historyHeader\n${from.path},line,2026-08-31T00:00:00Z,good,false,trainer\n',
+      attemptsFile:
+          '${jsonEncode({
+            'repertoireId': from.path,
+            'futureField': {
+              'preserve': [1, 'two'],
+            },
+          })}\n'
+          '{ "repertoireId": "/unrelated.pgn", "unknown": 17 }\n',
+    };
+    for (final entry in before.entries) {
+      await file(entry.key).writeAsString(entry.value);
+    }
+    final plan = await records.plan(from, to);
+    expect(plan.rowsChanged, 4);
+    expect(plan.files.map((entry) => entry.name), names);
+    for (final entry in plan.files) {
+      expect(entry.before, before[entry.name]);
+      expect(entry.after, contains(to.path));
+      expect(await file(entry.name).readAsString(), entry.before);
+    }
+    expect(
+      await Directory(
+        p.join(documents.path, '.cap-reference-history'),
+      ).exists(),
+      isFalse,
+    );
+    final attempts = plan.files.last.after!.split('\n');
+    expect((jsonDecode(attempts.first) as Map)['futureField'], {
+      'preserve': [1, 'two'],
+    });
+    expect(attempts[1], '{ "repertoireId": "/unrelated.pgn", "unknown": 17 }');
+    final result = await repointed(records, from, to) as Repointed;
+    expect(result.rowsChanged, plan.rowsChanged);
+    for (final entry in plan.files) {
+      expect(await file(entry.name).readAsString(), entry.after);
+    }
+  });
 
   test(
     'same-path plan validates all participants without canonicalizing records',

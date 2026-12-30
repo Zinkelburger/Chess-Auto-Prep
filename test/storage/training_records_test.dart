@@ -11,6 +11,7 @@ import 'package:chess_auto_prep/storage/training_records.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
+import '../support/training_move.dart';
 import 'store_fixture.dart';
 
 const _reviews = 'repertoire_reviews.csv';
@@ -94,7 +95,8 @@ void main() {
       read(_history),
       read(_attempts),
     ];
-    final result = await records.repoint(
+    final result = await repointed(
+      records,
       fixture.ref('repertoires/Slav/Main.pgn'),
       fixture.ref('repertoires/Slav/Renamed.pgn'),
     );
@@ -110,7 +112,7 @@ void main() {
   test('a quoted, multiline row survives a rewrite of its neighbour', () async {
     writeAll();
     final renamed = fixture.ref('repertoires/KID/Classical.pgn');
-    expect(await records.repoint(kid, renamed), isA<Repointed>());
+    expect(await repointed(records, kid, renamed), isA<Repointed>());
     final content = read(_reviews);
     expect(content, startsWith('$_reviewsHeader\n'));
     expect(content, contains(_awkwardReview(benko.path)));
@@ -121,8 +123,11 @@ void main() {
   test('every row of every file that named the chapter moves', () async {
     writeAll();
     final renamed = fixture.ref('repertoires/KID/Classical.pgn');
-    expect(await records.repoint(kid, renamed), isA<Repointed>());
-    expect((await records.repoint(renamed, kid) as Repointed).rowsChanged, 4);
+    expect(await repointed(records, kid, renamed), isA<Repointed>());
+    expect(
+      (await repointed(records, renamed, kid) as Repointed).rowsChanged,
+      4,
+    );
     expect(read(_progress), contains(_progressRow(kid.path)));
     expect(read(_history), contains(_historyRow(kid.path)));
   });
@@ -131,7 +136,7 @@ void main() {
     writeAll();
     final from = fixture.ref('repertoires/KID');
     final to = fixture.ref('repertoires/Kings Indian');
-    expect((await records.repoint(from, to) as Repointed).rowsChanged, 4);
+    expect((await repointed(records, from, to) as Repointed).rowsChanged, 4);
     expect(read(_progress), contains(p.join(to.path, 'Main.pgn')));
     expect(read(_history), contains(p.join(to.path, 'Main.pgn')));
     expect(read(_reviews), contains(_awkwardReview(benko.path)));
@@ -140,7 +145,10 @@ void main() {
   test('a file that is not there is not a failure', () async {
     write(_reviews, '$_reviewsHeader\n${_review(kid.path)}\n');
     final renamed = fixture.ref('repertoires/KID/Classical.pgn');
-    expect((await records.repoint(kid, renamed) as Repointed).rowsChanged, 1);
+    expect(
+      (await repointed(records, kid, renamed) as Repointed).rowsChanged,
+      1,
+    );
     expect(
       File(p.join(fixture.documents.path, _history)).existsSync(),
       isFalse,
@@ -155,7 +163,8 @@ void main() {
       '$_historyHeader\n${_historyRow(kid.path)}\n'
       '"${kid.path}",line_1,2026-09-14T00:00:00Z,good,false,review,extra\n',
     );
-    final result = await records.repoint(
+    final result = await repointed(
+      records,
       kid,
       fixture.ref('repertoires/KID/Classical.pgn'),
     );
@@ -169,7 +178,8 @@ void main() {
   test('a quoted field nobody closed is malformed, not a guess', () async {
     write(_reviews, '$_reviewsHeader\n"${kid.path},line_1,Mainline\n');
     final before = read(_reviews);
-    final result = await records.repoint(
+    final result = await repointed(
+      records,
       kid,
       fixture.ref('repertoires/KID/Classical.pgn'),
     );
@@ -179,7 +189,8 @@ void main() {
 
   test('a file with no header is refused rather than rewritten', () async {
     write(_reviews, '${_review(kid.path)}\n');
-    final result = await records.repoint(
+    final result = await repointed(
+      records,
       kid,
       fixture.ref('repertoires/KID/Classical.pgn'),
     );
@@ -190,7 +201,8 @@ void main() {
     final wrong = '${kid.path},line_1,Mainline,easy,6,,good,,3,1,false';
     final before = '$_reviewsHeader\n$wrong\n';
     write(_reviews, before);
-    final result = await records.repoint(
+    final result = await repointed(
+      records,
       kid,
       fixture.ref('repertoires/KID/Classical.pgn'),
     );
@@ -207,7 +219,7 @@ void main() {
     );
     final renamed = fixture.ref('repertoires/KID/Classical.pgn');
     expect(
-      (await records.repoint(quoted, renamed) as Repointed).rowsChanged,
+      (await repointed(records, quoted, renamed) as Repointed).rowsChanged,
       1,
     );
     expect(read(_progress), contains(_progressRow(renamed.path)));
@@ -217,7 +229,7 @@ void main() {
   test('only the logged answers that named the chapter change', () async {
     writeAll();
     final renamed = fixture.ref('repertoires/KID/Classical.pgn');
-    expect(await records.repoint(kid, renamed), isA<Repointed>());
+    expect(await repointed(records, kid, renamed), isA<Repointed>());
     final answers = read(_attempts);
     expect(answers, contains(_attemptRow(benko.path)));
     expect(answers, contains('"repertoireId":"${renamed.path}"'));
@@ -234,7 +246,7 @@ void main() {
     const torn = 'not json at all';
     write(_attempts, '${_attemptRow(kid.path)}\n$foreign\n$torn\n');
     final renamed = fixture.ref('repertoires/KID/Classical.pgn');
-    final result = await records.repoint(kid, renamed);
+    final result = await repointed(records, kid, renamed);
     expect((result as Repointed).rowsChanged, 1);
     final lines = read(_attempts).split('\n');
     expect(lines[0], contains('"repertoireId":"${renamed.path}"'));
@@ -246,7 +258,8 @@ void main() {
     final torn = _attemptRow(kid.path).split(', "lineId"').first;
     write(_attempts, '${read(_attempts)}$torn\n');
     final broken = read(_attempts);
-    final result = await records.repoint(
+    final result = await repointed(
+      records,
       kid,
       fixture.ref('repertoires/KID/Classical.pgn'),
     );
@@ -263,7 +276,10 @@ void main() {
     final wrong = '${benko.path},line_1,Mainline,easy,6,,good,,3,1,false';
     write(_reviews, '$_reviewsHeader\n$wrong\n${_review(kid.path)}\n');
     final renamed = fixture.ref('repertoires/KID/Classical.pgn');
-    expect((await records.repoint(kid, renamed) as Repointed).rowsChanged, 1);
+    expect(
+      (await repointed(records, kid, renamed) as Repointed).rowsChanged,
+      1,
+    );
     expect(
       read(_reviews),
       '$_reviewsHeader\n$wrong\n${_review(renamed.path)}\n',
@@ -276,7 +292,8 @@ void main() {
     // The last of the four files, so the three before it were planned.
     final torn = [...log.readAsBytesSync(), 0xC3];
     log.writeAsBytesSync(torn);
-    final result = await records.repoint(
+    final result = await repointed(
+      records,
       kid,
       fixture.ref('repertoires/KID/Classical.pgn'),
     );
@@ -284,53 +301,6 @@ void main() {
     expect((result as IoFailure).detail, contains('not UTF-8'));
     expect(log.readAsBytesSync(), torn);
     expect(read(_reviews), contains(_review(kid.path)));
-  });
-
-  test('what a repoint replaces is kept in the backup folder', () async {
-    writeAll();
-    final before = [read(_reviews), read(_progress), read(_attempts)];
-    final renamed = fixture.ref('repertoires/KID/Classical.pgn');
-    expect(await records.repoint(kid, renamed), isA<Repointed>());
-    final operation = Directory(
-      p.join(fixture.documents.path, '.cap-reference-history'),
-    ).listSync().whereType<Directory>().single;
-    String kept(String name) =>
-        File(p.join(operation.path, name)).readAsStringSync();
-    expect([kept(_reviews), kept(_progress), kept(_attempts)], before);
-    expect(
-      operation.listSync().map((e) => p.basename(e.path)),
-      unorderedEquals([_reviews, _progress, _history, _attempts]),
-    );
-  });
-
-  test('a rewrite nothing can be kept for does not happen', () async {
-    writeAll();
-    final before = read(_reviews);
-    final history = Directory(
-      p.join(fixture.documents.path, '.cap-reference-history'),
-    );
-    await history.create();
-    await Process.run('chmod', ['500', history.path]);
-    final result = await records.repoint(
-      kid,
-      fixture.ref('repertoires/KID/Classical.pgn'),
-    );
-    await Process.run('chmod', ['u+w', history.path]);
-    expect(result, isA<IoFailure>());
-    expect(read(_reviews), before);
-  }, skip: _needsAPlainUser);
-
-  test('a folder that cannot be written reports the failure', () async {
-    writeAll();
-    final before = read(_reviews);
-    await Process.run('chmod', ['a-w', fixture.documents.path]);
-    final result = await records.repoint(
-      kid,
-      fixture.ref('repertoires/KID/Classical.pgn'),
-    );
-    await Process.run('chmod', ['u+w', fixture.documents.path]);
-    expect(result, isA<IoFailure>());
-    expect(read(_reviews), before);
   });
 
   test('renaming a chapter through the store moves its rows', () async {
@@ -397,7 +367,7 @@ void main() {
     expect(read(_progress), contains(_progressRow(deleted.recoveredTo)));
     // Nothing was dropped: restoring the chapter brings the schedule back.
     expect(
-      (await records.repoint(DocumentRef(deleted.recoveredTo), kid)
+      (await repointed(records, DocumentRef(deleted.recoveredTo), kid)
               as Repointed)
           .rowsChanged,
       4,

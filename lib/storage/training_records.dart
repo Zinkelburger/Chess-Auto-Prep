@@ -25,11 +25,9 @@ import 'package:document_file_io/document_file_io.dart';
 import 'package:path/path.dart' as p;
 
 import '../diagnostics/log.dart';
-import 'atomic_write.dart';
 import 'csv_records.dart';
 import 'document_ref.dart';
 import 'moved_documents.dart' show commonStyle;
-import 'operation_id.dart';
 import 'operation_participants.dart';
 import 'recovery_files.dart';
 import 'training_rows.dart';
@@ -72,32 +70,6 @@ final class TrainingRecords {
     );
   }
 
-  /// Rewrites every record that named [from] so it names [to] instead.
-  ///
-  /// The caller holds the lock on [documents]: this is the second half of a
-  /// relocation, and the two halves run under one set of locks so no other
-  /// writer sees the chapter moved and its rows not. There is no lock taken
-  /// here, so calling this while holding that lock is what it is for.
-  ///
-  /// Every file is read and checked before any of them is written, so a
-  /// malformed record in the last one leaves the others as they were, and
-  /// what each one held is kept ([_keepReplaced]) before any of them is
-  /// replaced. The files are replaced one atomic publication each; a reader
-  /// between two of them sees whole files, never half a row.
-  Future<RepointResult> repoint(DocumentRef from, DocumentRef to) async {
-    final TrainingRepointPlan planned;
-    try {
-      planned = await plan(from, to);
-    } on Malformed catch (failure) {
-      return failure;
-    } on IoFailure catch (failure) {
-      return failure;
-    }
-    final changed = planned.files.where((file) => file.changed).toList();
-    if (changed.isEmpty) return const NothingToRepoint();
-    return _commit(changed, planned.rowsChanged);
-  }
-
   Future<String?> _read(String name, String from) async {
     final path = p.join(documents.path, name);
     final String text;
@@ -127,40 +99,6 @@ final class TrainingRecords {
       throw const IoFailure(_notText);
     }
     return '$prefix$text';
-  }
-
-  Future<RepointResult> _commit(
-    List<TrainingRepointFile> planned,
-    int rows,
-  ) async {
-    final operation = newOperationId();
-    try {
-      await removeStaleTemporaries(documents);
-      for (final file in planned) {
-        await _keepReplaced(file, operation);
-      }
-      for (final file in planned) {
-        await replaceFile(
-          p.join(documents.path, file.name),
-          utf8.encode(file.after!),
-        );
-      }
-    } on Object catch (error) {
-      log.e('write the training records under ${documents.path}', error);
-      return IoFailure(_detail(error));
-    }
-    return Repointed(rows);
-  }
-
-  /// Keeps the bytes this rewrite is about to replace beside what earlier
-  /// relocations kept: `.cap-reference-history/<operation>/<file>` under
-  /// Documents, one folder per relocation. A schedule is a year of the user's
-  /// reviews, and the four files are the only copy of it, so nothing replaces
-  /// one of them until what it held is somewhere else.
-  Future<void> _keepReplaced(TrainingRepointFile file, String operation) async {
-    final kept = p.join(documents.path, _replacedFolder, operation, file.name);
-    await Directory(p.dirname(kept)).create(recursive: true);
-    await createFileExclusively(kept, utf8.encode(file.before!));
   }
 }
 
@@ -401,11 +339,6 @@ final class IoFailure extends RepointResult implements Exception {
 
 /// The log of answered moves: one JSON object per line, only ever appended.
 const _attempts = attemptsFile;
-
-/// Where what a relocation replaced is kept, under Documents, one folder per
-/// operation. Existing profiles already hold copies there, so the name and
-/// the shape stay as they are.
-const _replacedFolder = '.cap-reference-history';
 
 /// What the attempt log calls the same thing.
 const _attemptIdKey = 'repertoireId';
