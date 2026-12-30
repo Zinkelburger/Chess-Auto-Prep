@@ -15,7 +15,8 @@ Code: `lib/features/players/` (owners `Players`, `PlayerAnalysis`,
 notes as they are typed; `PlayerReads` reads their games,
 `likely_lines.dart` finds the ways into the book and `lines_to_train.dart` the
 lines to train for them), composed in
-`lib/app/player_wiring.dart` (`PlayerModes`) and `lib/app/player_views.dart`.
+`lib/app/player_wiring.dart` (`PlayerModes`), `lib/app/prep_studies.dart`
+(`PrepStudies`) and `lib/app/player_views.dart`.
 Who is open is the window's to know (`WorkspaceRequests.opened`).
 Shared: `lib/chess/players/` (`Player`, `PlayerGroup`, `readPlayerList`,
 `PlayerDownloadRange`), `lib/storage/player_files.dart`,

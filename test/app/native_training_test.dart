@@ -181,7 +181,7 @@ void main() {
       await disk.put(ref, _study);
       final group = PlayerGroup.create('Club').edited({'study': ref.path});
       app.parts.training.lines.selection.showBook();
-      await app.parts.players.trainGroupStudy(group);
+      await app.parts.players.prep.trainGroupStudy(group);
       await app.parts.training.lines.reload();
       expect(
         app.parts.requests.mode,
@@ -217,7 +217,7 @@ void main() {
       app.dispose();
       app = NativeWindowFixture(disk, policy: TwoPositions());
       await app.ready();
-      await app.parts.players.trainGroupStudy(group);
+      await app.parts.players.prep.trainGroupStudy(group);
       await app.parts.training.lines.reload();
       expect(ready().lines.map((line) => line.key), keys.reversed);
       expect(

@@ -70,10 +70,10 @@ final class PlayersView extends ModeView {
   late final _person = PersonActions(
     players: players.directory,
     saved: players.saved,
-    onStudy: (p) => unawaited(players.openStudy(p)),
+    onStudy: (p) => unawaited(players.prep.openStudy(p)),
     onLink: (p) => unawaited(players.linkStudy(p)),
     onLinkedStudy: (path, chapter) =>
-        unawaited(players.openLinkedStudy(path, chapter)),
+        unawaited(players.prep.openLinkedStudy(path, chapter)),
     onDeleteGames: players.deleteGames,
   );
 
@@ -195,7 +195,7 @@ final class PlayersView extends ModeView {
     WorkspaceTab.player => PlayerTreePane(
       book: players.book,
       session: workspace.session,
-      onSave: () => unawaited(players.saveLine()),
+      onSave: () => unawaited(players.prep.saveLine()),
       onOpen: (i) =>
           unawaited(_open(i, null, fen: workspace.session.cursor.fen)),
       onStart: () {
@@ -211,7 +211,7 @@ final class PlayersView extends ModeView {
       onBook: (place) =>
           unawaited(requests.readInRepertoires(place.chapter, place.sans)),
       onAddLine: (line) async {
-        if (await _openLine(line)) await players.saveLine();
+        if (await _openLine(line)) await players.prep.saveLine();
       },
       onTrain: (pick) => onTrainLines?.call(pick),
       onBooks: requests.editBooks,
@@ -308,12 +308,14 @@ final class PlayersView extends ModeView {
       if (player != null) ...[
         AppAction(
           'Prep study',
-          () => unawaited(players.openStudy(player)),
+          () => unawaited(players.prep.openStudy(player)),
           menu: TopMenu.player,
         ),
         AppAction(
           'Add to prep study',
-          players.hasLine ? () => unawaited(players.saveLine()) : null,
+          players.prep.hasLine
+              ? () => unawaited(players.prep.saveLine())
+              : null,
           menu: TopMenu.player,
         ),
       ],
@@ -384,9 +386,12 @@ final class PlayersView extends ModeView {
       ),
       entry(
         'Copy prep sheet',
-        () => unawaited(players.exportGroup(group, copy: true)),
+        () => unawaited(players.prep.exportGroup(group, copy: true)),
       ),
-      entry('Export prep sheet', () => unawaited(players.exportGroup(group))),
+      entry(
+        'Export prep sheet',
+        () => unawaited(players.prep.exportGroup(group)),
+      ),
       if (group.study.isNotEmpty)
         entry(
           'Unlink prep study',
@@ -416,8 +421,8 @@ final class PlayersView extends ModeView {
     lastOpen: players.analysis.player?.id,
     onOpen: players.choose,
     onAdded: players.openAdded,
-    onGroupStudy: (g) => unawaited(players.openGroupStudy(g)),
+    onGroupStudy: (g) => unawaited(players.prep.openGroupStudy(g)),
     onTrainGroup: (g) =>
-        unawaited(players.trainGroupStudy(g, onOpened: onTrainStudy)),
+        unawaited(players.prep.trainGroupStudy(g, onOpened: onTrainStudy)),
   );
 }

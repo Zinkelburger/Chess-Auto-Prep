@@ -174,7 +174,7 @@ void main() {
         twoChapterStudy,
         scriptedRevision(twoChapterStudy),
       );
-      await w.parts.players.openLinkedStudy(ref.path, 'Pawn endings');
+      await w.parts.players.prep.openLinkedStudy(ref.path, 'Pawn endings');
       expect(w.session.source?.path, ref.path);
       expect(w.session.game, 1);
     });
@@ -197,7 +197,7 @@ void main() {
     final linked = directory.players.singleWhere((p) => p.id == bea.id);
     expect(linked.studies.single.path, ref.path);
 
-    await players.openStudy(player);
+    await players.prep.openStudy(player);
 
     final alex = directory.players.singleWhere((p) => p.id == player.id);
     expect(alex.text('prep_file'), isEmpty);
@@ -220,7 +220,7 @@ void main() {
     w.session.playMove('e2e4');
     w.session.playMove('c7c5');
 
-    await players.saveLine();
+    await players.prep.saveLine();
 
     expect(stored().text('prep_file'), ref.path);
     expect(stored().studies.single.path, ref.path);
@@ -239,7 +239,7 @@ void main() {
     Future<void> closing() => w.parts.env.pendingWrites.settle();
 
     test('a new prep study is linked to its player', () async {
-      unawaited(w.parts.players.openStudy(stored()));
+      unawaited(w.parts.players.prep.openStudy(stored()));
       await closing();
       expect(stored().text('prep_file'), '$studiesRoot/Prep – Alex.pgn');
     });
@@ -247,7 +247,7 @@ void main() {
     test('a new group study is linked to its group', () async {
       final directory = w.parts.players.directory;
       await directory.saveGroup(PlayerGroup.create('Club').member(stored().id));
-      unawaited(w.parts.players.openGroupStudy(directory.groups.single));
+      unawaited(w.parts.players.prep.openGroupStudy(directory.groups.single));
       await closing();
       expect(directory.groups.single.study, '$studiesRoot/Prep – Club.pgn');
     });
@@ -267,7 +267,7 @@ void main() {
       isTrue,
     );
 
-    await w.parts.players.openGroupStudy(group);
+    await w.parts.players.prep.openGroupStudy(group);
 
     expect((await store.read()).groups.single.study, isEmpty);
     expect(w.requests.status.text, contains('already exists'));
@@ -278,7 +278,7 @@ void main() {
     final group = PlayerGroup.create('Club');
     await directory.saveGroup(group);
     w.store.creates.add(const IoFailure('disk full'));
-    await w.parts.players.openGroupStudy(directory.groups.single);
+    await w.parts.players.prep.openGroupStudy(directory.groups.single);
     expect(directory.groups.single.fields['study'], isNull);
     expect(w.requests.status.isProblem, isTrue);
   });
@@ -287,7 +287,7 @@ void main() {
     final group = PlayerGroup.create('Club');
 
     test('copied, says so as news, not a problem', () async {
-      await w.parts.players.exportGroup(group, copy: true);
+      await w.parts.players.prep.exportGroup(group, copy: true);
       expect(
         w.requests.status.text,
         'Prep sheet copied, including saved lines.',
@@ -296,20 +296,20 @@ void main() {
     });
 
     test('exported, says where it went', () async {
-      await w.parts.players.exportGroup(group);
+      await w.parts.players.prep.exportGroup(group);
       expect(w.requests.status.text, 'Saved /Documents/Club.md');
     });
 
     test('not saved anywhere, says nothing', () async {
       exported = null;
       w.requests.status.say('Earlier');
-      await w.parts.players.exportGroup(group);
+      await w.parts.players.prep.exportGroup(group);
       expect(w.requests.status.text, 'Earlier');
     });
 
     test('that could not be written, says why', () async {
       exportFails = StateError('disk full');
-      await w.parts.players.exportGroup(group);
+      await w.parts.players.prep.exportGroup(group);
       expect(
         w.requests.status.text,
         startsWith('Could not export the prep sheet'),

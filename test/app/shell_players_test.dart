@@ -521,7 +521,7 @@ void main() {
     (tester) async {
       await w.pumpShell(tester);
       await w.parts.players.analysis.select(player);
-      await w.parts.players.openStudy(player);
+      await w.parts.players.prep.openStudy(player);
       expect(w.requests.mode, Mode.study);
       expect(w.session.chapter!.lines, hasLength(2));
       final saved = w.parts.players.directory.players.single;
@@ -530,7 +530,7 @@ void main() {
       await w.requests.analysis.analysisBoard();
       w.session.playMove('e2e4');
       w.session.playMove('c7c5');
-      await w.parts.players.saveLine();
+      await w.parts.players.prep.saveLine();
       expect(w.requests.mode, Mode.players);
       expect(w.requests.status.text, 'Added to the prep study.');
       w.requests.status.action!.onPressed();
@@ -549,12 +549,12 @@ void main() {
       expect(w.session.tree!.children.first.children.first.san, 'c5');
       final group = PlayerGroup.create('Club Open').member(player.id);
       await w.parts.players.directory.saveGroup(group);
-      await w.parts.players.openGroupStudy(group);
+      await w.parts.players.prep.openGroupStudy(group);
       expect(w.session.chapter!.lines, hasLength(1));
       expect(w.session.tree!.children.first.children.first.san, 'c5');
       final linked = w.parts.players.directory.groups.single;
       expect(linked.fields['study'], isNotNull);
-      await w.parts.players.openGroupStudy(linked);
+      await w.parts.players.prep.openGroupStudy(linked);
       expect(w.session.chapter!.lines, hasLength(1));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
@@ -578,7 +578,7 @@ void main() {
     ) async {
       await w.pumpShell(tester);
       await link('$studiesRoot/gone.pgn');
-      await w.parts.players.openStudy(player);
+      await w.parts.players.prep.openStudy(player);
       expect(w.requests.mode, Mode.study);
       expect(p.basename(current().text('prep_file')), prepName);
       expect(w.session.chapter!.lines, hasLength(2));
@@ -590,7 +590,7 @@ void main() {
       const bad = DocumentRef('$studiesRoot/bad.pgn');
       w.store.documents[bad] = const Unreadable('bytes');
       await link(bad.path);
-      await w.parts.players.openStudy(player);
+      await w.parts.players.prep.openStudy(player);
       expect(current().text('prep_file'), bad.path);
       expect(w.requests.mode, isNot(Mode.study));
       expect(w.requests.status.text, contains('could not be read'));
@@ -606,10 +606,10 @@ void main() {
       players.throwOnSave = const PlayerConflict(
         'This player changed in another window. Reload before editing.',
       );
-      await w.parts.players.openStudy(player);
+      await w.parts.players.prep.openStudy(player);
       expect(current().text('prep_file'), isEmpty);
       expect(w.parts.players.directory.needsRetry, isFalse);
-      await w.parts.players.openStudy(player);
+      await w.parts.players.prep.openStudy(player);
       expect(w.requests.mode, Mode.study);
       expect(p.basename(current().text('prep_file')), prepName);
 
@@ -618,10 +618,10 @@ void main() {
       expect(await w.parts.players.directory.unlinkPrep(current()), isTrue);
       expect(current().text('prep_file'), isEmpty);
       players.throwOnSave = const FileSystemException('disk busy');
-      await w.parts.players.openStudy(player);
+      await w.parts.players.prep.openStudy(player);
       expect(w.parts.players.directory.needsRetry, isTrue);
       await w.parts.players.directory.discardFailed();
-      await w.parts.players.openStudy(player);
+      await w.parts.players.prep.openStudy(player);
       expect(p.basename(current().text('prep_file')), prepName);
       expect(tester.takeException(), isNull);
     });
@@ -641,7 +641,7 @@ void main() {
         'Club Open',
       ).member(player.id).member(bob.id);
       await w.parts.players.directory.saveGroup(group);
-      await w.parts.players.openGroupStudy(group);
+      await w.parts.players.prep.openGroupStudy(group);
       expect(w.requests.mode, Mode.study);
       expect(w.session.chapter!.lines, hasLength(1));
       expect(w.session.tree!.children.first.children.first.san, 'c5');
@@ -658,15 +658,32 @@ void main() {
           'Club Open',
         ).member(player.id).edited({'study': '$studiesRoot/gone.pgn'}),
       );
-      await w.parts.players.openGroupStudy(directory.groups.single);
+      await w.parts.players.prep.openGroupStudy(directory.groups.single);
       expect(w.requests.mode, Mode.study);
       final made = directory.groups.single.fields['study'] as String;
       expect(p.basename(made), 'Prep – Club Open.pgn');
       expect(await directory.unlinkGroupStudy(directory.groups.single), isTrue);
       expect(directory.groups.single.fields['study'], isNull);
-      await w.parts.players.openGroupStudy(directory.groups.single);
+      await w.parts.players.prep.openGroupStudy(directory.groups.single);
       expect(directory.groups.single.fields['study'], made);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a second group of the same name does not take the first '
+        'one\'s study, and says so in plain words', (tester) async {
+      await w.pumpShell(tester);
+      final directory = w.parts.players.directory;
+      await directory.saveGroup(
+        PlayerGroup.create('Club Open').member(player.id),
+      );
+      await w.parts.players.prep.openGroupStudy(directory.groups.single);
+      final again = PlayerGroup.create('Club Open').member(player.id);
+      await directory.saveGroup(again);
+      await w.parts.players.prep.openGroupStudy(again);
+      expect(
+        w.requests.status.text,
+        startsWith('A study with this name already exists.'),
+      );
     });
   });
 
@@ -680,7 +697,7 @@ void main() {
     w.session.playMove('c7c5');
     final gate = Completer<void>();
     w.store.createGate = gate;
-    final saving = w.parts.players.saveLine();
+    final saving = w.parts.players.prep.saveLine();
     for (var i = 0; i < 50 && w.store.createGate != null; i++) {
       await tester.pump();
     }
@@ -963,7 +980,7 @@ void main() {
   testWidgets('Train opens a group’s study in the training pane without '
       'asking for a side', (tester) async {
     await w.pumpShell(tester);
-    await w.parts.players.openStudy(player);
+    await w.parts.players.prep.openStudy(player);
     final prep = w.session.source!;
     const text =
         '[Event "Prep: White"]\n[StudyName "Prep"]\n'
