@@ -74,6 +74,7 @@ final class AppParts {
   late final gamesCache = GamesCache(
     env.store,
     folder: env.folders.gamesLibrary,
+    notes: env.myGamesNotes,
   );
 
   /// The user's books and the one in use.

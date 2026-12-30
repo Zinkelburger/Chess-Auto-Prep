@@ -63,6 +63,13 @@ void main() {
     },
   );
 
+  test('a PGN file added to My games is kept where the next launch '
+      'finds it', () async {
+    await w.parts.training.myGames.files!.add('/otb/weekend.pgn');
+    final kept = await w.parts.env.myGamesNotes.read();
+    expect(kept.files.keys, ['/otb/weekend.pgn']);
+  });
+
   Future<void> leftAt(Settings settings) => File(
     p.join(support.path, 'settings.json'),
   ).writeAsString(settings.toJson());
