@@ -7,6 +7,7 @@ import 'package:chess_auto_prep/chess/pgn/game_text.dart';
 import 'package:chess_auto_prep/chess/pgn/study.dart';
 import 'package:chess_auto_prep/chess/pgn/tree_edit.dart';
 import 'package:chess_auto_prep/features/study/studies_state.dart';
+import 'package:chess_auto_prep/features/study/study_import_source.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/storage/pgn_file_import.dart';
 import 'package:chess_auto_prep/workspace/document/study_choice.dart';
@@ -63,11 +64,10 @@ void main() {
       importer: importer,
     );
     addTearDown(study.dispose);
-    final imported = await study.studies.importPgn();
-    expect(imported, isA<StudyProblem>());
+    final read = await study.studies.imports.file() as StudyImportProblem;
     expect(
-      (imported as StudyProblem).sentence,
-      'That PGN contains no readable games.',
+      read.message,
+      'No complete games found. Check the PGN and try again.',
     );
   });
 

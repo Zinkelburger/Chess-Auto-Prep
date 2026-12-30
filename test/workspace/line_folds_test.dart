@@ -1,7 +1,7 @@
 import 'package:chess_auto_prep/chess/pgn/analysis_board.dart';
 import 'package:chess_auto_prep/chess/pgn/game_tree.dart';
 import 'package:chess_auto_prep/chess/pgn/pgn_reader.dart';
-import 'package:chess_auto_prep/features/study/study_commands.dart';
+import 'package:chess_auto_prep/features/study/study_chapter_commands.dart';
 import 'package:chess_auto_prep/workspace/document/session_results.dart';
 import 'package:chess_auto_prep/workspace/reading/line_folds.dart';
 import 'package:dartchess/dartchess.dart' show Side;

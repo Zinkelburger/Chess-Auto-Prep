@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:chess_auto_prep/features/study/studies.dart';
 import 'package:chess_auto_prep/features/study/studies_state.dart';
+import 'package:chess_auto_prep/features/study/study_import_source.dart';
 import 'package:chess_auto_prep/net/lichess_studies.dart';
 import 'package:chess_auto_prep/storage/copied_files.dart';
 import 'package:chess_auto_prep/storage/pgn_file_import.dart';
@@ -249,10 +250,11 @@ void main() {
     });
 
     await course.writeAsString('not a game\n');
-    expect(await studies.importPgn(), isA<StudyProblem>());
+    expect(await studies.imports.file(), isA<StudyImportProblem>());
     const text = '[Event "Course"]\n\n1. e4 e5 *\n';
     await course.writeAsString(text);
-    expect(await studies.importPgn(), isA<StudyDone>());
+    final read = await studies.imports.file() as StudyImportData;
+    expect(await studies.importPreview(read), isA<StudyDone>());
 
     final collections = Directory(p.join(documents.path, 'pgn_collections'));
     expect(

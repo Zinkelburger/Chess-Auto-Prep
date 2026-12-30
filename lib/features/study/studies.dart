@@ -3,7 +3,6 @@ import 'package:path/path.dart' as p;
 
 import '../../chess/pgn/chapter.dart';
 import '../../chess/pgn/chapter_edit.dart';
-import '../../chess/pgn/event_lines.dart';
 import '../../chess/pgn/study.dart';
 import '../../chess/pgn/study_edits.dart' as pgn show addChapters;
 import '../../diagnostics/log.dart';
@@ -28,7 +27,7 @@ import '../../workspace/document/document_session.dart';
 import '../../workspace/document/study_choice.dart';
 import '../../workspace/latest.dart';
 import 'studies_state.dart';
-import 'study_commands.dart' show studyNameOf;
+import 'study_chapter_commands.dart' show studyNameOf;
 import 'study_file_changes.dart';
 import 'study_import_source.dart';
 import 'study_sender.dart';
@@ -39,8 +38,8 @@ import 'study_sender.dart';
 ///
 /// A study's chapters are not here. They are the games of the file the
 /// workspace has open, so the session holds them and the chapter operations
-/// are commands over it (`study_commands.dart`). This owner knows only about
-/// whole files.
+/// are commands over it (`study_chapter_commands.dart`). This owner knows only
+/// about whole files.
 ///
 /// One change at a time ([busy]), and the folder is listed again after each
 /// of them, so what the panel shows is what the disk holds.
@@ -351,35 +350,9 @@ final class Studies extends ChangeNotifier {
         _ => 'Nothing to add.',
       });
 
-  Future<StudyResult> importPgn() async {
-    if (picker == null || importer == null) {
-      return const StudyProblem('File import is unavailable.');
-    }
-    if (_busy || _disposed) return const StudyDone();
-    final path = await picker!.pickPgn();
-    if (path == null || _disposed) return const StudyDone();
-    return _run('import study PGN', () async {
-      // Read where it is: the study is the only copy the import makes.
-      final String text;
-      switch (await importer!.read(path)) {
-        case PickedUnread(:final detail):
-          log.w('read $path to import it', detail);
-          return const StudyProblem('That PGN could not be read.');
-        case PickedText(foreignEncoding: final why?):
-          return StudyProblem(why);
-        case PickedText(text: final read):
-          text = withEventLines(read);
-      }
-      final name = p.basenameWithoutExtension(path);
-      final chapter = await readChapter(name: name, text: text);
-      if (chapter.lines.isEmpty ||
-          chapter.lines.every((line) => !line.isWhole)) {
-        return const StudyProblem('That PGN contains no readable games.');
-      }
-      return _createdUnderAFreeName(name, text);
-    });
-  }
-
+  /// [data], already read and shown, as chapters of the study [into] names or
+  /// as a new study: called [name], or after the games, with a number behind
+  /// it when that is taken. Its text is written as it was read.
   Future<StudyResult> importPreview(
     StudyImportData data, {
     ChapterRef? into,
@@ -557,16 +530,17 @@ final class Studies extends ChangeNotifier {
     }
   }
 
+  /// The new study whose write was not confirmed, kept for [retrySave].
+  _StudyCreate? _creation;
+  bool get canRetrySave => _creation != null;
+  Future<StudyResult> retrySave() => _run('retry study save', _finishCreated);
+
   /// Writes `<name>.pgn` in the studies folder and nowhere else.
   ///
   /// The name is checked again here rather than trusted from the caller: a
   /// name reaches this from a dialog, from a download's own tags and from
   /// another mode, and one holding a separator or a dot segment would make
   /// a path out of what is supposed to be a file name.
-  _StudyCreate? _creation;
-  bool get canRetrySave => _creation != null;
-  Future<StudyResult> retrySave() => _run('retry study save', _finishCreated);
-
   Future<StudyResult> _created(String name, String text) async {
     if (nameProblem(name) case final wrong?) return StudyProblem(wrong);
     if (_creation case final waiting?) {
@@ -631,11 +605,11 @@ final class Studies extends ChangeNotifier {
     };
   }
 
+  final PendingWrites? pendingWrites;
+
   /// One change at a time, then the folder is listed again: a half-applied
   /// change must be visible, and the disk is the only thing that knows what
   /// landed.
-  final PendingWrites? pendingWrites;
-
   Future<StudyResult> _run(
     String action,
     Future<StudyResult> Function() body,

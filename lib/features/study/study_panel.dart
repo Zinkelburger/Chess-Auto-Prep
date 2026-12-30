@@ -17,9 +17,9 @@ import '../../workspace/document/document_session.dart';
 import 'studies.dart';
 import 'studies_state.dart';
 import 'study_actions.dart';
+import 'study_chapter_commands.dart';
 import 'study_chapter_edits.dart';
 import 'study_chapter_list.dart';
-import 'study_commands.dart';
 import 'study_recovery_dialog.dart';
 
 /// Opens one chapter of a study in the workspace.

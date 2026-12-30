@@ -18,7 +18,7 @@ import 'chapter_dialogs.dart';
 import 'chapter_position_dialog.dart';
 import 'studies.dart';
 import 'study_actions.dart';
-import 'study_commands.dart';
+import 'study_chapter_commands.dart';
 
 /// What is done to a chapter of the open study, the same from its row in the
 /// list and, for the one on the board, from the Study menu: each asks what it

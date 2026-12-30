@@ -75,20 +75,16 @@ void main() {
         importer: importer,
       );
       addTearDown(study.dispose);
-      study.store.documents[studyRef('Imported')] = Opened(
-        'original',
-        scriptedRevision('original'),
-      );
-      final imported = await study.studies.importPgn() as StudyDone;
-      expect(imported.opened, studyRef('Imported 2'));
+      final read = await study.studies.imports.file() as StudyImportData;
+      expect(study.store.documents.keys, [study.ref], reason: 'only read');
+      // The games are of the study "Endgames", which there is one of.
+      final imported = await study.studies.importPreview(read) as StudyDone;
+      expect(imported.opened, studyRef('Endgames 2'));
       expect(
         (study.store.documents[imported.opened] as Opened).text,
         twoChapterStudy,
       );
-      expect(
-        (study.store.documents[studyRef('Imported')] as Opened).text,
-        'original',
-      );
+      expect(study.onDisk, twoChapterStudy);
       expect(study.session.source, study.ref);
       expect(importer.asked, isEmpty, reason: 'no copy is made to open');
       expect(importer.reads, ['/Downloads/Imported.pgn']);
@@ -108,8 +104,8 @@ void main() {
         importer: importer,
       );
       addTearDown(study.dispose);
-      final result = await study.studies.importPgn() as StudyProblem;
-      expect(result.sentence, 'this file is not UTF-8');
+      final read = await study.studies.imports.file() as StudyImportProblem;
+      expect(read.message, 'this file is not UTF-8');
       expect(study.store.documents.keys, [study.ref]);
       expect(importer.asked, isEmpty);
     },

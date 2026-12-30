@@ -13,7 +13,7 @@ import '../../net/lichess_study_writes.dart';
 import '../../storage/chapter_files.dart' show ChapterRef;
 import '../../storage/pending_writes.dart';
 import '../../workspace/document/document_session.dart';
-import 'study_commands.dart' show studyNameOf;
+import 'study_chapter_commands.dart' show studyNameOf;
 
 /// Sending the open study to the user's Lichess account, one send at a time.
 ///

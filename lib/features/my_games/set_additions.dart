@@ -382,6 +382,9 @@ final class _MinedCheckpoint {
     ];
   }
 
+  /// Whether every puzzle this appended is in [persisted]. Each is ticked off
+  /// against one game there ([List.remove] says whether it found one), so two
+  /// alike need two games.
   bool matches(Chapter persisted) {
     final present = [for (final line in persisted.lines) _proof(line)];
     return _appended.every(present.remove);

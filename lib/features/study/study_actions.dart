@@ -12,7 +12,7 @@ import '../../workspace/document/document_session.dart';
 import 'new_chapter_dialog.dart';
 import 'studies.dart';
 import 'studies_state.dart';
-import 'study_commands.dart';
+import 'study_chapter_commands.dart';
 import 'study_import_dialog.dart';
 import 'study_send_dialog.dart';
 
@@ -30,37 +30,6 @@ StatusAction? retryAction(StudyProblem problem, StudyOutcome became) =>
       ),
       null => null,
     };
-
-/// The study panel's main commands, which the menus offer too: the same
-/// dialogs whichever of the two they are asked from.
-Future<void> newStudy(
-  BuildContext context,
-  Studies studies,
-  StudyOutcome became,
-) async {
-  final name = await showNameDialog(
-    context,
-    title: 'New study',
-    label: 'Study name',
-    confirm: 'Create',
-  );
-  if (name == null || !context.mounted) return;
-  became(await studies.create(name));
-}
-
-/// Chapters from a file or Lichess: into the open study, or a new one.
-Future<void> importChapters(
-  BuildContext context,
-  Studies studies,
-  StudyOutcome became,
-) async {
-  final result = await showStudyImport(
-    context,
-    studies,
-    append: studies.open != null,
-  );
-  if (result != null && context.mounted) became(result);
-}
 
 /// The open chapter to a Lichess study.
 Future<void> sendStudyToLichess(
@@ -80,26 +49,6 @@ Future<void> sendStudyToLichess(
     name: study.name,
     onLogIn: onLogIn,
   );
-}
-
-/// A chapter at the end of the open study; [refused] hears the sentence
-/// when it could not be added.
-Future<void> newStudyChapter(
-  BuildContext context,
-  DocumentSession session,
-  ValueChanged<String> refused,
-) async {
-  final wanted = await showNewChapterDialog(context);
-  if (wanted == null || !context.mounted) return;
-  final refusal = addStudyChapter(
-    session,
-    name: wanted.name,
-    orientation:
-        wanted.orientation ??
-        (wanted.root.whiteToMove ? Side.white : Side.black),
-    root: wanted.root,
-  );
-  if (refusal != null) refused(refusal);
 }
 
 /// The whole-study commands of the menus and the studies' rows, over
@@ -141,17 +90,44 @@ final class StudyCommands {
     return null;
   }
 
-  Future<void> create(BuildContext context) =>
-      newStudy(context, studies, became);
+  Future<void> create(BuildContext context) async {
+    final name = await showNameDialog(
+      context,
+      title: 'New study',
+      label: 'Study name',
+      confirm: 'Create',
+    );
+    if (name == null || !context.mounted) return;
+    became(await studies.create(name));
+  }
 
-  Future<void> importInto(BuildContext context) =>
-      importChapters(context, studies, became);
+  /// Chapters from a file or Lichess: into the open study, or a new one.
+  Future<void> importInto(BuildContext context) async {
+    final result = await showStudyImport(
+      context,
+      studies,
+      append: studies.open != null,
+    );
+    if (result != null && context.mounted) became(result);
+  }
 
   Future<void> send(BuildContext context) =>
       sendStudyToLichess(context, studies, session, onLogIn: onLichessLogin);
 
-  Future<void> addChapter(BuildContext context) =>
-      newStudyChapter(context, session, say);
+  /// A chapter at the end of the open study.
+  Future<void> addChapter(BuildContext context) async {
+    final wanted = await showNewChapterDialog(context);
+    if (wanted == null || !context.mounted) return;
+    final refusal = addStudyChapter(
+      session,
+      name: wanted.name,
+      orientation:
+          wanted.orientation ??
+          (wanted.root.whiteToMove ? Side.white : Side.black),
+      root: wanted.root,
+    );
+    if (refusal != null) say(refusal);
+  }
 
   /// The open study, when there is one.
   Future<void> rename(BuildContext context) async {

@@ -321,9 +321,7 @@ class _PuzzleRow extends StatelessWidget {
       child: _lines(theme, record, 'Solved ${stats.successes} of $tried'),
     );
   }
-}
 
-extension on _PuzzleRow {
   Widget _lines(ThemeData theme, String record, String recordTip) => Column(
     mainAxisAlignment: MainAxisAlignment.center,
     crossAxisAlignment: CrossAxisAlignment.stretch,
