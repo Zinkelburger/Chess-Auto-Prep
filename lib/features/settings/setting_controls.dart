@@ -182,22 +182,7 @@ class _SecretState extends State<_Secret>
   String? _said;
 
   @override
-  void initState() {
-    super.initState();
-    unawaited(_load());
-  }
-
-  @override
   Listenable listenableOf(_Secret widget) => _focus;
-
-  Future<void> _load() async {
-    final value = await widget.setting.load() ?? '';
-    if (!mounted) return;
-    setState(() {
-      _given = value;
-      _box.text = value;
-    });
-  }
 
   @override
   void dispose() {

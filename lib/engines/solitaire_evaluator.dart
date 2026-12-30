@@ -8,6 +8,7 @@ import '../chess/pgn/tree_edit.dart';
 import 'engine.dart';
 import 'engine_line.dart';
 import 'engine_supervisor.dart';
+import 'fixed_depth.dart' show lastLines, settledAt;
 
 sealed class SolitaireVerdict {
   const SolitaireVerdict();
@@ -126,14 +127,16 @@ final class SolitaireEvaluator {
       _check(current);
       final engine = await (_starting ??= _start());
       _check(current);
-      final lines = await _lines(engine, fen, count: multiPv, atDepth: depth);
+      final lines = await lastLines(
+        engine.analyse(fen, multiPv: multiPv, depth: depth),
+      );
       _check(current);
       final count = current.moves.length < multiPv
           ? current.moves.length
           : multiPv;
       for (var rank = 1; rank <= count; rank++) {
         final line = lines[rank];
-        if (line == null || line.pv.isEmpty || !_settled(line, depth)) {
+        if (line == null || line.pv.isEmpty || !settledAt(line, depth)) {
           throw const EngineFailure('Incomplete ranking');
         }
         current.scores[current.key(line.pv.first)] = line.score;
@@ -158,15 +161,12 @@ final class SolitaireEvaluator {
     } else if (child.isGameOver) {
       score = const Centipawns(0);
     } else {
-      final lines = await _lines(
-        _engine!,
-        Fen(child.fen),
-        count: 1,
-        atDepth: depth - 1,
+      final lines = await lastLines(
+        _engine!.analyse(Fen(child.fen), multiPv: 1, depth: depth - 1),
       );
       _check(current);
       final line = lines[1];
-      if (line == null || line.pv.isEmpty || !_settled(line, depth - 1)) {
+      if (line == null || line.pv.isEmpty || !settledAt(line, depth - 1)) {
         throw const EngineFailure('Incomplete move evaluation');
       }
       // Mate distances count moves by the mating side. If we mate from the
@@ -179,20 +179,6 @@ final class SolitaireEvaluator {
     }
     _check(current);
     return current.scores[key] = score;
-  }
-
-  Future<Map<int, EngineLine>> _lines(
-    Engine engine,
-    Fen fen, {
-    required int count,
-    required int atDepth,
-  }) async {
-    final lines = <int, EngineLine>{};
-    final search = engine.analyse(fen, multiPv: count, depth: atDepth);
-    await for (final line in search.lines) {
-      lines[line.multiPv] = line;
-    }
-    return lines;
   }
 
   Future<Engine> _start() async {
@@ -262,9 +248,6 @@ final class SolitaireEvaluator {
     }
   }
 }
-
-bool _settled(EngineLine line, int depth) =>
-    line.depth >= depth || line.score is MateIn;
 
 int _compareScores(Score guess, Score game) {
   final guessKind = guess is MateIn ? (guess.mating ? 1 : -1) : 0;

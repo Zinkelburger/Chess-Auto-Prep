@@ -9,6 +9,23 @@ import '../chess/generation/sources.dart';
 import 'engine.dart';
 import 'engine_line.dart';
 
+/// What [search] had to say by its end: the last line of each rank it
+/// reported, by rank from 1.
+Future<Map<int, EngineLine>> lastLines(Search search) async {
+  final lines = <int, EngineLine>{};
+  await for (final line in search.lines) {
+    lines[line.multiPv] = line;
+  }
+  return lines;
+}
+
+/// Whether [line] is a verdict at [depth]: it got there, or it is a mate,
+/// which an engine may stop iterating at. A line without moves is each
+/// caller's to judge: it is right of a game that is over and no ranking of
+/// one that is not.
+bool settledAt(EngineLine line, int depth) =>
+    line.depth >= depth || line.score is MateIn;
+
 /// An engine as the search sees it: one fixed-depth verdict per position,
 /// from the side to move, the way UCI reports it.
 ///
@@ -66,11 +83,8 @@ final class FixedDepthEvaluator implements PositionEvaluator {
     if (verdict == null) {
       return EvaluationUnavailable('${engine.name} gave no evaluation');
     }
-    final settled =
-        verdict.depth >= wanted ||
-        verdict.score is MateIn ||
-        (verdict.pv.isEmpty && position.isGameOver);
-    if (!settled) {
+    if (!settledAt(verdict, wanted) &&
+        !(verdict.pv.isEmpty && position.isGameOver)) {
       return EvaluationUnavailable(
         '${engine.name} stopped at depth ${verdict.depth} of $depth',
       );
@@ -116,23 +130,16 @@ Future<List<({String uci, int cp})>?> fixedDepthLines(
     multiPv: count,
     depth: depth,
   );
-  final lines = <int, EngineLine>{};
-  await for (final line in search.lines) {
-    lines[line.multiPv] = line;
-  }
-  final settled =
+  final lines = await lastLines(search);
+  final ranked =
       lines.values
-          .where(
-            (line) =>
-                line.pv.isNotEmpty &&
-                (line.depth >= depth || line.score is MateIn),
-          )
+          .where((line) => line.pv.isNotEmpty && settledAt(line, depth))
           .toList()
         ..sort((a, b) => a.multiPv.compareTo(b.multiPv));
   final legalCount = legalMovesOf(position).length;
-  if (settled.length < (legalCount < count ? legalCount : count)) return null;
+  if (ranked.length < (legalCount < count ? legalCount : count)) return null;
   return [
-    for (final line in settled.take(count))
+    for (final line in ranked.take(count))
       (uci: line.pv.first, cp: packedCp(line.score).cp),
   ];
 }

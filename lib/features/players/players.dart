@@ -408,7 +408,8 @@ final class Players extends ChangeNotifier {
           continue;
         }
         updated++;
-      } on Object {
+      } on Object catch (error) {
+        log.w('look up a US Chess rating', error);
         missed++;
       }
     }

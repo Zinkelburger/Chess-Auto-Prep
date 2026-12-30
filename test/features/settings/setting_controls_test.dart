@@ -17,10 +17,9 @@ void main() {
     keeps = true;
   });
 
-  SettingRow secret({Future<String?> Function()? load}) => SettingRow(
+  SettingRow secret() => SettingRow(
     'Token',
     SecretSetting(
-      load: load ?? () async => null,
       save: (value) async {
         written.add(value);
         return keeps;
@@ -76,7 +75,6 @@ void main() {
     final row = SettingRow(
       'Token',
       SecretSetting(
-        load: () async => null,
         save: (value) {
           written.add(value);
           return answer.future;
@@ -102,11 +100,14 @@ void main() {
   });
 
   testWidgets('a kept token cleared is written as none', (tester) async {
-    await pump(tester, secret(load: () async => 'lip_old'));
+    await pump(tester, secret());
+    await tester.enterText(field(), 'lip_old');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
     await tester.enterText(field(), '');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
-    expect(written, ['']);
+    expect(written, ['lip_old', '']);
   });
 
   testWidgets('a value refused says not saved, and stays to be retried', (
@@ -125,22 +126,5 @@ void main() {
     await tester.pumpAndSettle();
     expect(written, ['bad', 'bad']);
     expect(find.text('Not saved'), findsNothing);
-  });
-
-  testWidgets('a row taken down before its value loads is left alone', (
-    tester,
-  ) async {
-    final loading = Completer<String?>();
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: SettingRowView(row: secret(load: () => loading.future)),
-        ),
-      ),
-    );
-    await tester.pumpWidget(const MaterialApp(home: SizedBox()));
-    loading.complete('lip_late');
-    await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull);
   });
 }

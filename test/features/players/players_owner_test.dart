@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:chess_auto_prep/chess/players/player.dart';
+import 'package:chess_auto_prep/diagnostics/log.dart';
 import 'package:chess_auto_prep/features/players/players.dart';
 import 'package:chess_auto_prep/net/player_ratings.dart';
 import 'package:chess_auto_prep/storage/pending_writes.dart';
@@ -91,6 +92,19 @@ void main() {
     expect(named('A').text('rating'), isEmpty);
     expect(owner.lookupStatus, '0 ratings updated · 0 unavailable');
     expect(owner.lookingUp, isFalse);
+  });
+
+  test('a rating that cannot be looked up is counted, and the log says '
+      'why', () async {
+    final logged = <LogEntry>[];
+    log.install(logged.add);
+    addTearDown(() => log.remove(logged.add));
+    final running = owner.updateRatings();
+    lookups['11111111']!.completeError(const FormatException('no rating'));
+    lookups['22222222']!.complete((name: 'B', rating: 1700));
+    await running;
+    expect(owner.lookupStatus, '1 ratings updated · 1 unavailable');
+    expect(logged.single.line, contains('no rating'));
   });
 
   test('a directory not read yet says so, and is read once loaded', () async {

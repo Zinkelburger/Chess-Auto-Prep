@@ -276,9 +276,7 @@ class _AnalysisPanelState extends State<AnalysisPanel>
       height: rowExtent(context, pinnedChoiceHeight),
     ),
   );
-}
 
-extension on _AnalysisPanelState {
   List<Widget> _positions() {
     // Where every game starts says nothing of them.
     final positions = owner.positions

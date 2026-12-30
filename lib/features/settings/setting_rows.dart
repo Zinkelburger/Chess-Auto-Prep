@@ -133,12 +133,10 @@ final class ToggleSetting extends SettingControl {
   final ValueChanged<bool> onChanged;
 }
 
-/// A value that is kept elsewhere and never shown in full: a token. It is
-/// read when the row appears and written when the user leaves the field.
+/// A value that is kept elsewhere and never shown: a token. The field starts
+/// empty and is written when the user leaves it.
 final class SecretSetting extends SettingControl {
-  const SecretSetting({required this.load, required this.save});
-
-  final Future<String?> Function() load;
+  const SecretSetting({required this.save});
 
   /// Whether the value was kept.
   final Future<bool> Function(String value) save;
@@ -433,7 +431,7 @@ List<SettingRow> _accountRows(LichessAccountState account) => [
   if (account.status case SignedOut() || Checking())
     SettingRow(
       'Personal access token',
-      SecretSetting(load: () async => null, save: account.useToken),
+      SecretSetting(save: account.useToken),
       hint: 'Instead of logging in; from lichess.org/account/oauth/token',
     ),
 ];

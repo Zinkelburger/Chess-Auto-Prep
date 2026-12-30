@@ -11,6 +11,7 @@ import '../../chess/opponent_model.dart';
 import '../../chess/pgn/tree_edit.dart' show moveNode;
 import '../../chess/pv_text.dart';
 import '../../chess/uci_move.dart';
+import '../../diagnostics/log.dart';
 import '../../engines/engine.dart';
 import '../../engines/engine_line.dart';
 import '../../engines/engine_supervisor.dart';
@@ -194,20 +195,27 @@ final class PlayerHunt extends ChangeNotifier {
           PlayerWeakness(
             position,
             scoreFromPacked(cp),
-            (value['pv'] as List).cast<String>(),
+            List<String>.from(value['pv'] as List),
             value['unseen'] == true,
             practicalGain: (value['practical'] as num?)?.toDouble(),
           ),
         );
       }
+      final (reportDone, reportTotal) = (
+        data['done'] as int,
+        data['total'] as int,
+      );
+      final evals = Map<String, int>.from(data['evals'] as Map);
+      // Everything is read before any of it is shown.
       findings = restored;
-      done = data['done'] as int;
-      total = data['total'] as int;
-      analysis.evals.addAll((data['evals'] as Map).cast<String, int>());
+      done = reportDone;
+      total = reportTotal;
+      analysis.evals.addAll(evals);
       analysis.changed();
       _notify();
-    } on Object {
-      /* A derived cache can be rebuilt with Analyze. */
+    } on Object catch (error) {
+      // A derived cache: Analyze makes it again.
+      log.w('restore a player report', error);
     }
   }
 
@@ -352,24 +360,19 @@ final class PlayerHunt extends ChangeNotifier {
   }) async {
     final search = engine.analyse(fen, multiPv: multiPv, depth: depth);
     _search = search;
-    final lines = <int, EngineLine>{};
-    await for (final line in search.lines) {
-      lines[line.multiPv] = line;
-    }
+    final lines = await lastLines(search);
     if (ticket.overtaken) return const [];
+    // A line without moves is of a game that is over, whatever its depth.
+    bool counts(EngineLine line) => settledAt(line, depth) || line.pv.isEmpty;
     final best = lines[1];
-    if (best == null ||
-        (best.depth < depth && best.score is! MateIn && best.pv.isNotEmpty)) {
+    if (best == null || !counts(best)) {
       throw StateError(
         'The engine stopped before reaching the requested depth.',
       );
     }
     return [
       for (final n in lines.keys.toList()..sort())
-        if (lines[n]!.depth >= depth ||
-            lines[n]!.score is MateIn ||
-            lines[n]!.pv.isEmpty)
-          lines[n]!,
+        if (counts(lines[n]!)) lines[n]!,
     ];
   }
 

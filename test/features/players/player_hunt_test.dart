@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:chess_auto_prep/chess/fen.dart';
 import 'package:chess_auto_prep/chess/players/player.dart';
+import 'package:chess_auto_prep/diagnostics/log.dart';
 import 'package:chess_auto_prep/engines/engine_line.dart';
 import 'package:chess_auto_prep/engines/engine_supervisor.dart';
 import 'package:chess_auto_prep/engines/move_policy.dart';
@@ -340,8 +342,9 @@ void main() {
     late PlayerAnalysis owner;
     late PlayerHunt diskHunt;
     late Player alex;
+    late Directory folder;
     setUp(() async {
-      final folder = Directory.systemTemp.createTempSync('player_reports');
+      folder = Directory.systemTemp.createTempSync('player_reports');
       addTearDown(() => folder.deleteSync(recursive: true));
       final store = ScriptedDocumentStore();
       const ref = DocumentRef('/p.pgn');
@@ -382,6 +385,59 @@ void main() {
       expect((diskHunt.done, diskHunt.total), (1, 1));
       expect(owner.evals.values, contains(-125));
     });
+
+    /// A run's report kept and read back with [damage] done to it.
+    Future<List<LogEntry>> readBack(
+      void Function(Map<String, Object?> report) damage,
+    ) async {
+      final running = diskHunt.start();
+      await pumpEventQueue();
+      engine.current.emit(
+        line(depth: 14, score: const Centipawns(-125), pv: ['g1f3']),
+      );
+      engine.current.end();
+      await running;
+      await owner.pending.settle();
+      final file = folder.listSync().whereType<File>().firstWhere(
+        (f) => f.path.endsWith('.json'),
+      );
+      final report = jsonDecode(file.readAsStringSync()) as Map;
+      damage(report.cast());
+      file.writeAsStringSync(jsonEncode(report));
+      final logged = <LogEntry>[];
+      log.install(logged.add);
+      addTearDown(() => log.remove(logged.add));
+      // Away from the settings the report is of, and back to them.
+      diskHunt
+        ..configure(depth: 16)
+        ..configure(depth: 14);
+      for (var i = 0; i < 200 && logged.isEmpty && diskHunt.done == 0; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+      return logged;
+    }
+
+    test('a report kept is read back', () async {
+      expect(await readBack((_) {}), isEmpty);
+      expect(diskHunt.findings, hasLength(1));
+      expect(owner.evals.values, [-125]);
+    });
+
+    for (final (what, damage)
+        in <(String, void Function(Map<String, Object?>))>[
+          ('count', (r) => r['done'] = 'one'),
+          ('evaluation', (r) => r['evals'] = {'here': -20, 'there': 'lost'}),
+          ('move', (r) => ((r['findings']! as List).first as Map)['pv'] = [7]),
+        ]) {
+      test('a report whose $what cannot be read shows nothing of itself, '
+          'and the log says so', () async {
+        final logged = await readBack(damage);
+        expect(diskHunt.findings, isEmpty);
+        expect((diskHunt.done, diskHunt.total), (0, 0));
+        expect(owner.evals, isEmpty);
+        expect(logged, hasLength(1));
+      });
+    }
   });
   test('mate cache scores keep both sides of mate zero', () {
     expect((scoreFromPacked(10000) as MateIn).mating, true);
