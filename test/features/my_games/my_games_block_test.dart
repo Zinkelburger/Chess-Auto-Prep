@@ -145,7 +145,7 @@ void main() {
 
   Future<void> withAccount(WidgetTester tester) async {
     accounts.accounts[GameSite.lichess] = const Account('Me');
-    await games.load();
+    await games.accounts.load();
     await tester.pump();
   }
 

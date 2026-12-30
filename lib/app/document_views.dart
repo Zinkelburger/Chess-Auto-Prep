@@ -6,8 +6,9 @@ import 'package:flutter/material.dart';
 import '../chess/explorer_choice.dart';
 import '../chess/pgn/game_tree.dart' show NodePath;
 import '../chess/tactics/reviewed_game.dart';
-import '../features/my_games/my_games.dart';
+import '../features/my_games/my_accounts.dart';
 import '../features/my_games/my_games_part.dart';
+import '../features/my_games/set_additions.dart';
 import '../features/pgn_viewer/export_dialog.dart';
 import '../features/pgn_viewer/filter_pane.dart';
 import '../features/pgn_viewer/list_choices.dart';
@@ -307,7 +308,8 @@ final class ViewerView extends _ReadingView {
     WorkspaceRequests requests,
     DocumentModes modes,
     ValueNotifier<bool> editing,
-    this._myGames,
+    this._accounts,
+    this._additions,
   ) : super(
         workspace,
         viewerTabs(),
@@ -321,7 +323,8 @@ final class ViewerView extends _ReadingView {
         ),
       );
 
-  final MyGames _myGames;
+  final MyAccounts _accounts;
+  final SetAdditions _additions;
 
   @override
   Listenable get changes => Listenable.merge([super.changes, _modes.viewer]);
@@ -375,7 +378,7 @@ final class ViewerView extends _ReadingView {
       final line = lines[onBoard];
       theirs.add((
         line: line,
-        side: _myGames.sideIn(line.tags) ?? session.orientation,
+        side: _accounts.sideIn(line.tags) ?? session.orientation,
       ));
     }
     if (theirs.isEmpty) return;
@@ -385,7 +388,7 @@ final class ViewerView extends _ReadingView {
       final game = mistakesOf(line, side);
       if (game == null) continue;
       found.add(game);
-      if (_myGames.sideIn(line.tags) == side.opposite) others.add(game);
+      if (_accounts.sideIn(line.tags) == side.opposite) others.add(game);
     }
     final whose = theirs.length > 1
         ? viewer.followed!
@@ -398,7 +401,7 @@ final class ViewerView extends _ReadingView {
         problem: false,
       );
     }
-    final (:added, :hidden, :problem) = await _myGames.addReviewed(
+    final (:added, :hidden, :problem) = await _additions.addReviewed(
       found,
       others: others,
     );

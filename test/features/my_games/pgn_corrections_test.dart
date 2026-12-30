@@ -222,8 +222,8 @@ void main() {
       await r.games.addFile(file, names: 'Stranger, S');
       r.store.documents[tacticsRef] = const Unreadable('no');
       expect(await r.games.saveUsernames(names: me), isFalse);
-      expect(r.games.fileNames, 'Stranger, S');
-      expect(r.games.accountProblem, isNotNull);
+      expect(r.games.accounts.fileNames, 'Stranger, S');
+      expect(r.games.accounts.problem, isNotNull);
     },
   );
 

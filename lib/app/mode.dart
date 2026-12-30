@@ -5,6 +5,7 @@ import '../features/library/library.dart';
 import '../features/my_games/game_book.dart';
 import '../features/my_games/my_games.dart';
 import '../features/my_games/puzzle_trainer.dart';
+import '../features/my_games/set_additions.dart';
 import '../features/my_games/source_games.dart';
 import '../features/my_games/tactics_set.dart';
 import '../features/pgn_viewer/auto_play.dart';
@@ -153,6 +154,7 @@ final class TrainingModes {
     required this.puzzles,
     required this.lines,
     required this.due,
+    required this.additions,
     required this.myGames,
     required this.book,
     required this.sources,
@@ -170,6 +172,9 @@ final class TrainingModes {
 
   /// How many lines are due, for the list of repertoires.
   final DueToday due;
+
+  /// The way puzzles from reviewed games get into the set.
+  final SetAdditions additions;
 
   /// The usernames and the review that mines their games into the set.
   final MyGames myGames;

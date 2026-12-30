@@ -134,7 +134,15 @@ final class TrainingWiring {
       documents: env.store,
       pendingWrites: env.pendingWrites,
     );
+    final additions = SetAdditions(
+      pendingWrites: env.pendingWrites,
+      documents: env.store,
+      session: session,
+      saver: workspace.saver,
+      set: tactics,
+    );
     modes = TrainingModes(
+      additions: additions,
       traps: TrapTraining(
         requests: requests,
         session: session,
@@ -165,13 +173,7 @@ final class TrainingWiring {
         accounts: env.accounts,
         sites: env.gameSites,
         cache: games,
-        set: SetAdditions(
-          pendingWrites: env.pendingWrites,
-          documents: env.store,
-          session: session,
-          saver: workspace.saver,
-          set: tactics,
-        ),
+        set: additions,
         engine: env.startJobEngine,
         jobs: workspace.jobs,
         settings: env.settings,
@@ -206,9 +208,11 @@ final class TrainingWiring {
   /// the book and the explorer read.
   final GamesCache games;
 
-  /// The accounts as the book last heard of them.
+  /// The user's games as the book last heard of them: whose they are, which
+  /// there are, and whether new names were being saved.
   Map<GameSite, Account>? _accountsSeen;
-  bool? _accountsUnsettledSeen;
+  int? _gamesSeen;
+  bool? _savingSeen;
 
   int _catalogInputs = -1;
   void _repertoiresChanged() {
@@ -219,12 +223,14 @@ final class TrainingWiring {
   }
 
   void _gamesMayHaveChanged() {
-    final accounts = modes.myGames.accounts;
-    final changed = !identical(accounts, _accountsSeen);
-    final unsettled = modes.myGames.accountsUnsettled;
-    if (!changed && unsettled == _accountsUnsettledSeen) return;
-    _accountsSeen = accounts;
-    _accountsUnsettledSeen = unsettled;
+    final MyGames(:accounts, :gamesRevision) = modes.myGames;
+    final changed =
+        !identical(accounts.bySite, _accountsSeen) ||
+        gamesRevision != _gamesSeen;
+    if (!changed && accounts.saving == _savingSeen) return;
+    _accountsSeen = accounts.bySite;
+    _gamesSeen = gamesRevision;
+    _savingSeen = accounts.saving;
     modes.book.recheck();
     if (changed) _myGamesTree.forget();
   }

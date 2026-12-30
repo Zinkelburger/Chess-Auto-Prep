@@ -439,7 +439,7 @@ final class ReviewRig {
       puzzlesOf(parseChapter(name: 'Default', text: setText).lines);
 
   Future<void> start() async {
-    await games.load();
+    await games.accounts.load();
     await games.start();
   }
 

@@ -14,6 +14,7 @@ import 'package:chess_auto_prep/chess/tactics/puzzle_edits.dart';
 import 'package:chess_auto_prep/chess/tactics/right_answers.dart';
 import 'package:chess_auto_prep/engines/engine_line.dart';
 import 'package:chess_auto_prep/engines/engine_supervisor.dart';
+import 'package:chess_auto_prep/features/my_games/engine_pass.dart';
 import 'package:chess_auto_prep/features/my_games/games_download.dart';
 import 'package:chess_auto_prep/features/my_games/my_games.dart';
 import 'package:chess_auto_prep/features/my_games/my_games_words.dart';
@@ -183,7 +184,7 @@ void main() {
         scholarsMate.replaceFirst('[Result', '$bullet[Result'),
       ]),
     );
-    await r.games.load();
+    await r.games.accounts.load();
     r.games.setSpeeds({GameSpeed.blitz, GameSpeed.rapid});
     expect(r.settings.value.myGameSpeeds, {GameSpeed.blitz, GameSpeed.rapid});
     await r.games.start();
@@ -318,9 +319,9 @@ void main() {
 
   test('accounts that cannot be read keep the names already shown', () async {
     r = ReviewRig(accounts: {GameSite.lichess: const Account('Me')});
-    await r.games.load();
+    await r.games.accounts.load();
     r.accounts.unavailable = true;
-    await r.games.load();
+    await r.games.accounts.load();
     expect(r.games.accounts[GameSite.lichess]?.username, 'Me');
     await r.games.start();
     expect(r.lichess.asked, hasLength(1));
@@ -343,16 +344,16 @@ void main() {
 
   test('a username save that failed does not block downloads', () async {
     r = ReviewRig(accounts: {GameSite.lichess: const Account('Me')});
-    await r.games.load();
+    await r.games.accounts.load();
     r.accounts.rejectUsernames = true;
     expect(await r.games.saveUsernames(lichess: 'New'), isFalse);
-    expect(r.games.accountProblem, isNotNull);
-    expect(r.games.accountsUnsettled, isFalse);
+    expect(r.games.accounts.problem, isNotNull);
+    expect(r.games.accounts.saving, isFalse);
     await r.games.start();
     expect(r.lichess.asked, ['Me'], reason: 'the saved name is used');
     r.accounts.rejectUsernames = false;
     expect(await r.games.saveUsernames(lichess: 'New'), isTrue);
-    expect(r.games.accountProblem, isNull);
+    expect(r.games.accounts.problem, isNull);
     expect(await r.games.pendingWrites.settle(), isNull);
   });
 
@@ -693,7 +694,7 @@ void main() {
         lichess: GamesFetched([blitz, rapid]),
         lines: lines,
       );
-      await r.games.load();
+      await r.games.accounts.load();
       r.games.setSpeeds({GameSpeed.blitz});
       r.store.saves.add(const IoFailure('set disk full'));
       await r.games.start();
@@ -824,6 +825,16 @@ void main() {
     },
   );
 
+  test('a second start before the first has read the accounts is the same '
+      'review', () async {
+    r = ReviewRig();
+    await Future.wait([r.games.start(), r.games.start()]);
+    expect(r.lichess.asked, ['Me']);
+    expect(r.chesscom.asked, ['Me']);
+    final done = r.games.status as MyGamesDone;
+    expect((done.reviewed, done.added), (2, 1));
+  });
+
   test('no username, no download', () async {
     r = ReviewRig(accounts: const {});
     await r.start();
@@ -918,9 +929,9 @@ void main() {
     r = ReviewRig(
       accounts: {GameSite.lichess: Account('Old', downloaded: DateTime(2026))},
     );
-    await r.games.load();
+    await r.games.accounts.load();
     expect(await r.games.saveUsernames(lichess: 'Me', chesscom: ' '), isTrue);
-    expect(r.games.accounts.keys, [GameSite.lichess]);
+    expect(r.games.accounts.bySite.keys, [GameSite.lichess]);
     expect(r.games.accounts[GameSite.lichess]?.username, 'Me');
     expect(r.games.accounts[GameSite.lichess]?.downloaded, isNull);
     expect(r.lichess.asked, isEmpty);
@@ -966,16 +977,16 @@ void main() {
     'a username save is seen under way, and so is a running review',
     () async {
       r = ReviewRig();
-      await r.games.load();
+      await r.games.accounts.load();
       final saving = <bool>[];
       final running = <bool>[];
       r.games.addListener(() {
-        saving.add(r.games.savingAccounts);
+        saving.add(r.games.accounts.saving);
         if (r.games.status is MyGamesReviewing) running.add(r.games.running);
       });
       await r.games.saveUsernames(lichess: 'Me', chesscom: 'Me');
       expect(saving, contains(true), reason: 'heard while it saves');
-      expect(r.games.savingAccounts, isFalse);
+      expect(r.games.accounts.saving, isFalse);
       await r.games.start();
       expect(running, isNotEmpty);
       expect(running, everyElement(isTrue));

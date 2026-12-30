@@ -45,14 +45,10 @@ List<AppAction> myGamesActions(
   else if (games.accounts.isNotEmpty)
     AppAction(
       games.queued > 0 ? 'Resume' : 'Get games',
-      games.savingAccounts ? null : () => unawaited(games.start()),
+      games.busy ? null : () => unawaited(games.start()),
       menu: TopMenu.file,
     ),
-  AppAction(
-    'Add PGN',
-    games.running || games.savingAccounts ? null : onAddPgn,
-    menu: TopMenu.file,
-  ),
+  AppAction('Add PGN', games.busy ? null : onAddPgn, menu: TopMenu.file),
   AppAction(
     games.accounts.isEmpty ? 'Add accounts' : 'My accounts',
     games.running ? null : onAccounts,

@@ -663,7 +663,7 @@ final class PuzzleTrainer extends ChangeNotifier {
         stars: stars,
       ),
     );
-    _up = up.copyWith(stars: stars, saveProblem: refusal);
+    _up = up.copyWith(stars: stars, saveProblem: () => refusal);
     notifyListeners();
   }
 
@@ -823,7 +823,7 @@ final class PuzzleTrainer extends ChangeNotifier {
         now: _now(),
       ),
     );
-    _up = (_up ?? up).copyWith(decided: outcome, saveProblem: refusal);
+    _up = (_up ?? up).copyWith(decided: outcome, saveProblem: () => refusal);
   }
 
   void _armReply() {

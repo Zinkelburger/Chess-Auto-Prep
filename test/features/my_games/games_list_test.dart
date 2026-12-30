@@ -19,7 +19,7 @@ void main() {
 
   setUp(() async {
     fixture = BookFixture();
-    await fixture.games.load();
+    await fixture.games.accounts.load();
     saver = DocumentSaver(fixture.store, delay: Duration.zero);
     session = DocumentSession(fixture.store, saver);
   });

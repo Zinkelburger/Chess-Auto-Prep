@@ -263,7 +263,7 @@ final class AppParts {
     unawaited(documents.library.refresh());
     unawaited(books.load());
     unawaited(players.directory.load());
-    unawaited(training.myGames.load());
+    unawaited(training.myGames.accounts.load());
     unawaited(account.load());
     unawaited(tournaments?.listen());
     unawaited(_startUpdates());

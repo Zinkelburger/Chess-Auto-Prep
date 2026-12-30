@@ -57,7 +57,8 @@ void main() {
       w.requests,
       w.parts.documents,
       editing,
-      w.parts.training.myGames,
+      w.parts.training.myGames.accounts,
+      w.parts.training.additions,
     );
     addTearDown(view.dispose);
     return view;
@@ -201,7 +202,7 @@ void main() {
         'the board stands and whoever was followed before', (tester) async {
       start();
       await w.accounts.setUsername(GameSite.lichess, 'Vexler, Ada');
-      await w.parts.training.myGames.load();
+      await w.parts.training.myGames.accounts.load();
       final view = viewer();
       final ref = collectionRef('open');
       final text = reviewedGame();

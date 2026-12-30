@@ -118,6 +118,27 @@ void main() {
     );
   });
 
+  test('nothing else starts while a file is added or taken off the '
+      'list', () async {
+    await r.accounts.setUsername(GameSite.lichess, 'Me');
+    await r.games.accounts.load();
+    hold(file, [_game(me, 'Dimov, Hana', 1)]);
+    final adding = r.games.addFile(file, names: me);
+    await r.games.start();
+    expect(await r.games.addFile('/otb/club.pgn', names: 'Rook'), isFalse);
+    expect(await adding, isTrue);
+    expect(await saved(), ['1']);
+    expect(r.lichess.asked, isEmpty, reason: 'only the file was asked for');
+
+    final removing = r.games.removeFiles({file});
+    await r.games.start();
+    await removing;
+    expect(await saved(), isEmpty);
+    expect(r.lichess.asked, isEmpty);
+    await r.games.start();
+    expect(r.lichess.asked, ['Me']);
+  });
+
   test('a file whose removal could not be kept keeps its games', () async {
     final notes = _FullNotes();
     final full = ReviewRig(
@@ -145,12 +166,12 @@ void main() {
 
   test('a known username in the file needs no asking', () async {
     await r.accounts.setUsername(GameSite.lichess, 'Me');
-    await r.games.load();
-    expect(r.games.namesIn(['Rival', 'me']), 'Me');
-    expect(r.games.namesIn(['Rival', 'Melinda']), isNull);
+    await r.games.accounts.load();
+    expect(r.games.accounts.namesIn(['Rival', 'me']), 'Me');
+    expect(r.games.accounts.namesIn(['Rival', 'Melinda']), isNull);
     await r.games.saveUsernames(lichess: 'Me', names: me);
-    expect(r.games.namesIn(['Vexler,A', 'Rook, Ivo']), me);
-    expect(r.games.namesWith('Ada Vexler'), '$me; Ada Vexler');
+    expect(r.games.accounts.namesIn(['Vexler,A', 'Rook, Ivo']), me);
+    expect(r.games.accounts.namesWith('Ada Vexler'), '$me; Ada Vexler');
   });
 
   testWidgets('which player one is, is asked once: the one in the most games '

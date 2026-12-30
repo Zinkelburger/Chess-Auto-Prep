@@ -149,6 +149,30 @@ final class SetAdditions {
   static String askedKey(ReviewedMistakes game) =>
       '${game.side.name} ${game.id}';
 
+  /// Puts the mistakes a review marked in [games] into the puzzles, one
+  /// write a game, as the review of the downloaded games does. [others] are
+  /// the opponent's in a game of the user's: they become puzzles too, but
+  /// are not counted as what the user did there. Answers how
+  /// many puzzles were new, how many of those the list's filters hide, and
+  /// what went wrong when a game was not saved.
+  Future<({int added, int hidden, String? problem})> addReviewed(
+    List<ReviewedMistakes> games, {
+    Set<ReviewedMistakes> others = const {},
+  }) async {
+    var added = 0;
+    final known = await positions();
+    for (final game in games) {
+      switch (await addAsked(game, counted: !others.contains(game))) {
+        case Added(added: final more):
+          added += more;
+          acknowledge(askedKey(game));
+        case NotAdded(:final reason):
+          return (added: added, hidden: 0, problem: reason);
+      }
+    }
+    return (added: added, hidden: await hidden(known), problem: null);
+  }
+
   Future<Addition> _accept(String key, _MinedCheckpoint asked) {
     final command = _commands.putIfAbsent(key, () {
       final accepted = asked;

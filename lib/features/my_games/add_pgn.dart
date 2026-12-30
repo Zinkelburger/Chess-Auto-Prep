@@ -13,7 +13,7 @@ import 'my_games.dart';
 /// they are known by is in the file.
 Future<void> addPgnGames(BuildContext context, MyGames games) async {
   final files = games.files;
-  if (files == null || games.running || games.savingAccounts) return;
+  if (files == null || games.busy) return;
   final say = StatusScope.of(context);
   final path = await files.pick();
   if (path == null) return;
@@ -21,12 +21,12 @@ Future<void> addPgnGames(BuildContext context, MyGames games) async {
   final (:players, games: count, :problem) = await files.look(path);
   if (problem != null) return say('Could not read $file: $problem');
   if (players.isEmpty) return say('No games in $file.');
-  var names = games.namesIn(players.keys);
+  var names = games.accounts.namesIn(players.keys);
   if (names == null) {
     if (!context.mounted) return;
     final name = await _whichPlayer(context, file, players, count);
     if (name == null) return;
-    names = games.namesWith(name);
+    names = games.accounts.namesWith(name);
   }
   if (!await games.addFile(path, names: names)) {
     say('Could not add $file. Try again.');

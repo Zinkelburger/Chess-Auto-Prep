@@ -52,7 +52,7 @@ void main() {
         reason: '${site.label} was not kept',
       );
       expect(
-        fixture.games.accountProblem,
+        fixture.games.accounts.problem,
         'Your account names could not be saved.',
       );
     }
@@ -61,14 +61,14 @@ void main() {
       await fixture.games.saveUsernames(lichess: 'First', chesscom: 'Second'),
       isTrue,
     );
-    expect(fixture.games.accountProblem, isNull);
+    expect(fixture.games.accounts.problem, isNull);
   });
 
   test('a store that throws on a username is a failed save', () async {
     fixture.accounts.throwing = true;
     expect(await fixture.games.saveUsernames(lichess: 'First'), isFalse);
     expect(
-      fixture.games.accountProblem,
+      fixture.games.accounts.problem,
       'Your account names could not be saved.',
     );
     expect(fixture.games.accounts[GameSite.lichess]?.username, 'First');
@@ -77,7 +77,7 @@ void main() {
   test('a failed username save does not hold review back', () async {
     fixture.accounts.reject = true;
     await fixture.games.saveUsernames(lichess: 'Alice');
-    expect(fixture.games.accountsUnsettled, isFalse);
+    expect(fixture.games.accounts.saving, isFalse);
     expect(fixture.games.accounts[GameSite.lichess]?.username, 'Alice');
   });
 

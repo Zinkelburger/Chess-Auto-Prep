@@ -112,6 +112,8 @@ final class PuzzleUp {
   PuzzleUp advanced(NodePath path) =>
       copyWith(frontier: path, found: found + 1);
 
+  /// [saveProblem] is a function, so that null can say the last write was
+  /// taken.
   PuzzleUp copyWith({
     Puzzle? puzzle,
     DateTime? startedAt,
@@ -122,7 +124,7 @@ final class PuzzleUp {
     bool? finished,
     Outcome? decided,
     int? stars,
-    String? saveProblem,
+    String? Function()? saveProblem,
   }) => PuzzleUp(
     puzzle: puzzle ?? this.puzzle,
     startedAt: startedAt ?? this.startedAt,
@@ -133,6 +135,6 @@ final class PuzzleUp {
     finished: finished ?? this.finished,
     decided: decided ?? this.decided,
     stars: stars ?? this.stars,
-    saveProblem: saveProblem ?? this.saveProblem,
+    saveProblem: saveProblem == null ? this.saveProblem : saveProblem(),
   );
 }

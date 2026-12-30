@@ -139,7 +139,7 @@ void main() {
       'by in the narrowest column with large text', (tester) async {
     await tester.runAsync(loadAppFonts);
     w.accounts.accounts[GameSite.lichess] = const Account('Me');
-    await w.myGames.load();
+    await w.myGames.accounts.load();
     Future<void> at(double width, double scale) =>
         pumpPanel(tester, width: width, scale: scale);
     for (final scale in [1.0, 1.5]) {
@@ -168,7 +168,7 @@ void main() {
       'to be tried again', (tester) async {
     final whole = w.store.documents[tacticsRef]!;
     w.accounts.accounts[GameSite.lichess] = const Account('Me');
-    await w.myGames.load();
+    await w.myGames.accounts.load();
     w.store.documents[tacticsRef] = const Unreadable('no access');
     await pumpPanel(tester);
     await tester.pump();
@@ -328,7 +328,7 @@ void main() {
       findsOneWidget,
     );
     w.accounts.accounts[GameSite.lichess] = const Account('Me');
-    await w.myGames.load();
+    await w.myGames.accounts.load();
     await tester.pump();
     expect(find.text(words), findsOneWidget);
     expect(find.widgetWithText(OutlinedButton, 'Get games'), findsOneWidget);
@@ -349,7 +349,7 @@ void main() {
     w.store.documents.remove(tacticsRef);
     w.accounts.accounts[GameSite.lichess] = const Account('Me');
     await pumpPanel(tester);
-    await w.myGames.load();
+    await w.myGames.accounts.load();
     unawaited(w.myGames.start());
     await tester.pump();
     await tester.pump();

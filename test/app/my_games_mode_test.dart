@@ -44,7 +44,7 @@ void main() {
   Future<void> toMyGames(WidgetTester tester) async {
     library = ChapterRef.at(w.gamesCache.refFor(GameSite.lichess, 'Me').path);
     await w.pumpShell(tester);
-    await w.myGames.load();
+    await w.myGames.accounts.load();
     w.requests.switchTo(Mode.myGames);
     await tester.pumpAndSettle();
   }

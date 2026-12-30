@@ -67,7 +67,7 @@ void main() {
     rig();
     site.play(30, from: DateTime(2025, 12, 2), control: '900+10');
     site.play(300, from: DateTime(2026, 2), control: '60+0');
-    await r.games.load();
+    await r.games.accounts.load();
     r.games.setSpeeds({GameSpeed.rapid});
     await r.games.start();
     expect(await saved(), 30);
@@ -144,7 +144,7 @@ void main() {
     rig();
     site.play(50, from: DateTime(2026, 6));
     final reviewed = <(int, int)>[];
-    await r.games.load();
+    await r.games.accounts.load();
     for (var press = 0; press < 4; press++) {
       await r.games.start();
       final done = r.games.status as MyGamesDone;

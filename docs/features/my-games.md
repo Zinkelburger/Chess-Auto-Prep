@@ -11,8 +11,9 @@ Code: `lib/features/my_games/`: the column (`MyGamesPanel`, `MyGamesBlock`,
 `addPgnGames`, `GamesList`, `PuzzleList`, `PuzzleActions`, `PuzzleFilters`), the
 card
 (`PuzzlePane`, `SourceGamePane`, `BookPane`), the owners (`GameBook`,
-`TacticsSet`, `PuzzleTrainer`, `SourceGames`, `MyGames`, `GamesDownload`,
-`PgnFiles`, `SetAdditions`) and the copy (`book_words.dart`,
+`TacticsSet`, `PuzzleTrainer`, `SourceGames`, `MyGames`, the usernames'
+`MyAccounts`, `GamesDownload`, `PgnFiles`, `SetAdditions`), the engine's pass
+over one game (`engine_pass.dart`) and the copy (`book_words.dart`,
 `my_games_words.dart`). `MyGamesView` (`lib/app/my_games_view.dart`) composes
 them, `MyGamesRequests` (`lib/app/my_games_requests.dart`) holds which part is
 up and the ways between the games and the puzzles, `PuzzleInView`

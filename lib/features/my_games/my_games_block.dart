@@ -68,7 +68,7 @@ class MyGamesBlock extends StatelessWidget {
               },
             ),
           ),
-          if (games.accountProblem case final problem?)
+          if (games.accounts.problem case final problem?)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: Space.m),
               child: ProblemLine(problem),
@@ -102,7 +102,7 @@ class MyGamesBlock extends StatelessWidget {
           children: [
             _action(
               primary: primary,
-              onPressed: games.savingAccounts
+              onPressed: games.accounts.saving
                   ? null
                   : () => unawaited(editAccounts(context, games)),
               label: 'Add accounts',
@@ -248,7 +248,7 @@ class GetGamesButton extends StatelessWidget {
       run: pausing ? null : games.pause,
     );
   }
-  final start = games.savingAccounts ? null : () => unawaited(games.start());
+  final start = games.busy ? null : () => unawaited(games.start());
   if (games.queued > 0) {
     return (
       label: 'Resume',
@@ -280,7 +280,7 @@ class _AddPgn extends StatelessWidget {
     message: 'Add your games from a PGN file, such as a tournament’s',
     child: _action(
       primary: false,
-      onPressed: games.running || games.savingAccounts
+      onPressed: games.busy
           ? null
           : () => unawaited(addPgnGames(context, games)),
       label: 'Add PGN',
@@ -310,7 +310,8 @@ Future<void> editAccounts(BuildContext context, MyGames games) async {
   if (!context.mounted) return;
   final chosen = await showDialog<_Chosen>(
     context: context,
-    builder: (_) => _AccountsDialog(accounts: games.accounts, files: files),
+    builder: (_) =>
+        _AccountsDialog(accounts: games.accounts.bySite, files: files),
   );
   if (chosen == null) return;
   await games.saveUsernames(

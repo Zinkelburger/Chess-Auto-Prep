@@ -135,6 +135,29 @@ void main() {
   );
 
   test(
+    'a result that could not be written is no longer said once one is',
+    () => sitting((async) {
+      final text = setText();
+      w.store.documents[tacticsRef] = Opened(
+        text,
+        scriptedRevision(text),
+        readOnly: 'The file is read-only.',
+      );
+      begin(async);
+      w.trainer.play('d7d5');
+      expect(w.trainer.up!.saveProblem, 'The file is read-only.');
+      w.store.documents[tacticsRef] = Opened(text, scriptedRevision(text));
+      unawaited(w.session.reloadFromDisk());
+      async.flushMicrotasks();
+      expect(w.trainer.up!.saveProblem, isNotNull);
+      w.trainer.rate(3);
+      expect(w.trainer.up!.saveProblem, isNull);
+      async.elapse(Duration.zero);
+      expect(gameOnDisk(1), contains('[StarRating "3"]'));
+    }),
+  );
+
+  test(
     'right moves walk the answer with the reply in between; solving '
     'shows it all and a solve after a miss stays a miss',
     () => sitting((async) {

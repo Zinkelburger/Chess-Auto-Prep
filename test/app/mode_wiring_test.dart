@@ -42,7 +42,7 @@ void main() {
       await w.library.refresh();
       final book = w.parts.training.book..watch();
       addTearDown(book.unwatch);
-      await w.parts.training.myGames.load();
+      await w.parts.training.myGames.accounts.load();
       await pumpEventQueue();
       treeChanges = 0;
       w.parts.workspace.myGamesTree.addListener(() => treeChanges++);
@@ -55,7 +55,7 @@ void main() {
         'read anew', () async {
       await start();
       final before = reads();
-      await w.parts.training.myGames.load();
+      await w.parts.training.myGames.accounts.load();
       await pumpEventQueue();
       expect(reads(), before + 2, reason: 'the load, then the book');
       expect(treeChanges, greaterThan(0));

@@ -114,7 +114,7 @@ class _GamesListState extends State<GamesList> {
   List<Widget> _top() {
     final games = widget.games;
     // Games from a PGN say nothing of their speed.
-    final timed = GameSite.online.any(games.accounts.containsKey);
+    final timed = GameSite.online.any(games.accounts.bySite.containsKey);
     final filter = ColumnButton(
       icon: AppIcons.filter,
       tooltip: 'Time controls',
