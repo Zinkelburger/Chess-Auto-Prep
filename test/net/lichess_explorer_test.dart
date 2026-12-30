@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:chess_auto_prep/chess/explorer_choice.dart';
 import 'package:chess_auto_prep/chess/fen.dart';
 import 'package:chess_auto_prep/net/lichess_explorer.dart';
 import 'package:chess_auto_prep/net/lichess_http.dart';
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -222,6 +224,62 @@ void main() {
     final next = await stub.api.fetch(_masters) as ExplorerNotFetched;
     expect(next.problem, ExplorerProblem.rateLimited);
     expect(stub.asked, hasLength(1));
+  });
+
+  group('asked for together', () {
+    /// The explorer on [async]'s time, and when each request went out.
+    (LichessExplorerApi, List<Duration>) timed(
+      FakeAsync async,
+      http.Response Function(http.Request) answer,
+    ) {
+      final sent = <Duration>[];
+      final clock = async.getClock(DateTime(2026, 9, 22, 12));
+      final api = LichessExplorerApi(
+        MockClient((request) async {
+          sent.add(async.elapsed);
+          return answer(request);
+        }),
+        token: () async => null,
+        now: clock.now,
+      );
+      return (api, sent);
+    }
+
+    test('requests still go out a gap apart', () {
+      fakeAsync((async) {
+        final (api, sent) = timed(
+          async,
+          (_) => http.Response(jsonEncode(_answer), 200),
+        );
+        unawaited(api.fetch(_masters));
+        async.elapse(const Duration(milliseconds: 40));
+        unawaited(api.fetch(_lichess));
+        unawaited(api.fetch(_masters));
+        unawaited(api.gamePgn('abcd1234', masters: true));
+        async.elapse(const Duration(seconds: 1));
+        expect(sent.map((at) => at.inMilliseconds), [0, 100, 200, 300]);
+      });
+    });
+
+    test('a 429 to one keeps the ones behind it from going out', () {
+      fakeAsync((async) {
+        final (api, sent) = timed(async, (_) => http.Response('', 429));
+        final answers = <ExplorerFetch>[];
+        String? pgn = 'pending';
+        unawaited(api.fetch(_masters).then(answers.add));
+        unawaited(api.fetch(_lichess).then(answers.add));
+        unawaited(
+          api.gamePgn('abcd1234', masters: true).then((text) => pgn = text),
+        );
+        async.elapse(const Duration(seconds: 1));
+        expect(sent, hasLength(1));
+        expect(answers.map((a) => (a as ExplorerNotFetched).problem), [
+          ExplorerProblem.rateLimited,
+          ExplorerProblem.rateLimited,
+        ]);
+        expect(pgn, isNull);
+      });
+    });
   });
 
   test('a game with a byte that is not UTF-8 still comes back', () async {

@@ -110,6 +110,9 @@ final class LichessExplorerApi implements LichessExplorer {
   final Future<void> Function(Duration) _wait;
 
   DateTime? _lastRequest;
+
+  /// The turn of the request asked for last; the next one's comes after it.
+  Future<void> _turns = Future.value();
   DateTime? _shutUntil;
   Duration _backoff = explorerBackoff;
 
@@ -120,7 +123,9 @@ final class LichessExplorerApi implements LichessExplorer {
     if (_shut) return const ExplorerNotFetched(ExplorerProblem.rateLimited);
     final response = await _get(_url(query), 'ask the explorer');
     if (response == null) {
-      return const ExplorerNotFetched(ExplorerProblem.unreachable);
+      return ExplorerNotFetched(
+        _shut ? ExplorerProblem.rateLimited : ExplorerProblem.unreachable,
+      );
     }
     if (response.statusCode == 429) {
       _shutTheDoor();
@@ -199,11 +204,12 @@ final class LichessExplorerApi implements LichessExplorer {
 
   /// One request, [explorerAttempts] times over when it throws, never
   /// sooner than [explorerMinimumGap] after the last. Null when every
-  /// attempt threw.
+  /// attempt threw, or the door was shut before one could go out.
   Future<http.Response?> _get(Uri url, String action, {String? accept}) async {
     final headers = lichessHeaders(token: await _token(), accept: accept);
     for (var attempt = 1; attempt <= explorerAttempts; attempt++) {
-      await _keepTheGap();
+      await (_turns = _turns.then((_) => _keepTheGap()));
+      if (_shut) return null;
       try {
         return await _client
             .get(url, headers: headers)
@@ -215,6 +221,8 @@ final class LichessExplorerApi implements LichessExplorer {
     return null;
   }
 
+  /// Waits until a request may go out. In turn: two waiting at once would
+  /// count from the same last request and go out together.
   Future<void> _keepTheGap() async {
     final last = _lastRequest;
     if (last != null) {

@@ -535,6 +535,22 @@ void main() {
     await broken.revoke('lip_old');
   });
 
+  test('revoking reads the answer to its end, so the connection is free '
+      'again', () async {
+    var read = false;
+    Stream<List<int>> body() async* {
+      yield utf8.encode('{}');
+      read = true;
+    }
+
+    final login = LichessLoginApi(
+      MockClient.streaming((_, _) async => http.StreamedResponse(body(), 200)),
+      openBrowser: (_) async => true,
+    );
+    await login.revoke('lip_old');
+    expect(read, isTrue);
+  });
+
   test('a browser that cannot be opened at all is said so', () async {
     final login = LichessLoginApi(
       lichess(),

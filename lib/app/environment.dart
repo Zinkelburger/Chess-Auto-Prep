@@ -3,7 +3,6 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/services.dart';
-import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 
 import '../chess/bughouse/hivemind_options.dart';
@@ -19,6 +18,7 @@ import '../engines/stockfish_install.dart';
 import '../engines/tournament_launch.dart';
 import '../features/settings/app_updates.dart';
 import '../features/tournaments/game_runner.dart';
+import '../net/http_client.dart';
 import '../net/lichess_explorer.dart';
 import '../net/lichess_login.dart';
 import '../net/lichess_studies.dart';
@@ -191,7 +191,7 @@ final class AppEnvironment {
     required Directory support,
     Directory? cache,
   }) {
-    final client = http.Client();
+    final client = appHttpClient();
     final engines = EngineSupervisor();
     final gpuBundle = gpuBundleHere();
     final gpu = gpuBundle == null

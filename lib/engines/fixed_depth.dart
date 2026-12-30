@@ -139,7 +139,8 @@ Future<List<({String uci, int cp})>?> fixedDepthLines(
 
 /// A score as the search's packed centipawns: a mate in N is ±(10000 − N)
 /// for the side giving it, which is how the old builder and the C builder
-/// write one, and what [expectedScore] saturates on.
+/// write one, and what [expectedScore] saturates on. N is in moves; the
+/// remote scores (`net/search_evaluator.dart`) count plies.
 Eval packedCp(Score score) => switch (score) {
   Centipawns(:final value) => Eval(value),
   MateIn(:final moves, :final mating) => Eval(

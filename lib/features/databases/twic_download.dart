@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 
 import '../../diagnostics/log.dart';
+import '../../net/http_client.dart';
 import '../../storage/master_games_import.dart';
 import '../../storage/pending_writes.dart';
 
@@ -15,7 +16,7 @@ import '../../storage/pending_writes.dart';
 /// run only.
 class TwicDownload extends ChangeNotifier {
   TwicDownload(this.path, {http.Client Function()? client, this.pendingWrites})
-    : _client = client ?? http.Client.new;
+    : _client = client ?? appHttpClient;
 
   final String path;
   final http.Client Function() _client;

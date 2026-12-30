@@ -116,6 +116,8 @@ Eval? lichessScore(
   if (cp is int && cp.abs() < mateSaturationCp) {
     value = cp;
   } else if (mate is int && mate != 0 && mate.abs() < 500) {
+    // In plies, as ChessDB counts; an engine's mate is in moves (`packedCp`).
+    // Every mate is worth the same to the search, so the two may mix.
     value = mate.sign * (mateBaseCp - mate.abs() * 2);
   } else {
     return null;

@@ -402,7 +402,11 @@ final class LichessLoginApi implements LichessLogin {
     try {
       final request = http.Request('DELETE', Uri.parse(_tokenUrl))
         ..headers.addAll(lichessHeaders(token: token));
-      await _client.send(request).timeout(_requestTimeout);
+      // Read to its end, or its connection is never free again.
+      await _client
+          .send(request)
+          .then(http.Response.fromStream)
+          .timeout(_requestTimeout);
     } on Object catch (error) {
       log.w('revoke the Lichess token', error.runtimeType);
     }
