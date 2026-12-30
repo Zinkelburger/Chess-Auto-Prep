@@ -120,10 +120,13 @@ class _EditStripState extends State<EditStrip> with ListeningState<EditStrip> {
   }
 
   Future<void> _reload() async {
-    final result = await widget.session.reloadFromDisk();
+    final session = widget.session;
+    final result = await session.reloadFromDisk();
     if (!mounted) return;
+    final noteWaits = session.refusedNoteAt(session.cursor.value) != null;
     setState(
       () => _notice = switch (result) {
+        OpenOvertaken() when noteWaits => reloadWaits,
         DocumentOpened() || OpenOvertaken() => null,
         OpenFailed(:final reason) => reason,
       },
@@ -193,7 +196,8 @@ class _EditStripState extends State<EditStrip> with ListeningState<EditStrip> {
             children: [
               ..._saveTrouble(state),
               if (refusal != null) _Notice(_refusalNotice(refusal)),
-              if (_notice case final notice?) _Notice(notice),
+              if (_notice case final notice? when notice != _problem(state))
+                _Notice(notice),
               if (held) _heldRow(),
               if (editing) ...[
                 if (trouble || held) const SizedBox(height: Space.s),
@@ -218,7 +222,7 @@ class _EditStripState extends State<EditStrip> with ListeningState<EditStrip> {
   List<Widget> _saveTrouble(SaveState state) => [
     if (_problem(state) case final problem?)
       _Answer(
-        words: _Problem(problem, lost: state is! DocumentFollowing),
+        words: _Problem(problem, lost: !_nothingTyped(state)),
         buttons: [
           if (state is SaveFailed)
             OutlinedButton(
@@ -231,9 +235,9 @@ class _EditStripState extends State<EditStrip> with ListeningState<EditStrip> {
       _WaysOut(
         reload: reload,
         onReload: _reload,
-        // The chapter on screen predates its file; a copy of it
+        // The chapter on screen may predate its file; a copy of it
         // could hold lines the file no longer has.
-        onSaveCopy: state is DocumentFollowing ? null : _saveCopy,
+        onSaveCopy: _nothingTyped(state) ? null : _saveCopy,
       ),
   ];
 
@@ -345,6 +349,11 @@ class _Answer extends StatelessWidget {
   );
 }
 
+/// Whether no typed words are at stake in [state]: the chapter may only be
+/// behind its file, and reading it again is the way on.
+bool _nothingTyped(SaveState state) =>
+    state is DocumentFollowing || state is RetryRefused;
+
 bool _trouble(SaveState state) =>
     state is SaveFailed ||
     state is SaveConflict ||
@@ -401,6 +410,12 @@ class _MoveNote extends StatelessWidget {
   );
 }
 
+/// Why Reload did nothing: the words in the note's box have nowhere to go
+/// until the chapter is read again, and only their move keeps them.
+const reloadWaits =
+    'Not reloaded: the note you typed is not saved. Go to another move, then '
+    'press Reload. The note is kept.';
+
 /// What the screen tells the user about an edit that did not happen.
 String _refusalNotice(EditRefused refusal) => switch (refusal) {
   NotEditable(:final detail) =>
@@ -424,6 +439,7 @@ String _refusalNotice(EditRefused refusal) => switch (refusal) {
 /// not said. A file that opened to read has its reason in the refusal.
 String? _problem(SaveState state) => switch (state) {
   Saved() || Saving() || Unsaved() || DocumentReadOnly() => null,
+  RetryRefused(:final reason) => reason,
   SaveFailed(:final detail) => failedWithDetail('Could not save.', detail),
   SaveConflict() => 'The file changed on disk',
   SaveStopped() =>
@@ -470,7 +486,7 @@ class _Problem extends StatelessWidget {
 /// no words: reading it again is the way on.
 String? _waysOut(SaveState state) => switch (state) {
   SaveConflict() || SaveStopped() => 'Reload and lose the words on screen',
-  DocumentReadOnly() || DocumentFollowing() => 'Reload',
+  DocumentReadOnly() || DocumentFollowing() || RetryRefused() => 'Reload',
   _ => null,
 };
 

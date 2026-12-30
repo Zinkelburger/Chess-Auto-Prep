@@ -516,6 +516,32 @@ void main() {
     }
   });
 
+  test('a section rename told to leave what it cannot read does so, and '
+      'renames the rest', () {
+    final value = fixture();
+    selectors(value).insert(0, {'path': '../Up.pgn', 'section': 'A'});
+    books(value).insert(0, 'not a book');
+    final text = jsonEncode(value);
+    expect(() => rename(text), throwsFormatException);
+    final errors = <FormatException>[];
+    String? leniently(String? text) => renameBookReferences(
+      text,
+      repertoireRoot: root,
+      changes: const [change],
+      unreadable: errors.add,
+    );
+    final expected = decoded(text);
+    final event = books(expected)[1] as Map<String, Object?>;
+    final entry = (event['chapters'] as List<Object?>)[1];
+    (entry as Map<String, Object?>)['section'] = 'B';
+    expect(decoded(leniently(text)!), expected);
+    expect(errors, hasLength(1));
+    for (final unknown in ['not json', '{"version":2,"books":[]}']) {
+      expect(leniently(unknown), unknown);
+    }
+    expect(errors, hasLength(3));
+  });
+
   test('a name with a backslash is never a selector', () {
     expect(bookPath('/r', r'/r/Sicilian\Najdorf'), isNull);
     expect(bookPath('/r', r'/r/Folder/a\b.pgn'), isNull);
@@ -613,6 +639,48 @@ void main() {
       expect(books(written), hasLength(3));
       expect((books(written).last as Map)['repertoires'], ['Moved']);
       expect(firstBook(written)['repertoires'], ['Moved']);
+    });
+
+    test('a section rename planned beside an entry this build refuses still '
+        'follows into books changed since', () async {
+      final value = fixture();
+      selectors(value).add({'path': '../Up.pgn', 'section': 'A'});
+      books(value).add('not a book');
+      final before = jsonEncode(value);
+      final after = renameBookReferences(
+        before,
+        repertoireRoot: root,
+        changes: const [change],
+        unreadable: (_) {},
+      );
+      firstBook(value)['name'] = 'Changed since';
+      File(path).writeAsStringSync(jsonEncode(value));
+      await RenamedSections(
+        path,
+        before: before,
+        after: after,
+        repertoireRoot: root,
+        synchronize: (_) async {},
+      ).follow();
+      selector(value)['section'] = 'B';
+      expect(decoded(File(path).readAsStringSync()), value);
+    });
+
+    test('a section rename leaves books that are no books document, and says '
+        'it did not follow', () async {
+      final before = jsonEncode(fixture());
+      File(path).writeAsStringSync('damaged');
+      await expectLater(
+        RenamedSections(
+          path,
+          before: before,
+          after: rename(before),
+          repertoireRoot: root,
+          synchronize: (_) async {},
+        ).follow(),
+        throwsA(isA<NotFollowed>()),
+      );
+      expect(File(path).readAsStringSync(), 'damaged');
     });
 
     test('a section rename finds no books.json it never saw and does not '

@@ -209,7 +209,8 @@ void main() {
       expect(await session.undo(), isA<UndoRefused>());
       expect(await File(original.path).readAsString(), renamed);
       expect(await bookFile.readAsString(), external);
-      expect(saver.settled, isFalse);
+      // Refused with nothing written: the chapter is as saved as it was.
+      expect(saver.settled, isTrue);
     },
   );
 

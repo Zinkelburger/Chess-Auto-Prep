@@ -4,6 +4,7 @@ import 'package:chess_auto_prep/storage/edit_scope.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart' as store;
 import 'package:chess_auto_prep/storage/reference_change.dart';
 import 'package:chess_auto_prep/workspace/document/document_saver.dart';
+import 'package:chess_auto_prep/workspace/document/save_state.dart';
 import 'package:chess_auto_prep/workspace/document/session_results.dart';
 import 'package:chess_auto_prep/workspace/reading/edit_strip.dart';
 import 'package:flutter/material.dart';
@@ -182,6 +183,111 @@ void main() {
     acknowledgeRetry();
     await fixture.session.retrySave();
     expect(fixture.saver.settled, isTrue);
+  });
+
+  for (final why in store.RestoreProblem.values) {
+    testWidgets('an unknown undo then refused as ${why.name} says so once and '
+        'offers Reload, after which edits go in again', (tester) async {
+      await tester.runAsync(failAfterPublication);
+      final editing = ValueNotifier(false);
+      addTearDown(editing.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: EditStrip(
+              session: fixture.session,
+              saver: fixture.saver,
+              editing: editing,
+            ),
+          ),
+        ),
+      );
+      final refused = store.RestoreRefused('refused', why: why);
+      final reason = find.text(undoRefusal(why).reason!);
+      fixture.store.saves.add(refused);
+      await tester.tap(find.text('Retry save'));
+      await tester.pumpAndSettle();
+      expect(reason, findsOneWidget);
+      // Undo asked for by hand is refused the same way, and said once.
+      fixture.store.saves.add(refused);
+      await tester.runAsync(fixture.session.undo);
+      await tester.pumpAndSettle();
+      expect(reason, findsOneWidget);
+      expect(fixture.saver.takesWords, isFalse);
+      expect(find.text('Retry save'), findsOneWidget);
+      await tester.tap(find.text('Reload'));
+      await tester.runAsync(pumpEventQueue);
+      await tester.pumpAndSettle();
+      expect(reason, findsNothing);
+      expect(fixture.saver.settled, isTrue);
+      await tester.runAsync(() async {
+        fixture.session.setComment(move, 'After the reload');
+        await fixture.saver.flush();
+      });
+      expect(fixture.onDisk, contains('After the reload'));
+    });
+  }
+
+  testWidgets('Reload with a refused note in its box says why it waited, and '
+      'works from another move', (tester) async {
+    await tester.runAsync(failAfterPublication);
+    final editing = ValueNotifier(true);
+    addTearDown(editing.dispose);
+    fixture.session.cursor.goTo(move);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: EditStrip(
+            session: fixture.session,
+            saver: fixture.saver,
+            editing: editing,
+          ),
+        ),
+      ),
+    );
+    fixture.store.saves.add(const store.RestoreRefused('refused'));
+    await tester.tap(find.text('Retry save'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Newer');
+    await tester.tap(find.text('Reload'));
+    await tester.runAsync(pumpEventQueue);
+    await tester.pumpAndSettle();
+    expect(find.text(reloadWaits), findsOneWidget);
+    expect(find.text('Newer'), findsOneWidget);
+    expect(fixture.saver.settled, isFalse);
+
+    fixture.session.cursor.goTo(const NodePath.root());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Reload'));
+    await tester.runAsync(pumpEventQueue);
+    await tester.pumpAndSettle();
+    expect(find.text(reloadWaits), findsNothing);
+    expect(fixture.saver.settled, isTrue);
+    expect(fixture.session.refusedNoteAt(move)?.text, 'Newer');
+  });
+
+  test('words typed while the retry of an ordinary undo is refused go to the '
+      'file', () async {
+    final ordinary = await openSession(blackChapter);
+    addTearDown(ordinary.dispose);
+    ordinary.session.setComment(move, 'Changed');
+    await ordinary.saver.flush();
+    ordinary.store.saves
+      ..add(const store.IoFailure('disk busy'))
+      ..add(const store.RestoreRefused('refused'))
+      ..add(const store.RestoreRefused('refused'));
+    await ordinary.session.undo();
+    await ordinary.session.retrySave();
+    expect(ordinary.saver.state, isA<RetryRefused>());
+    ordinary.store.hold = true;
+    final retrying = ordinary.session.retrySave();
+    await pumpEventQueue();
+    ordinary.session.setComment(move, 'Newer');
+    ordinary.store.hold = false;
+    ordinary.store.releaseAll();
+    await retrying;
+    expect(ordinary.saver.settled, isTrue);
+    expect(ordinary.onDisk, contains('Newer'));
   });
 
   test('a clean refused compound undo releases its edit gate', () async {

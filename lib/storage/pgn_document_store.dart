@@ -370,6 +370,12 @@ final class Conflict implements SaveResult, MoveResult, DeleteResult {
   final Revision? current;
 }
 
+/// The second file of a pair is not the revision the caller read, or is
+/// gone. The first, the one the caller has up, is as it was read.
+final class OtherConflict extends Conflict {
+  const OtherConflict(super.current);
+}
+
 /// A save that did not put the words on disk, for a reason that is not
 /// somebody else writing the file first. The draft is still the user's and
 /// the document is not saved.
@@ -390,11 +396,31 @@ final class SaveRefused extends SaveDidNotLand {
   const SaveRefused(super.detail);
 }
 
-/// The save said it was putting a kept version back and the bytes are not
-/// one: nothing this store ever recorded for this document hashes to them.
-/// The file and its versions are as they were.
+/// The save was to put a kept version back, and nothing was written, for the
+/// reason [why] gives. The file and its versions are as they were.
 final class RestoreRefused extends SaveDidNotLand {
-  const RestoreRefused(super.detail);
+  const RestoreRefused(super.detail, {this.why = RestoreProblem.notKept});
+
+  final RestoreProblem why;
+}
+
+/// Why a version was not put back.
+enum RestoreProblem {
+  /// The bytes are no version of this document: nothing this store ever
+  /// recorded for it hashes to them.
+  notKept,
+
+  /// The books changed since the section rename that would be taken back.
+  booksChanged,
+
+  /// The training files changed since the line move that would be taken back.
+  trainingChanged,
+
+  /// The other file of that line move changed, or is gone.
+  otherFileChanged,
+
+  /// The disk would not read or write something now; another try may do.
+  notNow,
 }
 
 /// The file is not one this app may write at all, whatever it was asked to

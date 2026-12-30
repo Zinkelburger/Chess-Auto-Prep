@@ -14,7 +14,7 @@ import 'document_session.dart';
 /// from `chess/pgn/` handed to [DocumentSession.apply],
 /// and a method that only passes a call on is a layer the session does not
 /// need. A study's chapter operations are the same shape, in
-/// `features/study/study_commands.dart`. Each answers what [DocumentSession.apply]
+/// `features/study/study_chapter_commands.dart`. Each answers what [DocumentSession.apply]
 /// does: why the edit did not happen, or null when it did or had nothing to
 /// change.
 

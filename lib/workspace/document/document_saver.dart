@@ -343,6 +343,11 @@ final class DocumentSaver extends ChangeNotifier {
       return;
     }
     if (!uncertain) _barrier = null;
+    if (result is store.OtherConflict) {
+      // The other file changed, not this one, and neither was written.
+      _set(const Saved());
+      return;
+    }
     _adopt(result, _target!.ref, scope);
   }
 
@@ -667,8 +672,13 @@ final class DocumentSaver extends ChangeNotifier {
       _barrier = null;
       _failedStep = null;
     }
+    // Words typed over a failed step give it up, and its failure with it:
+    // gone back to, that would keep them from the file.
+    final rests = wasUncertain && _failedStep == null && resting is SaveFailed
+        ? const Saved()
+        : resting;
     if (_outOfDate(result, target)) {
-      _set(resting);
+      _set(rests);
       await _write();
       return const UndoRefused();
     }
@@ -676,7 +686,7 @@ final class DocumentSaver extends ChangeNotifier {
       await _typedOver(write, result);
       return const UndoRefused();
     }
-    final outcome = _stepped(result, write, resting);
+    final outcome = _stepped(result, write, rests);
     await _write();
     return outcome;
   }
@@ -737,10 +747,17 @@ final class DocumentSaver extends ChangeNotifier {
       case store.SaveRefused():
         _set(const SaveStopped());
         return const UndoRefused();
-      case store.RestoreRefused(:final detail):
+      case store.RestoreRefused(:final detail, :final why):
         log.w('${write.step.name} ${ref.path}', detail);
-        _set(resting);
-        return undoNotKept;
+        final refusal = undoRefusal(why);
+        // A refused retry of an unknown outcome proves nothing about it, so
+        // that step still holds edits back, and reading the file is a way on.
+        _set(
+          _failedStep == null
+              ? resting
+              : RetryRefused(refusal.reason ?? detail, detail),
+        );
+        return refusal;
       case store.NotWritable(:final detail):
         _stopWriting(DocumentReadOnly(detail));
         return const UndoRefused();

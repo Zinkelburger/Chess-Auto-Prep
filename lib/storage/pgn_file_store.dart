@@ -366,10 +366,15 @@ final class PgnFileStore implements PgnDocumentStore {
     if (retried != null) return retried;
     // Prepare and validate both scopes before preserving either preimage.
     final inputs = <_PairInput>[];
-    for (final edit in edits) {
-      if (await _preparePairEdit(edit, inputs) case final failed?) {
-        return failed;
-      }
+    if (await _preparePairEdit(primary, inputs) case final failed?) {
+      return failed;
+    }
+    if (await _preparePairEdit(secondary, inputs) case final failed?) {
+      return _otherNotReady(
+        secondary.ref,
+        failed,
+        undoing: restoredTraining != null,
+      );
     }
     final List<CompoundTraining> training;
     try {
@@ -397,8 +402,29 @@ final class PgnFileStore implements PgnDocumentStore {
       command,
       beforeRevision: inputs.first.found.revision,
       secondaryRef: secondary.ref,
+      undoing: restoredTraining != null,
     );
   }
+
+  /// What [failed], the answer about [other], the second file of a pair,
+  /// comes to for the first: that one is as it was read, and nothing is
+  /// written.
+  SaveResult _otherNotReady(
+    DocumentRef other,
+    SaveResult failed, {
+    required bool undoing,
+  }) => switch (failed) {
+    Conflict() when undoing => RestoreRefused(
+      '${other.path} changed since the lines were moved',
+      why: RestoreProblem.otherFileChanged,
+    ),
+    Conflict(:final current) => OtherConflict(current),
+    IoFailure(:final detail) when undoing => RestoreRefused(
+      detail,
+      why: RestoreProblem.notNow,
+    ),
+    _ => failed,
+  };
 
   /// The training rows that go with the lines [primary] moves into
   /// [secondary]; a FormatException says why they cannot.
@@ -726,6 +752,8 @@ final class PgnFileStore implements PgnDocumentStore {
             beforeBooks,
             repertoireRoot: p.join(documents.path, 'repertoires'),
             changes: scope.references!.changes,
+            unreadable: (error) =>
+                log.w('leave the unreadable books.json as it is', error),
           );
     final command = CompoundCommit(
       id: _compoundId(scope)!,
@@ -735,13 +763,20 @@ final class PgnFileStore implements PgnDocumentStore {
       booksBefore: beforeBooks,
       booksAfter: afterBooks,
     );
-    return _committed(command, beforeRevision: beforeRevision);
+    return _committed(
+      command,
+      beforeRevision: beforeRevision,
+      undoing: inverse != null,
+    );
   }
 
-  /// Commits [command] and answers what it came to as a save.
+  /// Commits [command] and answers what it came to as a save. One refused
+  /// wrote nothing: taking an edit back ([undoing]) then says why and is over,
+  /// while a new edit keeps its words for another try.
   Future<SaveResult> _committed(
     CompoundCommit command, {
     required Revision beforeRevision,
+    required bool undoing,
     DocumentRef? secondaryRef,
   }) async {
     switch (await recovery.compounds.commit(command)) {
@@ -763,7 +798,17 @@ final class PgnFileStore implements PgnDocumentStore {
         return IoFailure(detail);
       case Refused(:final reason):
         log.w('save ${command.documentPath}', reason.detail);
-        return IoFailure(reason.detail);
+        if (!undoing) return IoFailure(reason.detail);
+        return RestoreRefused(
+          reason.detail,
+          why: switch (reason) {
+            Stale(reference: true) =>
+              command.secondary == null
+                  ? RestoreProblem.booksChanged
+                  : RestoreProblem.trainingChanged,
+            _ => RestoreProblem.notNow,
+          },
+        );
     }
   }
 

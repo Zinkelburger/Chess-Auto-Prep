@@ -268,6 +268,11 @@ void main() {
           target,
           operationId: 'stale',
         );
+        // Which of the two changed is part of the answer.
+        expect(
+          result,
+          second ? isA<OtherConflict>() : isNot(isA<OtherConflict>()),
+        );
         expect(result, isA<Conflict>());
         expect(
           await File((second ? source : target).ref.path).readAsString(),
@@ -323,7 +328,14 @@ void main() {
       expected: saved.receipt.committed,
       scope: RestoredVersion(inverse: saved.receipt.compound),
     );
-    expect(result, isNot(isA<Saved>()));
+    expect(
+      result,
+      isA<RestoreRefused>().having(
+        (r) => r.why,
+        'why',
+        RestoreProblem.otherFileChanged,
+      ),
+    );
     expect(await File(source.ref.path).readAsString(), after);
     expect(await File(target.ref.path).readAsString(), oneGame('1. c4'));
   });

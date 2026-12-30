@@ -383,7 +383,14 @@ old-to-new mapping that books and training follow; copy makes a new document;
 delete moves the file into the repertoire's quarantine and restore brings it
 and its references back. Undo and redo of a draft change only the draft; over
 the file each is a new guarded operation, refused when a participant changed
-since. A new edit drops what could be redone. Undo
+since (`RestoreRefused`): nothing is written, the player is told which one, and
+the chapter takes edits as before. An `IoFailure` of a step naming two files
+keeps edits out until a retry settles it: its outcome is unknown, or a lock, a
+read or keeping the replaced version failed before anything was written. A
+retry of one that is refused proves nothing about the first try, so edits stay
+out; the strip says why and offers `Reload` (`RetryRefused`). A section rename
+goes on without books it cannot read, leaving them as they are, as a file move
+does. A new edit drops what could be redone. Undo
 history is built from store receipts (before-content and committed revision),
 never from controller memory; a failed or uncertain step never pops history.
 A document tab put aside keeps its receipts and gives them back to the saver

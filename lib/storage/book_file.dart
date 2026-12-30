@@ -64,10 +64,26 @@ final class BookFile implements BookStore {
 
   /// Exact optimistic read set, including unknown JSON fields. The document
   /// adapter captures this before waiting for its compound commit locks.
+  ///
+  /// A file that is no list of books is answered as it holds now, and one
+  /// that is not even text as null ([readBooksText]): a rename leaves both
+  /// as they are, so neither stops it.
   Future<String?> expectedText() async {
-    if (!_read) await snapshot();
-    return _baseline;
+    if (!_read && !_undecodable) {
+      try {
+        await snapshot();
+      } on FormatException {
+        // [_undecodable] says so from here on.
+      }
+    }
+    if (!_undecodable) return _baseline;
+    return _recovery.run(
+      () => withDirectoryLock(_support, () => readBooksText(_path)),
+    );
   }
+
+  /// Whether the newest read found a file that is no list of books.
+  bool _undecodable = false;
 
   String? _baseline;
   String? _attempted;
@@ -81,17 +97,27 @@ final class BookFile implements BookStore {
   Future<BookSnapshot> snapshot() async {
     final revision = ++_revision;
     _checkRoots();
-    final observed = await _recovery.run(
-      () => withDirectoryLock(_support, _observe),
-    );
-    final text = observed.text;
-    final value = text == null ? BookList.empty : BookList.decode(_json(text));
+    final ({String? text, BookSource source}) observed;
+    final BookList value;
+    try {
+      observed = await _recovery.run(
+        () => withDirectoryLock(_support, _observe),
+      );
+      value = switch (observed.text) {
+        final text? => BookList.decode(_json(text)),
+        null => BookList.empty,
+      };
+    } on FormatException {
+      if (revision == _revision) _undecodable = true;
+      rethrow;
+    }
     // A late read must not rebase an already admitted writer onto another
     // process's change. The returned value/proof remain paired regardless.
     if (revision == _revision) {
-      _baseline = text;
+      _baseline = observed.text;
       _attempted = null;
       _read = true;
+      _undecodable = false;
     }
     return BookSnapshot(value: value, source: observed.source);
   }
@@ -142,6 +168,7 @@ final class BookFile implements BookStore {
         }
         _baseline = next;
         _attempted = null;
+        _undecodable = false;
         _revision++;
         return BookSnapshot(value: value, source: _source(installed));
       });

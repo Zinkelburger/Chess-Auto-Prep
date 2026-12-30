@@ -10,6 +10,7 @@ library;
 import '../../chess/pgn/chapter.dart';
 import '../../chess/pgn/comment_edits.dart';
 import '../../storage/document_ref.dart';
+import '../../storage/pgn_document_store.dart' show RestoreProblem;
 
 /// What an edit the user makes by hand does to a file: a move played, a note
 /// or a glyph, a drawing, moves deleted or put in another order, the side,
@@ -127,11 +128,24 @@ final class UndoRefused extends UndoResult {
   final String? reason;
 }
 
-/// An undo asked for a version this store never kept. The file was not
+/// An undo or a redo the store refused, for the reason [why]. No file was
 /// touched, so the document is no less saved than it was.
-const undoNotKept = UndoRefused(
-  'Could not go back: that version is not among the ones kept for this file.',
-);
+UndoRefused undoRefusal(RestoreProblem why) => UndoRefused(switch (why) {
+  RestoreProblem.notKept =>
+    'Could not go back: that version is not among the ones kept for this '
+        'file.',
+  RestoreProblem.booksChanged =>
+    'Could not do that: your books have changed since the rename.',
+  RestoreProblem.trainingChanged =>
+    'Could not do that: training progress has changed since the lines were '
+        'moved.',
+  RestoreProblem.otherFileChanged =>
+    'Could not do that: the other chapter has changed since the lines were '
+        'moved.',
+  RestoreProblem.notNow =>
+    'Could not do that just now: a file could not be read or written. Try '
+        'again.',
+});
 
 /// Nothing goes back while the chapter on screen is behind its file: the
 /// versions kept for it are older than what the file now holds.

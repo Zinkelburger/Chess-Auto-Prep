@@ -323,10 +323,12 @@ final class CompoundWrites {
       if (file.before != null) _utf8(file.before!);
       if (file.after != null) _utf8(file.after!);
     }
+    // Books an edit leaves as they are may hold anything at all.
+    if (command.booksBefore == command.booksAfter) return;
     for (final books in [command.booksBefore, command.booksAfter]) {
       if (books == null) continue;
       _utf8(books);
-      if (jsonDecode(books) is! Map<String, Object?>) {
+      if (jsonDecode(unmarked(books)) is! Map<String, Object?>) {
         throw const RecoveryRequired('A book snapshot is not a JSON object.');
       }
     }

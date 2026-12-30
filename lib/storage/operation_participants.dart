@@ -136,9 +136,13 @@ sealed class Refusal {
 
 /// A participant is not what the operation was planned from.
 final class Stale extends Refusal {
-  const Stale(this.detail);
+  const Stale(this.detail, {this.reference = false});
   @override
   final String detail;
+
+  /// Whether it is one that would have followed ([Reference]) rather than a
+  /// [Pivot].
+  final bool reference;
 }
 
 /// The id names another change.
@@ -148,7 +152,8 @@ final class IdInUse extends Refusal {
   String get detail => 'This operation id belongs to another change.';
 }
 
-/// The record could not be written, or something before it failed.
+/// The record could not be written, or something before it failed, such as
+/// reading a participant.
 final class NotWritten extends Refusal {
   const NotWritten(this.detail);
   @override

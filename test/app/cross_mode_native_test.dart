@@ -231,6 +231,14 @@ void main() {
             bookBeforeUndo,
           );
           expect(await _progressBytes(disk.documents), progressBeforeUndo);
+          // The chapter goes on taking and saving edits.
+          parts.session.setComment(NodePath.of([0]), 'After the refusal');
+          await parts.saver.flush();
+          expect(parts.saver.settled, isTrue);
+          expect(
+            await File(original.path).readAsString(),
+            contains('After the refusal'),
+          );
         } else {
           expect(undone, isA<Restored>());
           await parts.catalog.synchronize();

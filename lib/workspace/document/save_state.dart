@@ -30,6 +30,17 @@ final class SaveFailed extends SaveState {
   final String detail;
 }
 
+/// A retry of an undo or redo whose first answer was lost, refused with
+/// nothing written. What the first try did is still not known, so the step
+/// goes on holding edits back where it named two files; it may be tried
+/// again, and reading the file again lets it go.
+final class RetryRefused extends SaveFailed {
+  const RetryRefused(this.reason, super.detail);
+
+  /// A sentence for the screen: why it was refused.
+  final String reason;
+}
+
 /// The store stopped the save because the text would have changed a game
 /// the edit never touched. Nothing is taken away: the words are still on the
 /// screen, where Save a copy can have them, the file is as it was, and

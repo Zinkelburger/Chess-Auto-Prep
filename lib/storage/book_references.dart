@@ -16,10 +16,13 @@ import 'reference_change.dart';
 /// metadata survive. Validate before returning whenever a change falls under
 /// the root, even when no reference matches: an unreadable source must never
 /// become permission to publish over it. Changes elsewhere never read it.
+/// Books this build cannot read are refused, unless [unreadable] is given,
+/// which then works as in [relocateBookReferences].
 String? renameBookReferences(
   String? original, {
   required String repertoireRoot,
   required List<SectionRename> changes,
+  void Function(FormatException error)? unreadable,
 }) {
   final relative = [
     for (final change in changes)
@@ -30,14 +33,19 @@ String? renameBookReferences(
           to: change.to,
         ),
   ];
-  if (relative.isEmpty) return original;
-  final value = readBookDocument(original);
-  if (value == null) return null;
+  if (original == null || relative.isEmpty) return original;
+  final value = _movable(original, unreadable);
+  if (value == null) return original;
+  // Entries this build refuses stay exactly as they are ([_moveSelectors]).
   var changed = false;
-  for (final book
-      in (value['books']! as List<Object?>).cast<Map<String, Object?>>()) {
-    for (final entry in _entries(book, 'chapters')) {
-      final chapter = _chapter(entry);
+  for (final book in value['books']! as List<Object?>) {
+    final chapters = book is Map<String, Object?> ? book['chapters'] : null;
+    if (chapters is! List<Object?>) continue;
+    for (final chapter in chapters) {
+      if (chapter is! Map<String, Object?> ||
+          !isBookSelector(chapter['path'])) {
+        continue;
+      }
       final before = chapter['section'];
       var section = before;
       for (final change in relative) {
@@ -51,7 +59,7 @@ String? renameBookReferences(
       }
     }
   }
-  return changed ? _encode(value, like: original!) : original;
+  return changed ? _encode(value, like: original) : original;
 }
 
 /// The section renames that turn the books [before] into [after], each
@@ -60,21 +68,18 @@ String? renameBookReferences(
 /// section of a selector is all that changed, each renamed section of a
 /// chapter got one new name, every selector of it was renamed, and no
 /// section was renamed to one that was renamed too: then the rename cannot
-/// be read back without guessing.
+/// be read back without guessing. Entries this build refuses, which a rename
+/// leaves as they are, only have to be the same in both.
 List<SectionRename>? sectionRenamesBetween(
   String? before,
   String? after, {
   required String repertoireRoot,
 }) {
   if (before == after) return const [];
-  final Map<String, Object?>? was;
-  final Map<String, Object?>? now;
-  try {
-    was = readBookDocument(before);
-    now = readBookDocument(after);
-  } on FormatException {
-    return null;
-  }
+  if (before == null || after == null) return null;
+  // The rename that made them logged what it could not read.
+  final was = _movable(before, (_) {});
+  final now = _movable(after, (_) {});
   if (was == null || now == null) return null;
   final chapters = _chaptersBetween(was, now);
   if (chapters == null) return null;
@@ -103,17 +108,16 @@ List<SectionRename>? sectionRenamesBetween(
   ];
 }
 
-/// Every chapter selector of [was] with its section there and in [now],
-/// or null when anything else of the two books documents differs.
+/// Every chapter selector of [was] this build reads with its section there
+/// and in [now], or null when anything else of the two books documents
+/// differs.
 List<(String, String?, String?)>? _chaptersBetween(
   Map<String, Object?> was,
   Map<String, Object?> now,
 ) {
+  const equal = DeepCollectionEquality();
   bool same(Map<String, Object?> a, Map<String, Object?> b, String field) =>
-      const DeepCollectionEquality().equals(
-        {...a}..remove(field),
-        {...b}..remove(field),
-      );
+      equal.equals({...a}..remove(field), {...b}..remove(field));
   final books = (
     was['books']! as List<Object?>,
     now['books']! as List<Object?>,
@@ -122,16 +126,24 @@ List<(String, String?, String?)>? _chaptersBetween(
     return null;
   }
   final chapters = <(String, String?, String?)>[];
-  for (final (i, book) in books.$1.cast<Map<String, Object?>>().indexed) {
-    final other = books.$2[i]! as Map<String, Object?>;
-    final (a, b) = (_entries(book, 'chapters'), _entries(other, 'chapters'));
-    if (!same(book, other, 'chapters') ||
-        book.containsKey('chapters') != other.containsKey('chapters') ||
-        a.length != b.length) {
-      return null;
-    }
-    for (final (j, entry) in a.cast<Map<String, Object?>>().indexed) {
-      final renamed = b[j]! as Map<String, Object?>;
+  for (final (i, book) in books.$1.indexed) {
+    final other = books.$2[i];
+    if (equal.equals(book, other) && !_hasChapters(book)) continue;
+    if (!_hasChapters(book) || !_hasChapters(other)) return null;
+    book as Map<String, Object?>;
+    other as Map<String, Object?>;
+    final a = book['chapters']! as List<Object?>;
+    final b = other['chapters']! as List<Object?>;
+    if (!same(book, other, 'chapters') || a.length != b.length) return null;
+    for (final (j, entry) in a.indexed) {
+      final renamed = b[j];
+      if (!_isChapter(entry)) {
+        if (!equal.equals(entry, renamed)) return null;
+        continue;
+      }
+      if (!_isChapter(renamed)) return null;
+      entry as Map<String, Object?>;
+      renamed as Map<String, Object?>;
       if (!same(entry, renamed, 'section')) return null;
       chapters.add((
         entry['path']! as String,
@@ -142,6 +154,15 @@ List<(String, String?, String?)>? _chaptersBetween(
   }
   return chapters;
 }
+
+bool _hasChapters(Object? book) =>
+    book is Map<String, Object?> && book['chapters'] is List<Object?>;
+
+/// Whether [value] is a chapter selector as this build reads one.
+bool _isChapter(Object? value) =>
+    value is Map<String, Object?> &&
+    isBookSelector(value['path']) &&
+    value['section'] is String?;
 
 /// Relocates explicit file or folder selections without rebuilding the book
 /// model. Quarantined paths remain selectors, ready to follow a later restore.
@@ -302,6 +323,10 @@ final class RenamedSections implements Reference {
   // Whether [look] last found books.json there.
   var _looked = false;
 
+  /// Whether the rename was planned with no books: none were there, or what
+  /// was there is not text ([readBooksText]) and stays as it is.
+  bool get _noPart => before == null && after == null;
+
   @override
   Future<Holds> look() async {
     try {
@@ -310,6 +335,9 @@ final class RenamedSections implements Reference {
       if (books == before) return const HoldsBefore();
       if (books == after) return const HoldsAfter();
       return HoldsOther('$path changed since the rename was planned.');
+    } on FormatException {
+      if (_noPart) return const HoldsBefore();
+      return HoldsOther('$path is not UTF-8 text.');
     } on FileSystemException catch (error) {
       return CannotTell('$error');
     } on Object catch (error) {
@@ -323,7 +351,9 @@ final class RenamedSections implements Reference {
     try {
       books = await recoveryText(path);
     } on FormatException {
-      throw NotFollowed('$path is not UTF-8 text.');
+      if (!_noPart) throw NotFollowed('$path is not UTF-8 text.');
+      await written?.call();
+      return;
     } on RecoveryRequired catch (error) {
       throw NotFollowed(error.detail);
     }
@@ -352,18 +382,22 @@ final class RenamedSections implements Reference {
     if (changes == null) {
       throw NotFollowed('The renamed sections cannot be read back for $path.');
     }
-    final String? renamed;
-    try {
-      renamed = renameBookReferences(
-        books,
-        repertoireRoot: repertoireRoot,
-        changes: changes,
-      );
-    } on FormatException catch (error) {
-      throw NotFollowed('$path is not a books document: ${error.message}');
+    if (books == null) throw NotFollowed('$path is gone.');
+    // One with entries this build refuses still follows; one that is no
+    // list of books cannot.
+    if (changes.isNotEmpty) {
+      FormatException? refused;
+      if (_movable(books, (error) => refused = error) == null) {
+        throw NotFollowed('$path is not a books document: ${refused?.message}');
+      }
     }
-    if (renamed == null) throw NotFollowed('$path is gone.');
-    return renamed;
+    return renameBookReferences(
+      books,
+      repertoireRoot: repertoireRoot,
+      changes: changes,
+      unreadable: (error) =>
+          log.w('leave the unreadable $path as it is', error),
+    )!;
   }
 }
 
@@ -450,7 +484,7 @@ Map<String, Object?>? _movable(
     unreadable(error);
   }
   try {
-    final value = jsonDecode(_unmarked(original));
+    final value = jsonDecode(unmarked(original));
     if (value is Map<String, Object?> &&
         value['version'] == 1 &&
         value['books'] is List<Object?>) {
@@ -463,7 +497,7 @@ Map<String, Object?>? _movable(
 }
 
 /// [text] without the byte-order mark some editors save books.json after.
-String _unmarked(String text) =>
+String unmarked(String text) =>
     text.startsWith('\ufeff') ? text.substring(1) : text;
 
 /// [value] encoded after the byte-order mark [like] starts with, if any.
@@ -477,7 +511,7 @@ String _bookPath(String root, String path) =>
 /// Reference transforms and read-only integrity checks share this decoder.
 Map<String, Object?>? readBookDocument(String? original) {
   if (original == null) return null;
-  final value = jsonDecode(_unmarked(original));
+  final value = jsonDecode(unmarked(original));
   if (value is! Map<String, Object?> ||
       value['version'] != 1 ||
       value['books'] is! List<Object?> ||
@@ -510,10 +544,8 @@ List<Object?> _entries(Map<String, Object?> book, String field) {
 }
 
 Map<String, Object?> _chapter(Object? value) {
-  if (value is! Map<String, Object?> ||
-      !isBookSelector(value['path']) ||
-      (value['section'] != null && value['section'] is! String)) {
+  if (!_isChapter(value)) {
     throw const FormatException('Invalid book chapter selector.');
   }
-  return value;
+  return value! as Map<String, Object?>;
 }

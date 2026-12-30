@@ -148,17 +148,22 @@ final class OperationJournal<R extends Recorded> {
   /// exactly as planned.
   Future<Refusal?> _admit(R record) async {
     final parts = participants(record);
-    for (final look in [
-      for (final pivot in parts.pivots) pivot.look,
-      for (final reference in parts.references) reference.look,
+    for (final (look, reference) in [
+      for (final pivot in parts.pivots) (pivot.look, false),
+      for (final reference in parts.references) (reference.look, true),
     ]) {
       switch (await look()) {
         case HoldsBefore():
           continue;
-        case HoldsOther(:final detail) || CannotTell(:final detail):
-          return Stale(detail);
+        case HoldsOther(:final detail):
+          return Stale(detail, reference: reference);
         case HoldsAfter():
-          return const Stale('A participant changed while it was planned.');
+          return Stale(
+            'A participant changed while it was planned.',
+            reference: reference,
+          );
+        case CannotTell(:final detail):
+          return NotWritten(detail);
       }
     }
     return null;
