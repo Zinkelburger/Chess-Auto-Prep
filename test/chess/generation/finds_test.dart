@@ -71,6 +71,30 @@ void main() {
     expect(trap.evalCp, 250);
   });
 
+  test('a trap two move orders reach is kept by the way worth playing', () {
+    SearchNode trap({required int cp}) => theirs('set', cp: cp, [
+      ('Nf6', 0.6, leaf('nf6', 0)),
+      ('g5', 0.4, leaf('g5', 500)),
+    ]);
+    // By h4 it springs twice as often, but h4 gives up four pawns.
+    final tree = ours('root', [
+      (
+        'd4',
+        theirs('after d4', [
+          ('e6', 0.5, ours('after e6', [('h4', trap(cp: 0))])),
+          ('d5', 0.5, leaf('d5', 0)),
+        ]),
+      ),
+      ('h4', trap(cp: -400)),
+    ]);
+
+    final found = ofKind(findsOf(tree), FindKind.trap).single;
+
+    expect(found.sans, ['d4', 'e6', 'h4', 'g5']);
+    expect(found.reach, 0.5);
+    expect(found.worth, closeTo(0.5 * 0.4 * findRankLossCapCp, 1e-9));
+  });
+
   test('a reply that only fails to punish a worse move of ours is no trap', () {
     // After d4 their best is worth -100 to us and g5 lets us off to +20:
     // a blunder, but e4 was worth +50 anyway.

@@ -14,7 +14,7 @@ import 'traps.dart';
 /// Four kinds, each a plain rule over the scores the tree holds:
 ///
 /// * a trap — a reply the opponent plays at least a fifth of the time that
-///   throws away half a pawn or more against their best ([trapsOf]), and
+///   throws away half a pawn or more against their best ([trapRepliesAt]), and
 ///   leaves us at least level and better than our best move would have:
 ///   a reply that only fails to punish a bad move of ours sets no trap;
 /// * our only move — one move of ours holds and every other loses a pawn
@@ -156,7 +156,9 @@ const trapMinGainCp = 50;
 /// The most finds one search hands back, the most worth first.
 const findsPerSearch = 1000;
 
-/// Every find in [root], the most worth first, at most [limit].
+/// Every find in [root], the most worth first, at most [limit]. A position
+/// reached by more than one move order is one find, by the way there that
+/// makes it worth most.
 List<Find> findsOf(SearchNode root, {int limit = findsPerSearch}) {
   final found = <(FindKind, String), Find>{};
   void keep(Find find, int given) {
@@ -167,15 +169,14 @@ List<Find> findsOf(SearchNode root, {int limit = findsPerSearch}) {
     if (held == null || find.worth > held.worth) found[key] = find;
   }
 
-  _trapFinds(root, keep);
-
   void walk(
     SearchNode node,
     List<String> sofar,
     double reach,
-    int given,
+    int given, {
     String? arrivedBy,
-  ) {
+    int? bestBefore,
+  }) {
     if (given > findMaxGivenCp) return;
     void keepHere(Find find) => keep(find, given);
     switch (node) {
@@ -189,18 +190,21 @@ List<Find> findsOf(SearchNode root, {int limit = findsPerSearch}) {
             [...sofar, c.move.san],
             reach,
             given + (best - c.evalForUs.cp),
-            c.move.uci,
+            arrivedBy: c.move.uci,
+            bestBefore: best,
           );
         }
       case OpponentNode(:final replies):
         _theirOnlyMove(node, sofar, reach, keepHere);
+        _traps(node, sofar, reach, keepHere, bestBefore: bestBefore);
         for (final r in replies) {
           walk(
             r.child,
             [...sofar, r.move.san],
             reach * r.probability,
             given,
-            r.move.uci,
+            arrivedBy: r.move.uci,
+            bestBefore: bestBefore,
           );
         }
       case TerminalNode() || HorizonNode() || FrontierNode():
@@ -208,7 +212,7 @@ List<Find> findsOf(SearchNode root, {int limit = findsPerSearch}) {
     }
   }
 
-  walk(root, const [], 1, 0, null);
+  walk(root, const [], 1, 0);
   final ranked = found.values.toList()
     ..sort((a, b) {
       final byWorth = b.worth.compareTo(a.worth);
@@ -219,65 +223,44 @@ List<Find> findsOf(SearchNode root, {int limit = findsPerSearch}) {
   return ranked.length > limit ? ranked.sublist(0, limit) : ranked;
 }
 
-/// The traps of [root] as finds, each handed to [keep] with what our moves
-/// on the way to it gave up: every move of ours is followed, and a trap
-/// that leaves us worse, or no better than our best move before it would
-/// have, is not one.
-void _trapFinds(SearchNode root, void Function(Find find, int given) keep) {
-  for (final trap in trapsOf(root, everyMove: true)) {
-    final (evalCp, given, bestBefore) = _walkTo(root, [
-      for (final move in [...trap.toTrap, trap.blunder]) move.move.uci,
-    ]);
+/// The traps set at [node]. One that leaves us worse, or no better than our
+/// best move at our last turn before it would have ([bestBefore], null when
+/// we have not moved yet), is not one.
+void _traps(
+  OpponentNode node,
+  List<String> sofar,
+  double reach,
+  void Function(Find) keep, {
+  int? bestBefore,
+}) {
+  for (final (reply, lossCp) in trapRepliesAt(node)) {
+    final evalCp = reply.child.evalForUs.cp;
     if (evalCp < trapMinEvalCp) continue;
     if (bestBefore != null && evalCp - bestBefore < trapMinGainCp) continue;
     keep(
       Find(
         kind: FindKind.trap,
-        sans: [for (final move in trap.moves) move.move.san],
-        ply: trap.toTrap.length + 1,
-        keyPly: trap.toTrap.length,
-        fen: trap.blunder.after,
+        sans: [
+          ...sofar,
+          reply.move.san,
+          for (final move in punishmentAfter(reply.child)) move.move.san,
+        ],
+        ply: sofar.length + 1,
+        keyPly: sofar.length,
+        fen: reply.child.fen,
         evalCp: evalCp,
-        lossCp: trap.lossCp,
-        share: trap.share,
-        reach: trap.reach,
-        worth: trap.springs * math.min(trap.lossCp, findRankLossCapCp),
+        lossCp: lossCp,
+        share: reply.probability,
+        reach: reach,
+        worth: reach * reply.probability * math.min(lossCp, findRankLossCapCp),
       ),
-      given,
     );
   }
-}
-
-/// The score of the position [ucis] reach, what our moves on the way gave
-/// up against our best at each, and our best at the last of our turns on
-/// the way (null when there was none).
-(int, int, int?) _walkTo(SearchNode root, List<String> ucis) {
-  var node = root;
-  var given = 0;
-  int? bestBefore;
-  for (final uci in ucis) {
-    final next = _child(node, uci);
-    if (next == null) break;
-    if (node is OurNode) {
-      bestBefore = _bestCp(node);
-      given += bestBefore - next.evalForUs.cp;
-    }
-    node = next;
-  }
-  return (node.evalForUs.cp, given, bestBefore);
 }
 
 /// The engine's score of our best move at [node].
 int _bestCp(OurNode node) =>
     node.candidates.map((c) => c.evalForUs.cp).reduce((a, b) => a > b ? a : b);
-
-SearchNode? _child(SearchNode node, String uci) => switch (node) {
-  OurNode(:final candidates) =>
-    candidates.where((c) => c.move.uci == uci).firstOrNull?.child,
-  OpponentNode(:final replies) =>
-    replies.where((r) => r.move.uci == uci).firstOrNull?.child,
-  _ => null,
-};
 
 /// One move of ours holds and the rest lose [onlyMoveGapCp] more. A
 /// capture nobody would miss ([obviousCapture]) is not news and is left out;

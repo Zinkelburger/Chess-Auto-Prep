@@ -142,25 +142,31 @@ final class _Facts {
     return '$sans';
   }
 
+  late final _players = (_known('White'), _known('Black'));
+  late final _date = _known('Date');
+  late final _round = _known('Round');
+
   String? _known(String key) {
     final value = tagValue(tags, key)?.trim() ?? '';
     return value.isEmpty || value.startsWith('?') ? null : value;
   }
 
-  bool _agree(String key, _Facts other) {
-    final (mine, theirs) = (_known(key), other._known(key));
-    if (mine == null || theirs == null) return false;
-    return mine == theirs ||
-        key.length == 5 && matchName(mine, theirs) != NameMatch.none;
-  }
+  static bool _isPlayer(String? mine, String? theirs) =>
+      mine != null &&
+      theirs != null &&
+      (mine == theirs || matchName(mine, theirs) != NameMatch.none);
 
   /// 0 for two games; else more the surer it is one. The same moves need two
   /// of the players, the date and the round to agree with them, moves that
   /// only go on three, and other moves all four.
+  ///
+  /// Every game lost is held against every game found, thousands of each
+  /// where a whole file was put right, so names, the slowest to compare, are
+  /// looked at only where they can still settle it.
   int likenessTo(_Facts other) {
-    final agree = [
-      for (final key in const ['White', 'Black', 'Date', 'Round'])
-        if (_agree(key, other)) key,
+    final when = [
+      if (_date != null && _date == other._date) _date,
+      if (_round != null && _round == other._round) _round,
     ].length;
     final same = moves == other.moves && moves.isNotEmpty;
     final goesOn =
@@ -170,6 +176,17 @@ final class _Facts {
         : goesOn
         ? (3, 10)
         : (4, 0);
+    if (when + 2 < needed) return 0;
+    final ((white, black), (theirWhite, theirBlack)) = (
+      _players,
+      other._players,
+    );
+    final agree =
+        [
+          if (_isPlayer(white, theirWhite)) white,
+          if (_isPlayer(black, theirBlack)) black,
+        ].length +
+        when;
     return agree >= needed ? sure + agree : 0;
   }
 }

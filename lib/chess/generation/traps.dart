@@ -70,9 +70,7 @@ const int trapLossCapCp = mateBaseCp;
 ///
 /// The walk follows our move at each of our positions — the one [decided]
 /// for it ([draftDecisions]), else the search's choice; the other candidates
-/// are not what we would play — and every reply at the opponent's; with
-/// [everyMove] it follows every move of ours too, for a search that explores
-/// rather than prepares.
+/// are not what we would play — and every reply at the opponent's.
 /// Two traps that leave the same position after the blunder are one trap,
 /// kept where it springs more often. They are ranked by how often they spring
 /// times how much they win, the win capped at [trapRankLossCapCp].
@@ -80,22 +78,19 @@ List<Trap> trapsOf(
   SearchNode root, {
   double minShare = trapMinShare,
   int minLossCp = trapMinLossCp,
-  int punishPlies = 6,
-  bool everyMove = false,
+  int punishPlies = trapPunishPlies,
   Map<String, String> decided = const {},
 }) {
   final found = <String, Trap>{};
 
   void walk(SearchNode node, List<DraftMove> sofar, double reach) {
     switch (node) {
-      case OurNode(:final candidates):
-        for (final candidate
-            in everyMove ? candidates : [draftPick(node, decided)]) {
-          walk(candidate.child, [
-            ...sofar,
-            _step(node.fen, candidate.move, candidate.child, ours: true),
-          ], reach);
-        }
+      case OurNode():
+        final pick = draftPick(node, decided);
+        walk(pick.child, [
+          ...sofar,
+          _step(node.fen, pick.move, pick.child, ours: true),
+        ], reach);
       case OpponentNode(:final replies):
         for (final trap in _trapsAt(
           node,
@@ -158,7 +153,7 @@ Iterable<Trap> _trapsAt(
         trapLossCp: loss,
       ),
       punishment: List.unmodifiable(
-        _punishment(reply.child, punishPlies, decided),
+        punishmentAfter(reply.child, plies: punishPlies, decided: decided),
       ),
       share: reply.probability,
       lossCp: loss,
@@ -172,6 +167,9 @@ const trapMinShare = 0.2;
 
 /// The least a trap's reply throws away against the opponent's best.
 const trapMinLossCp = 50;
+
+/// How many moves of the punishment a trap is shown with.
+const trapPunishPlies = 6;
 
 /// The replies at [node] that are traps, each with what it throws away
 /// against the opponent's best reply there, capped at [trapLossCapCp]: the
@@ -211,11 +209,11 @@ String _ucis(Trap trap) => trap.moves.map((m) => m.move.uci).join(' ');
 /// The search's answer to a blunder: our move at our positions ([decided]
 /// first, as a drafted line picks it) and the opponent's likeliest reply at
 /// theirs, until the tree ends or [plies] moves are written.
-List<DraftMove> _punishment(
-  SearchNode from,
-  int plies,
-  Map<String, String> decided,
-) {
+List<DraftMove> punishmentAfter(
+  SearchNode from, {
+  int plies = trapPunishPlies,
+  Map<String, String> decided = const {},
+}) {
   final moves = <DraftMove>[];
   var node = from;
   while (moves.length < plies) {
