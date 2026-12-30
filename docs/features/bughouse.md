@@ -237,7 +237,9 @@ so (`Analysis failed: Hivemind stopped.`). Finished searches are remembered
 for the session (by table, team, clocks and thinking time). Leaving the
 mode quits the engine; so does a change of `Run Hivemind on` or of the
 chosen executable in Settings, which starts the engine now named on the
-table on screen and forgets what the other found.
+table on screen and forgets what the other found. An engine still starting
+is quit once it has started — coming back to the mode before that keeps it —
+and another starts only when it has gone.
 **Menus** — File: `New game` (start position), `Open BPGN`; Board: `Flip
 board(s)`, `Play best move`, `Paste FEN or dual FEN` (one board's FEN sets
 board 1 and starts board 2 afresh), `Paste moves`, `Copy dual FEN`, `Copy

@@ -418,6 +418,122 @@ void main() {
     expect((flaky.lines as LinesOn).rows[BoardNumber.one], hasLength(3));
   });
 
+  group('while the engine is still starting', () {
+    late List<Completer<HivemindStart>> launches;
+    late List<ScriptedHivemind> arrived;
+    late LabEngine slow;
+
+    setUp(() {
+      launches = [];
+      arrived = [];
+      slow = LabEngine(
+        lab: lab,
+        options: () => options.value,
+        settingsChanged: options,
+        startEngine: (_) {
+          expect(
+            arrived.every((e) => e.gone),
+            isTrue,
+            reason: 'one process at a time',
+          );
+          final launch = Completer<HivemindStart>();
+          launches.add(launch);
+          return launch.future;
+        },
+      );
+      slow
+        ..open()
+        ..toggle();
+    });
+
+    tearDown(() => slow.dispose());
+
+    /// The engine launched last answers.
+    Future<ScriptedHivemind> arrive() async {
+      final engine = ScriptedHivemind();
+      arrived.add(engine);
+      launches.last.complete(HivemindStarted(engine));
+      await settle();
+      return engine;
+    }
+
+    test('a move played is searched on the engine that arrives', () async {
+      await settle();
+      lab.play(BoardNumber.one, 'e2e4');
+      await settle();
+      final started = await arrive();
+      expect(started.gone, isFalse);
+      expect(launches, hasLength(1));
+      expect(started.asked.single.position, lab.position);
+      expect((slow.lines as LinesOn).rows[BoardNumber.one], hasLength(3));
+    });
+
+    test('another engine chosen: the one on its way is quit as it arrives, '
+        'and only then is the chosen one started', () async {
+      await settle();
+      options.value = options.value.copyWith(runOn: HivemindRunOn.nvidia);
+      await settle();
+      expect(launches, hasLength(1));
+      final old = await arrive();
+      expect(old.gone, isTrue);
+      expect(old.asked, isEmpty);
+      expect(launches, hasLength(2));
+      final chosen = await arrive();
+      expect(chosen.gone, isFalse);
+      expect(chosen.asked, hasLength(1));
+      expect((slow.lines as LinesOn).rows[BoardNumber.one], hasLength(3));
+    });
+
+    test('another engine chosen: that the one on its way does not start is '
+        'no answer about the chosen one', () async {
+      await settle();
+      options.value = options.value.copyWith(runOn: HivemindRunOn.nvidia);
+      await settle();
+      launches.single.complete(const HivemindStartFailed('No engine here.'));
+      await settle();
+      expect(slow.on, isTrue);
+      expect(launches, hasLength(2));
+      expect((await arrive()).asked, hasLength(1));
+    });
+
+    test('an engine chosen and changed again before it could start is never '
+        'started', () async {
+      await settle();
+      options.value = options.value.copyWith(runOn: HivemindRunOn.nvidia);
+      await settle();
+      options.value = options.value.copyWith(
+        runOn: HivemindRunOn.custom,
+        executable: '/opt/hivemind',
+      );
+      await settle();
+      await arrive();
+      expect(launches, hasLength(2));
+      expect((await arrive()).asked, hasLength(1));
+    });
+
+    test('the mode left and come back to keeps the start under way', () async {
+      await settle();
+      slow
+        ..close()
+        ..open();
+      await settle();
+      final started = await arrive();
+      expect(started.gone, isFalse);
+      expect(launches, hasLength(1));
+      expect(started.asked, hasLength(1));
+    });
+
+    test('the mode left for good quits the engine as it arrives', () async {
+      await settle();
+      slow.close();
+      final started = await arrive();
+      expect(started.gone, isTrue);
+      slow.open();
+      await settle();
+      expect(launches, hasLength(2));
+    });
+  });
+
   test('an engine that fails mid-search turns the switch off', () async {
     hivemind.hold = true;
     await on();

@@ -153,9 +153,15 @@ final class LabEngine extends ChangeNotifier {
   final _runs = Latest();
 
   Hivemind? _engine;
-  Future<HivemindStart>? _starting;
 
-  /// What the engine is on, which its next search waits for.
+  /// The start under way, which everyone who needs the engine waits for: the
+  /// engine once it is [_engine], null when it did not start or was
+  /// overtaken. Dropping it cancels its ticket in [_starts].
+  Future<Hivemind?>? _starting;
+  final _starts = Latest();
+
+  /// What the engine is on, which its next search waits for, and which the
+  /// next engine's start waits for once this one was quit.
   Future<void> _busy = Future.value();
 
   /// What the starting engine last said about itself.
@@ -179,12 +185,13 @@ final class LabEngine extends ChangeNotifier {
     _labChanged();
   }
 
-  /// The mode is off screen: the engine is quit. What was found stays, and
-  /// the switch stays as it was for the return.
+  /// The mode is off screen: the engine is quit; one still starting is kept
+  /// for a return before it arrives, and is quit then if there was none. What
+  /// was found stays, and the switch stays as it was for the return.
   void close() {
     _open = false;
     _cancelRuns();
-    _quit();
+    if (_starting == null) _quit();
   }
 
   void _settingsChanged() {
@@ -217,11 +224,15 @@ final class LabEngine extends ChangeNotifier {
     if (!_on) toggle();
   }
 
+  /// Lets go of the engine: one running is quit now, one still starting as
+  /// it arrives. The next one starts after that.
   void _quit() {
-    final engine = _engine;
+    if (_starting case final starting?) _busy = starting;
+    if (_engine case final engine?) _busy = engine.quit();
+    _starts.cancel();
+    _starting = null;
     _engine = null;
     _note = null;
-    if (engine != null) _busy = engine.quit();
   }
 
   void _cancelRuns() {
@@ -472,42 +483,44 @@ final class LabEngine extends ChangeNotifier {
 
   /// The engine, started the first time it is needed and again after it
   /// went away; null when it did not start — the switch then says why — or
-  /// nobody is asking any more. A start that throws is a start that failed,
-  /// and the next one tries again.
-  Future<Hivemind?> _acquire() async {
-    if (_engine case final running?) return running;
+  /// nobody is asking any more.
+  Future<Hivemind?> _acquire() async =>
+      _engine ?? await (_starting ??= _start(_starts.begin()));
+
+  /// Starts an engine and takes it on as [_engine], unless it was let go of
+  /// meanwhile: then it is quit, and only once it has gone is this over. A
+  /// start that throws is a start that failed, and the next one tries again.
+  Future<Hivemind?> _start(Ticket ticket) async {
     // One process at a time: an engine that is quitting has gone before
     // the next starts, as two on one GPU may not both fit.
-    final starting = _starting ??= _busy
-        .then((_) {}, onError: (Object _) {})
-        .then((_) => _startEngine(_preparing));
+    await _busy.then((_) {}, onError: (Object _) {});
+    if (ticket.overtaken) return null;
     HivemindStart start;
     try {
-      start = await starting;
+      start = await _startEngine((note) {
+        if (ticket.current) _preparing(note);
+      });
     } on Object catch (error, stack) {
       log.e('start Hivemind', '$error\n$stack');
       start = const HivemindStartFailed('Hivemind did not start.');
-    } finally {
-      if (identical(_starting, starting)) _starting = null;
     }
+    if (ticket.overtaken) {
+      if (start case HivemindStarted(:final engine)) await engine.quit();
+      return null;
+    }
+    _starting = null;
+    _note = null;
     switch (start) {
       case HivemindStartFailed(:final reason, :final offerCpu):
         if (_on && _open) _stopped(reason, offerCpu: offerCpu);
         return null;
       case HivemindStarted(:final engine):
-        _note = null;
-        // Left or gone while it started: nobody is asking any more.
-        if (_disposed || !_open) {
-          unawaited(engine.quit());
-          return null;
-        }
-        if (_engine case final other?) {
-          unawaited(engine.quit());
-          return other;
-        }
         _engine = engine;
         unawaited(engine.exited.then((_) => _lost(engine)));
-        return engine;
+        if (_open) return engine;
+        // Left while it started, and not come back to.
+        _quit();
+        return null;
     }
   }
 
