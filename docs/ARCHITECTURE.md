@@ -2,11 +2,12 @@
 
 The contracts every change to the app follows. `lib/main.dart` boots the one
 app; production code lives under `lib/`, tests under `test/`.
-`scripts/check_architecture.py` enforces the mechanical parts (import table, size caps,
-write ownership, theme literals, symbols only from `ui/app_icons.dart`, raw
+`scripts/check_architecture.py` enforces the mechanical parts (import table, write
+ownership, theme literals, symbols only from `ui/app_icons.dart`, raw
 Material dialogs, progress indicators, segmented buttons, checkbox tiles,
 chips and icon buttons only inside `ui/`, `Isolate.run` only outside instance
-members, no Dart function given to SQLite); `scripts/ci.sh lint` runs it. What each mode
+members, no Dart function given to SQLite) and warns of long or deeply nested
+code; `scripts/ci.sh lint` runs it. What each mode
 does is in [the mode specs](features/README.md); where the code is, in
 [the component map](COMPONENT_MAP.md); stores and recovery files, in
 [DATA_INTEGRITY.md](DATA_INTEGRITY.md).
@@ -188,12 +189,13 @@ waited for but never asked about.
    import `package:flutter/foundation.dart` at most.
 5. **Interfaces only at real boundaries:** filesystem, SQLite, engine
    processes, network, clock. Algorithms are concrete pure functions.
-6. **Split by job, not size.** Caps (enforced): 1,000 lines per file, 80 per
-   function, nesting depth 3. A function counts whatever its shape: an `=>`
-   body such as a widget's `build`, a getter, a signature over several lines.
-   A composition root, one call naming every part it builds, says so with
-   `// long: <why>` on the line before it. A test's `main()` and `group(...)`
-   bodies are lists of cases and exempt; each `test(...)` body counts. `part` is allowed
+6. **Split by job, not size.** No size fails a check. Lint warns of a file
+   over 1,000 lines, a function over 80 (an `=>` body, a getter and a signature
+   over several lines count) and nesting deeper than 3: look there for two jobs
+   in one. If there is one job, leave it whole. Never split, squeeze or merge
+   code to quiet a warning. A composition root, one call naming every part it
+   builds, is not warned of with `// long: <why>` on the line before it, nor
+   are a test's `main()` and `group(...)` bodies. `part` is allowed
    only for a file of complete collaborator classes, never to spread one class.
    No `dynamic`; `late` only as `late final`.
 7. **Typed results and failures.** Expected outcomes are sealed results with
@@ -255,8 +257,8 @@ hand-written because no package keeps untouched games byte for byte.
 
 ### Reviewer checklist
 
-1. Any file, function or nesting over the caps — or a split made only to get
-   under them?
+1. Any file, function or class doing two jobs — or a split made only for
+   size?
 2. Any owner holding another owner's data? Any mode importing another mode?
 3. Any `await` without a stale check? Any subscription, timer or process
    without an end?

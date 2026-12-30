@@ -17,7 +17,7 @@ with matching tests under `test/`.
 - `diagnostics/`: logging; `debug/`: opt-in driver and packaged-app checks.
 
 `scripts/check_architecture.py` enforces the dependency table, pure layers, write ownership
-and complexity limits. See [the architecture contracts](../ARCHITECTURE.md).
+and warns of long or deeply nested code. See [the architecture contracts](../ARCHITECTURE.md).
 Do not add parallel layers (`services/`, `models/`, `widgets/`), a dependency
 container, code generation, a localization step or debt ledgers.
 
@@ -34,7 +34,8 @@ writing directly. Accepted user-data writes belong to application `PendingWrites
 and survive a panel's disposal. Close flushes them before stopping engines.
 
 Use `part` only for complete collaborator types, never to spread one class over
-files. Split different responsibilities, not an arbitrary line count. Do not add
+files. Split different responsibilities; size only warns, so never split
+or squeeze code for a line count. Do not add
 forwarding-only interfaces or duplicate state. Match the current notifier/owner
 lifecycle and dispose subscriptions; widgets follow changing owners through
 `ui/listening_state.dart` or `didUpdateWidget`.

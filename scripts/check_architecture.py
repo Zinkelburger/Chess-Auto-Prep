@@ -1,16 +1,15 @@
 #!/usr/bin/env python3
 """Mechanical checks for lib and test, from docs/ARCHITECTURE.md.
 
-Everything here is a number or a pattern, so it fails instead of being argued
-about: file and function length, nesting, `part`, `dynamic`, `late`, the
-import table (one mode never imports another), file
-writes only inside storage/, and a state that listens to its widget's
-owner following the widget when it changes.
+A broken rule fails: `part`, `dynamic`, `late`, the import table (one mode
+never imports another), file writes only inside storage/, and a state that
+listens to its widget's owner following the widget when it changes.
 
-The length caps are backstops against a god file, not targets: a file or a
-function is split when it holds two jobs, never to get under a number.
+Size only warns: a long file, a long function or deep nesting is a place to
+look for two jobs in one, and the answer may be that there is one. Nothing is
+split, squeezed or merged to quiet a warning.
 
-    python3 scripts/check_architecture.py            # exit 1 on any finding
+    python3 scripts/check_architecture.py            # exit 1 on a broken rule
 """
 from __future__ import annotations
 
@@ -24,9 +23,9 @@ TEST = REPO / "test"
 # lib/debug and lib/main.dart are the entry and its debug hooks, not modes.
 UNCHECKED = {"debug", "main.dart"}
 
-MAX_FILE_LINES = 1000
-MAX_FUNCTION_LINES = 80
-MAX_NESTING = 3
+LONG_FILE_LINES = 1000
+LONG_FUNCTION_LINES = 80
+DEEP_NESTING = 3
 
 # What each top-level lib/ folder may import from within lib/.
 # `diagnostics/` is the log facade: everything but pure `chess/` reports
@@ -144,7 +143,7 @@ def check_imports(path: Path, lines: list[str], findings: list[str]) -> None:
                 findings.append(f"{where}: feature {mine} imports feature {theirs}")
 
 
-def check_functions(path: Path, lines: list[str], findings: list[str], lengths: bool = True) -> None:
+def check_functions(path: Path, lines: list[str], warnings: list[str], lengths: bool = True) -> None:
     """Nesting in each function whose signature is on one line, and its
     length where [lengths]: in a test, whose cases are closures rather than
     members. A lib file's lengths are its members', from check_members."""
@@ -169,11 +168,11 @@ def check_functions(path: Path, lines: list[str], findings: list[str], lengths: 
                 end = j
                 break
         length = end - i + 1
-        if lengths and length > MAX_FUNCTION_LINES:
-            findings.append(f"{where}:{i + 1}: function is {length} lines (max {MAX_FUNCTION_LINES})")
+        if lengths and length > LONG_FUNCTION_LINES:
+            warnings.append(f"{where}:{i + 1}: function is {length} lines (over {LONG_FUNCTION_LINES})")
         # Braces on the function line itself count as depth 1.
-        if deepest - 1 > MAX_NESTING and indent <= 2:
-            findings.append(f"{where}:{i + 1}: nesting depth {deepest - 1} (max {MAX_NESTING})")
+        if deepest - 1 > DEEP_NESTING and indent <= 2:
+            warnings.append(f"{where}:{i + 1}: nesting depth {deepest - 1} (over {DEEP_NESTING})")
         i = end + 1
 
 
@@ -330,9 +329,9 @@ CALL_HEAD = re.compile(r"\w\s*(?:<[\w\s,<>?]*>)?\s*\(|\bget\s+\w+\s*$")
 LONG_WAIVER = re.compile(r"^\s*// long: \S")
 
 
-def check_members(where: str, source: str, findings: list[str]) -> None:
-    """Each function, method, getter and constructor at the top level or in
-    a class, enum, mixin or extension is at most MAX_FUNCTION_LINES long,
+def check_members(where: str, source: str, warnings: list[str]) -> None:
+    """Warns of each function, method, getter and constructor at the top
+    level or in a class, enum, mixin or extension over LONG_FUNCTION_LINES,
     an `=>` body and a signature over several lines included."""
     lines = source.split("\n")
     for line, text in _members(blank_literals(source), 1):
@@ -342,8 +341,8 @@ def check_members(where: str, source: str, findings: list[str]) -> None:
             text = text.split("\n", 1)[1].lstrip(" ")
             line += 1
         length = text.count("\n") + 1
-        if length > MAX_FUNCTION_LINES and not waived and _is_function(text):
-            findings.append(f"{where}:{line}: function is {length} lines (max {MAX_FUNCTION_LINES})")
+        if length > LONG_FUNCTION_LINES and not waived and _is_function(text):
+            warnings.append(f"{where}:{line}: function is {length} lines (over {LONG_FUNCTION_LINES})")
 
 
 def _members(body: str, first_line: int) -> list[tuple[int, str]]:
@@ -454,8 +453,7 @@ def check_parts(path: Path, source: str, findings: list[str]) -> None:
     """Allow whole collaborator classes, not methods split out of an owner.
 
     A part shares its library's imports, so keep it beside that library to
-    preserve the same dependency boundary. File/function caps still apply to
-    every part; extensions and mixins cannot move a class's methods elsewhere.
+    preserve the same dependency boundary. Extensions and mixins cannot move a class's methods elsewhere.
     """
     clean = blank_literals(source)
     directives = list(re.finditer(r"^\s*part\b[^;]*;", clean, re.M))
@@ -528,11 +526,11 @@ def check_insets(relative: str, source: str, findings: list[str]) -> None:
             findings.append(f"lib/{relative}:{line}: number in EdgeInsets (use Space or a token in ui/theme.dart)")
 
 
-def check_file(path: Path, findings: list[str]) -> None:
+def check_file(path: Path, findings: list[str], warnings: list[str]) -> None:
     lines = path.read_text().splitlines()
     where = path.relative_to(REPO)
-    if len(lines) > MAX_FILE_LINES:
-        findings.append(f"{where}: {len(lines)} lines (max {MAX_FILE_LINES})")
+    if len(lines) > LONG_FILE_LINES:
+        warnings.append(f"{where}: {len(lines)} lines (over {LONG_FILE_LINES})")
     check_parts(path, "\n".join(lines), findings)
     is_lib = LIB in path.parents
     folder = relative_folder(path) if is_lib else None
@@ -554,8 +552,8 @@ def check_file(path: Path, findings: list[str]) -> None:
         check_imports(path, lines, findings)
         check_classes(str(where), "\n".join(lines), findings)
         check_isolates(str(where), "\n".join(lines), findings)
-        check_members(str(where), "\n".join(lines), findings)
-    check_functions(path, lines, findings, lengths=not is_lib)
+        check_members(str(where), "\n".join(lines), warnings)
+    check_functions(path, lines, warnings, lengths=not is_lib)
 
 
 def check_layout(root: Path) -> list[str]:
@@ -573,14 +571,17 @@ def check_layout(root: Path) -> list[str]:
 
 def main() -> int:
     findings = check_layout(REPO)
+    warnings: list[str] = []
     for root in (LIB, TEST):
         for path in sorted(root.rglob("*.dart")):
             if root == LIB and path.relative_to(LIB).parts[0] in UNCHECKED:
                 continue
-            check_file(path, findings)
+            check_file(path, findings, warnings)
     total = sum(1 for _ in LIB.rglob("*.dart"))
     lib_lines = sum(len(p.read_text().splitlines()) for p in LIB.rglob("*.dart"))
     print(f"lib: {total} files, {lib_lines} lines")
+    for warning in warnings:
+        print(f"size, for review: {warning}")
     for finding in findings:
         print(finding)
     return 1 if findings else 0

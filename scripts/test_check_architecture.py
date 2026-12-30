@@ -9,7 +9,7 @@ import check_architecture
 
 from check_architecture import (
     LIB,
-    MAX_FUNCTION_LINES,
+    LONG_FUNCTION_LINES,
     TEST,
     check_classes,
     check_controls,
@@ -161,58 +161,59 @@ class ListeningTest(unittest.TestCase):
         self.assertTrue(class_findings(source))
 
 
-def member_findings(source: str) -> list[str]:
-    findings: list[str] = []
-    check_members("lib/chess/x.dart", source, findings)
-    return findings
+def member_warnings(source: str) -> list[str]:
+    warnings: list[str] = []
+    check_members("lib/chess/x.dart", source, warnings)
+    return warnings
 
 
 class FunctionsTest(unittest.TestCase):
-    body = "    work();\n" * MAX_FUNCTION_LINES
+    body = "    work();\n" * LONG_FUNCTION_LINES
 
-    def test_a_long_function_fails(self):
-        findings = member_findings("void long() {\n" + self.body + "}\n")
-        self.assertEqual(len(findings), 1)
-        self.assertIn(f":1: function is {MAX_FUNCTION_LINES + 2} lines", findings[0])
+    def test_a_long_function_warns(self):
+        warnings = member_warnings("void long() {\n" + self.body + "}\n")
+        self.assertEqual(len(warnings), 1)
+        self.assertIn(f":1: function is {LONG_FUNCTION_LINES + 2} lines", warnings[0])
 
-    def test_a_long_arrow_body_in_a_class_fails(self):
+    def test_a_long_arrow_body_in_a_class_warns(self):
         source = "class A {\n  @override\n  Widget build(BuildContext c) => Column(\n" + self.body + "  );\n}\n"
-        findings = member_findings(source)
-        self.assertEqual(len(findings), 1)
-        self.assertIn(":3: function is", findings[0])
+        warnings = member_warnings(source)
+        self.assertEqual(len(warnings), 1)
+        self.assertIn(":3: function is", warnings[0])
 
     def test_a_signature_over_several_lines_is_measured(self):
         source = "class A {\n  Future<void> run({\n    required int a,\n  }) async {\n" + self.body + "  }\n}\n"
-        self.assertEqual(len(member_findings(source)), 1)
+        self.assertEqual(len(member_warnings(source)), 1)
 
-    def test_a_long_getter_fails(self):
-        self.assertEqual(len(member_findings("List<int> get all => [\n" + "  1,\n" * MAX_FUNCTION_LINES + "];\n")), 1)
+    def test_a_long_getter_warns(self):
+        self.assertEqual(len(member_warnings("List<int> get all => [\n" + "  1,\n" * LONG_FUNCTION_LINES + "];\n")), 1)
 
     def test_a_long_value_is_not_a_function(self):
-        table = "const table = {\n" + "  'a': 1,\n" * MAX_FUNCTION_LINES + "};\n"
-        field = "class A {\n  final rows = [\n" + "    Row(),\n" * MAX_FUNCTION_LINES + "  ];\n}\n"
-        self.assertFalse(member_findings(table))
-        self.assertFalse(member_findings(field))
+        table = "const table = {\n" + "  'a': 1,\n" * LONG_FUNCTION_LINES + "};\n"
+        field = "class A {\n  final rows = [\n" + "    Row(),\n" * LONG_FUNCTION_LINES + "  ];\n}\n"
+        self.assertFalse(member_warnings(table))
+        self.assertFalse(member_warnings(field))
 
     def test_a_composition_root_may_say_why_it_is_long(self):
         source = "class A {\n  // long: lists every part\n  factory A.real() => A(\n" + self.body + "  );\n}\n"
-        self.assertFalse(member_findings(source))
-        self.assertTrue(member_findings(source.replace("// long: lists every part", "// long:")))
+        self.assertFalse(member_warnings(source))
+        self.assertTrue(member_warnings(source.replace("// long: lists every part", "// long:")))
 
     def test_a_short_function_in_an_enum_passes(self):
-        self.assertFalse(member_findings("enum E {\n  a, b;\n  bool get first => this == a;\n}\n"))
+        self.assertFalse(member_warnings("enum E {\n  a, b;\n  bool get first => this == a;\n}\n"))
 
     def test_a_long_group_is_a_list_of_cases_but_its_tests_are_checked(self):
-        body = ["    work();"] * MAX_FUNCTION_LINES
+        body = ["    work();"] * LONG_FUNCTION_LINES
         lines = ["  group('g', () {"] + ["    test('t', () {"] + body + ["    });"] + ["  });"]
-        findings: list[str] = []
-        check_functions(TEST / "x_test.dart", lines, findings)
-        self.assertEqual(len(findings), 1)
-        self.assertIn(":2: function is", findings[0])
+        warnings: list[str] = []
+        check_functions(TEST / "x_test.dart", lines, warnings)
+        self.assertEqual(len(warnings), 1)
+        self.assertIn(":2: function is", warnings[0])
 
 
 class PartsTest(unittest.TestCase):
-    def findings(self, child: str, owner: str = "part 'worker.dart';\nclass Owner {}"):
+    def check(self, child: str, owner: str = "part 'worker.dart';\nclass Owner {}"):
+        """(findings, warnings) of an owner and its part."""
         with tempfile.TemporaryDirectory() as name:
             root = Path(name)
             folder = root / "lib/workspace"
@@ -220,10 +221,14 @@ class PartsTest(unittest.TestCase):
             (folder / "owner.dart").write_text(owner)
             (folder / "worker.dart").write_text(child)
             with patch.multiple(check_architecture, REPO=root, LIB=root / "lib", TEST=root / "test"):
-                findings = []
+                findings: list[str] = []
+                warnings: list[str] = []
                 for path in folder.glob("*.dart"):
-                    check_architecture.check_file(path, findings)
-                return findings
+                    check_architecture.check_file(path, findings, warnings)
+                return findings, warnings
+
+    def findings(self, *sources: str) -> list[str]:
+        return self.check(*sources)[0]
 
     def test_complete_collaborator_classes_are_allowed(self):
         self.assertFalse(self.findings("part of 'owner.dart';\nfinal class Worker { void run() {} }"))
@@ -239,12 +244,12 @@ class PartsTest(unittest.TestCase):
         self.assertTrue(self.findings("part of '../owner.dart';\nclass Worker {}"))
         self.assertTrue(self.findings("part of other;\nclass Worker {}"))
 
-    def test_part_keeps_file_and_function_caps(self):
+    def test_size_warns_and_never_fails(self):
         child = "part of 'owner.dart';\nclass Worker {\n  void run() {\n" + "    work();\n" * 1001 + "  }\n}"
-        found = self.findings(child)
-        self.assertTrue(any("lines (max 1000)" in f for f in found))
-        self.assertTrue(any("function is" in f for f in found))
-
+        findings, warnings = self.check(child)
+        self.assertEqual(findings, [])
+        self.assertTrue(any("lines (over 1000)" in w for w in warnings))
+        self.assertTrue(any("function is" in w for w in warnings))
 
 
 class IsolatesTest(unittest.TestCase):
