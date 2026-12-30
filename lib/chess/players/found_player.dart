@@ -153,3 +153,14 @@ String? titleOfCode(Object? code) => const {
   'WF': 'WFM',
   'WC': 'WCM',
 }[code];
+
+/// [value] where it is a rating a player can have.
+int? ratingIn(Object? value) =>
+    value is num && value >= _least && value <= _most ? value.toInt() : null;
+
+const _least = 100;
+const _most = 3500;
+
+/// [value] where it is text that says something, without the room around it.
+String? wordIn(Object? value) =>
+    value is String && value.trim().isNotEmpty ? value.trim() : null;

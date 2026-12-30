@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 import '../../chess/pgn/chapter.dart' show readOffThreadFrom;
 import '../../chess/tactics/game_ids.dart';
 import '../../chess/tactics/own_games.dart';
+import '../../chess/tactics/time_class.dart';
 import '../../net/recent_games.dart';
 import '../../storage/my_games_files.dart';
 import '../../storage/my_games_notes.dart';

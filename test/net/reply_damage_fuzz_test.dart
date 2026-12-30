@@ -19,11 +19,11 @@ import 'package:chess_auto_prep/net/lichess_explorer.dart';
 import 'package:chess_auto_prep/net/lichess_login.dart';
 import 'package:chess_auto_prep/net/lichess_studies.dart';
 import 'package:chess_auto_prep/net/lichess_study_writes.dart';
-import 'package:chess_auto_prep/net/player_ratings.dart';
 import 'package:chess_auto_prep/net/player_search.dart';
 import 'package:chess_auto_prep/net/recent_games.dart';
 import 'package:chess_auto_prep/net/remote_queue.dart';
 import 'package:chess_auto_prep/net/search_evaluator.dart';
+import 'package:chess_auto_prep/net/us_chess.dart';
 import 'package:dartchess/dartchess.dart' show Chess, Position, Side;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -685,7 +685,7 @@ void main() {
   group('ratings', () {
     Future<PlayerRating?> ask(Reply reply) async {
       try {
-        return await PlayerRatings(replying((_) => reply)).lookup('12345678');
+        return await UsChess(replying((_) => reply)).rating('12345678');
       } on FormatException {
         return null;
       } on StateError {

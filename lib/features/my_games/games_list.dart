@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../chess/book/book_check.dart';
 import '../../chess/tactics/game_ids.dart';
 import '../../chess/tactics/mistake_counts.dart';
+import '../../chess/tactics/time_class.dart';
 import '../../ui/app_icons.dart';
 import '../../ui/column_top.dart';
 import '../../ui/list_message.dart';

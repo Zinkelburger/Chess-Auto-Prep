@@ -283,11 +283,13 @@ void main() {
       await library.renameChapter(original, 'B');
       final renamed = await store.open(original) as storage.Opened;
       final afterBooks = await bookFile.readAsString();
-      final forged = CompoundCommit(
+      final forged = BooksCommit(
         id: 'invented',
-        documentPath: original.path,
-        documentBefore: _course,
-        documentAfter: renamed.text,
+        primary: CompoundDocument(
+          path: original.path,
+          before: _course,
+          after: renamed.text,
+        ),
         booksBefore: beforeBooks,
         booksAfter: afterBooks,
       );

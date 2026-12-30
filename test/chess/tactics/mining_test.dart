@@ -10,6 +10,7 @@ import 'package:chess_auto_prep/chess/tactics/game_ids.dart';
 import 'package:chess_auto_prep/chess/tactics/mined_set.dart';
 import 'package:chess_auto_prep/chess/tactics/mining.dart';
 import 'package:chess_auto_prep/chess/tactics/mistake_counts.dart';
+import 'package:chess_auto_prep/chess/tactics/own_side.dart';
 import 'package:chess_auto_prep/chess/tactics/puzzle.dart';
 import 'package:chess_auto_prep/storage/edit_scope.dart';
 import 'package:dartchess/dartchess.dart' show Side;

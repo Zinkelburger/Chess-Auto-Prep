@@ -5,6 +5,7 @@ import '../pgn/chapter_line.dart';
 import '../pgn/game_review.dart';
 import '../pgn/game_tree.dart';
 import '../pgn/reading_place.dart' show readingGameKey;
+import 'game_headers.dart';
 import 'game_ids.dart';
 import 'mining.dart';
 import 'mistake_counts.dart';

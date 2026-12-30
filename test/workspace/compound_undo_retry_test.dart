@@ -35,11 +35,13 @@ void main() {
           committed: scriptedRevision(edited),
           before: blackChapter,
           beforeRevision: scriptedRevision(blackChapter),
-          compound: CompoundCommit(
+          compound: BooksCommit(
             id: 'section-rename',
-            documentPath: fixture.ref.path,
-            documentBefore: blackChapter,
-            documentAfter: edited,
+            primary: CompoundDocument(
+              path: fixture.ref.path,
+              before: blackChapter,
+              after: edited,
+            ),
             booksBefore: '{}',
             booksAfter: '{"renamed":true}',
           ),

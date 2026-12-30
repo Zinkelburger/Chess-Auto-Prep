@@ -4,7 +4,8 @@ import 'package:flutter/foundation.dart';
 import '../../chess/pgn/game_text.dart' show PgnHeader, PgnTag;
 import '../../chess/pgn/pgn_reader.dart';
 import '../../chess/tactics/game_ids.dart';
-import '../../chess/tactics/game_ids.dart' as game_ids show namesIn;
+import '../../chess/tactics/own_side.dart';
+import '../../chess/tactics/own_side.dart' as own_side show namesIn;
 import '../../diagnostics/log.dart';
 import '../../storage/my_accounts.dart';
 import '../../storage/my_games_files.dart';
@@ -93,7 +94,7 @@ final class MyAccounts extends ChangeNotifier {
   String namesWith(String name) => _with(fileNames, name);
 
   static String _with(String names, String name) {
-    final had = game_ids.namesIn(names);
+    final had = own_side.namesIn(names);
     return had.any((known) => known.toLowerCase() == name.toLowerCase())
         ? names
         : [...had, name].join('; ');

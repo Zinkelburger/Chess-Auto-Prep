@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:chess_auto_prep/chess/players/download_range.dart';
-import 'package:chess_auto_prep/chess/tactics/game_ids.dart';
+import 'package:chess_auto_prep/chess/tactics/time_class.dart';
 import 'package:chess_auto_prep/net/lichess_http.dart';
 import 'package:chess_auto_prep/net/recent_games.dart';
 import 'package:fake_async/fake_async.dart';

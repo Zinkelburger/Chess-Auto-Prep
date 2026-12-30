@@ -8,6 +8,7 @@ import '../../chess/book/played_game.dart';
 import '../../chess/pgn/chapter.dart' show readOffThreadFrom;
 import '../../chess/tactics/game_ids.dart';
 import '../../chess/tactics/mistake_counts.dart';
+import '../../chess/tactics/time_class.dart';
 import '../../diagnostics/log.dart';
 import '../../storage/book_list.dart' show Book;
 import '../../storage/chapter_files.dart';

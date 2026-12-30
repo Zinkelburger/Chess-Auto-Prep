@@ -6,6 +6,7 @@ import 'package:chess_auto_prep/chess/pgn/reading_place.dart';
 import 'package:chess_auto_prep/chess/pgn/tree_edit.dart' show positionOf;
 import 'package:chess_auto_prep/chess/repetition.dart';
 import 'package:chess_auto_prep/chess/tactics/game_ids.dart';
+import 'package:chess_auto_prep/chess/tactics/time_class.dart';
 import 'package:chess_auto_prep/engines/engine.dart';
 import 'package:chess_auto_prep/engines/engine_line.dart';
 import 'package:chess_auto_prep/engines/move_policy.dart';

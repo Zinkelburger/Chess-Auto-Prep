@@ -195,7 +195,7 @@ Future<void> main(List<String> args) async {
     return;
   }
   final input = jsonDecode(await File(args[2]).readAsString()) as Map;
-  final command = CompoundCommit.pair(id: 'pair-process',
+  final command = PairCommit(id: 'pair-process',
     primary: CompoundDocument(path: input['first'] as String,
       before: input['firstBefore'] as String, after: input['firstAfter'] as String),
     secondary: CompoundDocument(path: input['second'] as String,
@@ -207,7 +207,7 @@ Future<void> main(List<String> args) async {
       await stdout.flush();
       await stdin.transform(utf8.decoder).transform(const LineSplitter()).first;
     });
-  await gate.run(() => lockedForRelocation(documents, DocumentRef(command.documentPath),
+  await gate.run(() => lockedForRelocation(documents, DocumentRef(command.primary.path),
     [support], () => engine.commit(command), (detail) => throw StateError(detail)));
 }
 ''';

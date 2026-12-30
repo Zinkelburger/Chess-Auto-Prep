@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import '../../chess/players/download_range.dart';
 import '../../chess/players/player.dart';
 import '../../chess/tactics/game_ids.dart';
+import '../../chess/tactics/time_class.dart';
 import '../../diagnostics/log.dart';
 import '../../net/recent_games.dart';
 import '../../storage/document_ref.dart';

@@ -142,9 +142,8 @@ final class ScriptedDocumentStore implements PgnDocumentStore {
     }
     final queued = _next(saves);
     if (queued != null) return queued;
-    if (scope is RestoredVersion && scope.inverse?.secondary != null) {
-      final inverse = scope.inverse!;
-      final secondary = inverse.secondary!;
+    if (scope case RestoredVersion(inverse: final PairCommit inverse)) {
+      final secondary = inverse.secondary;
       return _pair(
         DocumentEdit(
           ref: ref,
@@ -222,7 +221,7 @@ final class ScriptedDocumentStore implements PgnDocumentStore {
       if (before.revision != edit.expected) return Conflict(before.revision);
       prior.add(before);
     }
-    final compound = CompoundCommit.pair(
+    final compound = PairCommit(
       id: id,
       primary: CompoundDocument(
         path: primary.ref.path,

@@ -45,7 +45,7 @@ void main() {
           committed: const Revision('r2'),
           before: 'text 2',
           beforeRevision: const Revision('first'),
-          compound: CompoundCommit.pair(
+          compound: PairCommit(
             id: 'move',
             primary: const CompoundDocument(
               path: 'a.pgn',

@@ -6,6 +6,7 @@ import '../pgn/pgn_reader.dart' show readGame, readHeaders;
 import '../pgn/reading_place.dart' show readingGameKey;
 import '../players/master_names.dart';
 import 'game_ids.dart';
+import 'own_side.dart';
 
 /// The user's games in a PGN file of theirs, from over the board or from
 /// anywhere else: whose they are is only written in the players' names.

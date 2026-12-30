@@ -153,6 +153,38 @@ Directory canonicalRecoveryRoot(Directory directory) {
   return Directory(p.joinAll([resolved, ...absent.reversed]));
 }
 
+/// A profile folder: its path as configured, and the folder that led to when
+/// an owner took it on. Records name what is in it by the canonical folder,
+/// and an owner checks [moved] before it trusts one: a link put elsewhere
+/// since would point the same names at other files.
+final class PinnedRoot {
+  PinnedRoot(Directory configured)
+    : configured = p.normalize(p.absolute(configured.path)),
+      folder = canonicalRecoveryRoot(configured);
+
+  /// The path as configured, absolute.
+  final String configured;
+
+  /// The canonical folder.
+  final Directory folder;
+  String get path => folder.path;
+
+  /// Whether the configured path leads to another folder now.
+  bool get moved =>
+      canonicalRecoveryRoot(Directory(configured)).path != folder.path;
+
+  /// Whether [path] is named as this folder or something in it, by the
+  /// configured path.
+  bool holds(String path) =>
+      p.equals(configured, path) || p.isWithin(configured, path);
+
+  /// [path] as records spell it: what this folder [holds] by its place in
+  /// the canonical one, anything else as it is.
+  String canonical(String path) => holds(path)
+      ? p.normalize(p.join(folder.path, p.relative(path, from: configured)))
+      : path;
+}
+
 /// Capture before preparation creates metadata directories. Flushing through
 /// this pre-existing parent persists every new entry without requiring access
 /// to unrelated ancestors outside the profile's sandbox. [directory] is pinned

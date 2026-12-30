@@ -58,7 +58,7 @@ void main() {
           await disk.store.savePair(moving(), target, operationId: 'history')
               as Saved;
       expect(await progress().readAsString(), rows(target.ref.path, 'new'));
-      expect(saved.receipt.compound!.training, hasLength(4));
+      expect((saved.receipt.compound! as PairCommit).training, hasLength(4));
       final undone = await disk.store.save(
         source.ref,
         saved.receipt.before,
@@ -563,14 +563,14 @@ void main() {
       final saved =
           await disk.store.savePair(source, target, operationId: 'auth')
               as Saved;
-      final real = saved.receipt.compound!;
-      final forged = CompoundCommit.pair(
+      final real = saved.receipt.compound! as PairCommit;
+      final forged = PairCommit(
         id: real.id,
         primary: real.primary,
         secondary: CompoundDocument(
-          path: real.secondary!.path,
+          path: real.secondary.path,
           before: oneGame('1. c4'),
-          after: real.secondary!.after,
+          after: real.secondary.after,
         ),
       );
       expect(

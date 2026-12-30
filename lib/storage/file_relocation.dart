@@ -69,10 +69,8 @@ final class FileRelocations {
     DateTime Function() clock = DateTime.now,
     Future<void> Function(String) synchronize = syncDirectory,
   }) : _synchronize = synchronize,
-       _configuredDocuments = documents,
-       _configuredSupport = support,
-       documents = canonicalRecoveryRoot(documents),
-       support = canonicalRecoveryRoot(support) {
+       documentsRoot = PinnedRoot(documents),
+       supportRoot = PinnedRoot(support) {
     _histories = OwedHistories(
       support: this.support,
       documents: this.documents,
@@ -109,10 +107,10 @@ final class FileRelocations {
   static const journal = 'relocation-writes';
 
   final Future<void> Function(String) _synchronize;
-  final Directory _configuredDocuments;
-  final Directory _configuredSupport;
-  final Directory documents;
-  final Directory support;
+  final PinnedRoot documentsRoot;
+  final PinnedRoot supportRoot;
+  Directory get documents => documentsRoot.folder;
+  Directory get support => supportRoot.folder;
   final Future<void> Function(FileRelocationStep)? testHook;
   late final OperationJournal<RelocationRecord> _journal;
   late final OwedHistories _histories;
@@ -147,8 +145,7 @@ final class FileRelocations {
 
   BackupArchive get _backups =>
       BackupArchive(Directory(p.join(support.path, 'backups')));
-  String get _trainingRoot =>
-      p.normalize(p.absolute(_configuredDocuments.path));
+  String get _trainingRoot => documentsRoot.configured;
   String get _books => p.join(support.path, 'books.json');
   String get _repertoires => p.join(documents.path, 'repertoires');
 
@@ -638,8 +635,7 @@ final class FileRelocations {
   }
 
   void _checkRoots() {
-    if (canonicalRecoveryRoot(_configuredDocuments).path != documents.path ||
-        canonicalRecoveryRoot(_configuredSupport).path != support.path) {
+    if (documentsRoot.moved || supportRoot.moved) {
       throw const RecoveryRequired('The configured profile root changed.');
     }
   }
@@ -650,9 +646,6 @@ final class FileRelocations {
         path.contains('\u0000')) {
       throw const RecoveryRequired('Relocation path is not normalized.');
     }
-    final configured = p.normalize(p.absolute(_configuredDocuments.path));
-    return p.isWithin(configured, path)
-        ? p.join(documents.path, p.relative(path, from: configured))
-        : path;
+    return documentsRoot.canonical(path);
   }
 }

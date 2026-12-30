@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:chess_auto_prep/chess/players/player.dart';
 import 'package:chess_auto_prep/diagnostics/log.dart';
 import 'package:chess_auto_prep/features/players/players.dart';
-import 'package:chess_auto_prep/net/player_ratings.dart';
+import 'package:chess_auto_prep/net/us_chess.dart';
 import 'package:chess_auto_prep/storage/pending_writes.dart';
 import 'package:chess_auto_prep/storage/player_files.dart';
 import 'package:flutter_test/flutter_test.dart';

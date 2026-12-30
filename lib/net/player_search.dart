@@ -7,7 +7,7 @@ import '../chess/players/found_player.dart';
 import '../chess/players/player.dart';
 import '../diagnostics/log.dart';
 import 'lichess_http.dart';
-import 'player_ratings.dart';
+import 'us_chess.dart';
 
 /// Finds a person by name or number in the two registers there are: US Chess
 /// members, and FIDE's players as Lichess has them. Neither needs a key, and
@@ -55,7 +55,7 @@ final class PlayerSearch {
     }
 
     final both = Future.wait([
-      ask('US Chess', _usChess).then((found) => members = found),
+      ask('US Chess', UsChess(client).find).then((found) => members = found),
       ask('FIDE', _fide).then((found) => players = found),
     ]);
     final done = await Future.any([
@@ -68,44 +68,6 @@ final class PlayerSearch {
       await both;
     }
     yield found();
-  }
-
-  Future<List<FoundPlayer>> _usChess(String asked) async {
-    final byId = _digits.hasMatch(asked);
-    if (byId && asked.length != 8) return const [];
-    final read = await _get(
-      Uri.https(
-        'ratings-api.uschess.org',
-        byId ? '/api/v1/members/$asked' : '/api/v1/members',
-        byId
-            ? null
-            : {
-                'Fuzzy': asked,
-                'Offset': '0',
-                'Size': '10',
-                // Ten of a common name are the ten likeliest to be prepared
-                // for, not the first ten by the alphabet.
-                'SortBy': 'rating',
-                'Dir': 'desc',
-              },
-      ),
-    );
-    final rows = byId ? [read] : (read is Map ? read['items'] : null);
-    if (rows is! List) throw const FormatException('Not a list of members.');
-    return [for (final row in rows.whereType<Map>()) ?_member(row)];
-  }
-
-  FoundPlayer? _member(Map row) {
-    final id = row['id'], name = memberName(row);
-    if (id is! String || !_digits.hasMatch(id) || name.isEmpty) return null;
-    return FoundPlayer(
-      name: registerName(name),
-      title: titleOfCode(row['fideTitle']),
-      usChessRating: regularRating(row),
-      usChessId: id,
-      fideId: fideIdOf(row['fideId']),
-      place: _word(row['stateRep']),
-    );
   }
 
   Future<List<FoundPlayer>> _fide(String asked) async {
@@ -123,14 +85,14 @@ final class PlayerSearch {
   }
 
   FoundPlayer? _player(Map row) {
-    final id = fideIdOf(row['id']), name = _word(row['name']);
+    final id = fideIdOf(row['id']), name = wordIn(row['name']);
     if (id == null || name == null) return null;
     return FoundPlayer(
       name: registerName(name),
-      title: _word(row['title']),
+      title: wordIn(row['title']),
       fideRating: ratingIn(row['standard']),
       fideId: id,
-      place: _word(row['federation']),
+      place: wordIn(row['federation']),
     );
   }
 
@@ -146,9 +108,6 @@ final class PlayerSearch {
     }
     return jsonDecode(utf8.decode(response.bodyBytes, allowMalformed: true));
   }
-
-  static String? _word(Object? value) =>
-      value is String && value.trim().isNotEmpty ? value.trim() : null;
 
   static final _digits = RegExp(r'^\d+$');
 }

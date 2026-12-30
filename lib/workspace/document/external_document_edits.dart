@@ -160,8 +160,9 @@ final class ExternalDocumentEdits {
     try {
       result = await publish(command.primary);
       if (result case store.Saved(:final receipt)) {
-        if (receipt.compound?.secondary == null ||
-            receipt.compound!.documentAfter != command.primary.text ||
+        final compound = receipt.compound;
+        if (compound is! PairCommit ||
+            compound.primary.after != command.primary.text ||
             receipt.beforeRevision != command.primary.expected ||
             (command.primary.expected.nativeIdentity != null &&
                 receipt.beforeRevision.nativeIdentity != null &&

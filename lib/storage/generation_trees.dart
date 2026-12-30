@@ -43,20 +43,19 @@ final class GenerationTrees {
   final Future<void> Function()? afterPublish;
 
   Future<void> keep(ChapterRef chapter, String tree, {required String runId}) {
-    final configured = p.normalize(recovery.documents.absolute.path);
+    final root = recovery.documentsRoot;
     final path = chapter.path;
     if (!RegExp(r'^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$').hasMatch(runId) ||
         !p.isAbsolute(path) ||
         p.normalize(path) != path ||
         path.contains('\u0000') ||
-        !p.isWithin(configured, path)) {
+        !p.isWithin(root.configured, path)) {
       return Future.error(
         const FileSystemException('Invalid generation destination.'),
       );
     }
     final bytes = utf8.encode(tree);
-    final root = recovery.canonicalDocuments;
-    final source = p.join(root.path, p.relative(path, from: configured));
+    final source = root.canonical(path);
     final folder = p.join(
       p.dirname(source),
       '.cap-generation',
@@ -64,8 +63,8 @@ final class GenerationTrees {
       'v2-$runId',
     );
     return recovery.run(
-      () => withDirectoryLock(root, () async {
-        if (canonicalRecoveryRoot(recovery.documents).path != root.path) {
+      () => withDirectoryLock(root.folder, () async {
+        if (root.moved) {
           throw const FileSystemException('The Documents directory changed.');
         }
         await _ancestry(root.path, p.dirname(source), create: false);
@@ -75,7 +74,7 @@ final class GenerationTrees {
           );
         }
         await _ancestry(root.path, folder, create: true);
-        if (canonicalRecoveryRoot(recovery.documents).path != root.path) {
+        if (root.moved) {
           throw const FileSystemException('The Documents directory changed.');
         }
         await _publish(p.join(folder, 'tree.json'), bytes);
@@ -92,17 +91,13 @@ final class GenerationTrees {
   /// the stream ends in an error rather than reading as no saved search.
   /// Linked directories are never read.
   Stream<String> startingAt(ChapterRef chapter, Fen rootFen) async* {
-    final configured = p.normalize(recovery.documents.absolute.path);
+    final root = recovery.documentsRoot;
     if (!p.isAbsolute(chapter.path) ||
         p.normalize(chapter.path) != chapter.path ||
-        !p.isWithin(configured, chapter.path)) {
+        !p.isWithin(root.configured, chapter.path)) {
       throw const FileSystemException('Invalid saved search location.');
     }
-    final root = recovery.canonicalDocuments;
-    final source = p.join(
-      root.path,
-      p.relative(chapter.path, from: configured),
-    );
+    final source = root.canonical(chapter.path);
     final folder = p.join(
       p.dirname(source),
       '.cap-generation',

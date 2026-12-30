@@ -5,7 +5,9 @@ import 'package:flutter/foundation.dart';
 
 import '../../chess/fen.dart';
 import '../../chess/tactics/analyzed_games.dart' show isAnalyzed;
+import '../../chess/tactics/game_headers.dart';
 import '../../chess/tactics/game_ids.dart';
+import '../../chess/tactics/time_class.dart';
 import '../../diagnostics/log.dart';
 import '../../engines/engine.dart';
 import '../../engines/engine_supervisor.dart';

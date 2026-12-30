@@ -18,6 +18,7 @@ import '../../chess/pgn/pgn_reader.dart';
 import '../../chess/pgn/shown_names.dart';
 import '../../chess/players/master_names.dart';
 import '../../chess/players/player.dart';
+import '../../chess/tactics/game_headers.dart';
 import '../../chess/tactics/game_ids.dart';
 import '../../storage/document_ref.dart';
 import 'master_player_games.dart' show MasterRecord;

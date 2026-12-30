@@ -227,8 +227,8 @@ final class PgnFileStore implements PgnDocumentStore {
     required EditScope scope,
   }) => _thinningAfter(() async {
     try {
-      if (scope is RestoredVersion && scope.inverse?.secondary != null) {
-        return await _restorePair(ref, text, expected, scope.inverse!);
+      if (scope case RestoredVersion(inverse: final PairCommit inverse)) {
+        return await _restorePair(ref, text, expected, inverse);
       }
       final expectedBooks = scope.references == null
           ? null
@@ -384,7 +384,7 @@ final class PgnFileStore implements PgnDocumentStore {
       return SaveRefused(error.message);
     }
     if (await _keepReplaced(inputs) case final failed?) return failed;
-    final command = CompoundCommit.pair(
+    final command = PairCommit(
       id: id,
       training: training,
       primary: CompoundDocument(
@@ -469,7 +469,7 @@ final class PgnFileStore implements PgnDocumentStore {
     final completed = await recovery.compounds.completed(id);
     if (completed != null) {
       final participants = completed.documents;
-      if (participants.length != 2 ||
+      if (completed is! PairCommit ||
           edits.indexed.any(
             (entry) =>
                 participants[entry.$1].path != paths[entry.$1] ||
@@ -488,21 +488,15 @@ final class PgnFileStore implements PgnDocumentStore {
     DocumentRef ref,
     String text,
     Revision expected,
-    CompoundCommit inverse,
+    PairCommit inverse,
   ) => _guard(_undoing(ref, inverse), () async {
     final original = await recovery.compounds.completed(inverse.id);
-    if (original == null ||
-        original.secondary == null ||
-        original.documents.length != inverse.documents.length ||
-        original.documents.indexed.any(
-          (entry) =>
-              entry.$2.path != inverse.documents[entry.$1].path ||
-              entry.$2.before != inverse.documents[entry.$1].before ||
-              entry.$2.after != inverse.documents[entry.$1].after,
-        ) ||
-        inverse.documentPath != await _completedPath(ref) ||
-        inverse.documentBefore != text ||
-        _textRevision(inverse.documentAfter) != expected) {
+    if (original is! PairCommit ||
+        original.primary != inverse.primary ||
+        original.secondary != inverse.secondary ||
+        inverse.primary.path != await _completedPath(ref) ||
+        inverse.primary.before != text ||
+        _textRevision(inverse.primary.after) != expected) {
       return const RestoreRefused(
         'The pair inverse is not an edit this session made.',
       );
@@ -513,7 +507,7 @@ final class PgnFileStore implements PgnDocumentStore {
       expected: expected,
       scope: const RestoredVersion(),
     );
-    final second = inverse.secondary!;
+    final second = inverse.secondary;
     final secondary = DocumentEdit(
       ref: DocumentRef(
         p.join(
@@ -542,7 +536,7 @@ final class PgnFileStore implements PgnDocumentStore {
   }, IoFailure.new);
 
   /// An undo of the pair [inverse] takes back: both its PGNs.
-  Records _undoing(DocumentRef ref, CompoundCommit inverse) => Records([
+  Records _undoing(DocumentRef ref, PairCommit inverse) => Records([
     ref.path,
     for (final document in inverse.documents) document.path,
   ]);
@@ -674,9 +668,9 @@ final class PgnFileStore implements PgnDocumentStore {
     if (id == null) return null;
     final done = await recovery.compounds.completed(id);
     if (done == null) return null;
-    if (done.documentPath != await _completedPath(ref) ||
-        done.documentAfter != text ||
-        _textRevision(done.documentBefore) != expected) {
+    if (done.primary.path != await _completedPath(ref) ||
+        done.primary.after != text ||
+        _textRevision(done.primary.before) != expected) {
       return const SaveRefused(
         'The compound operation id belongs to another edit.',
       );
@@ -723,21 +717,23 @@ final class PgnFileStore implements PgnDocumentStore {
     EditScope scope,
     String? expectedBooks,
   ) async {
-    final inverse = scope is RestoredVersion ? scope.inverse : null;
+    // An inverse of a pair went to [_restorePair].
+    final inverse = switch (scope) {
+      RestoredVersion(inverse: final BooksCommit inverse) => inverse,
+      _ => null,
+    };
     if (inverse != null &&
-        (inverse.documentPath != await File(ref.path).resolveSymbolicLinks() ||
-            inverse.documentBefore != after ||
-            inverse.documentAfter != before)) {
+        (inverse.primary.path != await File(ref.path).resolveSymbolicLinks() ||
+            inverse.primary.before != after ||
+            inverse.primary.after != before)) {
       return const RestoreRefused(
         'This inverse belongs to another document version.',
       );
     }
     if (inverse != null) {
       final kept = await recovery.compounds.completed(inverse.id);
-      if (kept == null ||
-          kept.documentPath != inverse.documentPath ||
-          kept.documentBefore != inverse.documentBefore ||
-          kept.documentAfter != inverse.documentAfter ||
+      if (kept is! BooksCommit ||
+          kept.primary != inverse.primary ||
           kept.booksBefore != inverse.booksBefore ||
           kept.booksAfter != inverse.booksAfter) {
         return const RestoreRefused(
@@ -755,11 +751,9 @@ final class PgnFileStore implements PgnDocumentStore {
             unreadable: (error) =>
                 log.w('leave the unreadable books.json as it is', error),
           );
-    final command = CompoundCommit(
+    final command = BooksCommit(
       id: _compoundId(scope)!,
-      documentPath: ref.path,
-      documentBefore: before,
-      documentAfter: after,
+      primary: CompoundDocument(path: ref.path, before: before, after: after),
       booksBefore: beforeBooks,
       booksAfter: afterBooks,
     );
@@ -791,21 +785,21 @@ final class PgnFileStore implements PgnDocumentStore {
           ),
         );
       case Deferred(:final detail):
-        log.w('save ${command.documentPath}', detail);
+        log.w('save ${command.primary.path}', detail);
         return Unfinished(detail);
       case SetAside(:final detail):
-        log.w('save ${command.documentPath}', detail);
+        log.w('save ${command.primary.path}', detail);
         return IoFailure(detail);
       case Refused(:final reason):
-        log.w('save ${command.documentPath}', reason.detail);
+        log.w('save ${command.primary.path}', reason.detail);
         if (!undoing) return IoFailure(reason.detail);
         return RestoreRefused(
           reason.detail,
           why: switch (reason) {
-            Stale(reference: true) =>
-              command.secondary == null
-                  ? RestoreProblem.booksChanged
-                  : RestoreProblem.trainingChanged,
+            Stale(reference: true) => switch (command) {
+              BooksCommit() => RestoreProblem.booksChanged,
+              PairCommit() => RestoreProblem.trainingChanged,
+            },
             _ => RestoreProblem.notNow,
           },
         );
@@ -819,9 +813,9 @@ final class PgnFileStore implements PgnDocumentStore {
   }) => Receipt(
     committed:
         recovery.compounds.publishedRevision(command.id) ??
-        _textRevision(command.documentAfter),
-    before: command.documentBefore,
-    beforeRevision: beforeRevision ?? _textRevision(command.documentBefore),
+        _textRevision(command.primary.after),
+    before: command.primary.before,
+    beforeRevision: beforeRevision ?? _textRevision(command.primary.before),
     compound: command,
     secondaryRef: secondaryRef,
   );

@@ -12,6 +12,7 @@ import 'package:chess_auto_prep/chess/tactics/mistake_counts.dart';
 import 'package:chess_auto_prep/chess/tactics/puzzle.dart';
 import 'package:chess_auto_prep/chess/tactics/puzzle_edits.dart';
 import 'package:chess_auto_prep/chess/tactics/right_answers.dart';
+import 'package:chess_auto_prep/chess/tactics/time_class.dart';
 import 'package:chess_auto_prep/engines/engine_line.dart';
 import 'package:chess_auto_prep/engines/engine_supervisor.dart';
 import 'package:chess_auto_prep/features/my_games/engine_pass.dart';

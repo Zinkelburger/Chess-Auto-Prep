@@ -1,5 +1,5 @@
 import 'package:chess_auto_prep/chess/players/download_range.dart';
-import 'package:chess_auto_prep/chess/tactics/game_ids.dart';
+import 'package:chess_auto_prep/chess/tactics/time_class.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// A game played at [control]; no `TimeControl` when null.

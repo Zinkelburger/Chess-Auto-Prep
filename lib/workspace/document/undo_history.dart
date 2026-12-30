@@ -5,6 +5,7 @@ import 'package:crypto/crypto.dart';
 
 import '../../chess/pgn/game_text.dart';
 import '../../chess/pgn/games_written.dart';
+import '../../storage/compound_commit.dart';
 import '../../storage/document_ref.dart';
 import '../../storage/edit_scope.dart';
 import '../../storage/pgn_document_store.dart' as store;
@@ -35,7 +36,7 @@ typedef SetAsideUndo = ({
 Iterable<String> versionsPutBack(Iterable<KeptSave> saves) sync* {
   for (final (:receipt, scope: _) in saves) {
     yield receipt.beforeRevision.contentHash;
-    if (receipt.compound?.secondary case final secondary?) {
+    if (receipt.compound case PairCommit(:final secondary)) {
       yield _hashes[secondary] ??= sha256
           .convert(utf8.encode(secondary.before))
           .toString();

@@ -128,23 +128,17 @@ final class ChapterDirectory implements ChapterFiles {
 
   bool _profileBound(BookSource? book, TrainingReadSet? training) {
     // PGN-only consumers also depend on the configured Documents binding.
-    if (canonicalRecoveryRoot(_recovery.documents).path !=
-        _recovery.canonicalDocuments.path) {
-      return false;
-    }
+    final documents = _recovery.documentsRoot, support = _recovery.supportRoot;
+    if (documents.moved) return false;
     if (book != null &&
-        (book.supportPath != p.normalize(_recovery.support.absolute.path) ||
-            book.canonicalSupport != _recovery.compounds.support.path ||
-            canonicalRecoveryRoot(_recovery.support).path !=
-                book.canonicalSupport)) {
+        (book.supportPath != support.configured ||
+            book.canonicalSupport != support.path ||
+            support.moved)) {
       return false;
     }
     if (training != null &&
-        (training.documentsPath !=
-                p.normalize(_recovery.documents.absolute.path) ||
-            training.canonicalDocuments != _recovery.canonicalDocuments.path ||
-            canonicalRecoveryRoot(_recovery.documents).path !=
-                training.canonicalDocuments ||
+        (training.documentsPath != documents.configured ||
+            training.canonicalDocuments != documents.path ||
             training.files.length != trainingParticipants.length ||
             trainingParticipants.any(
               (name) => !training.files.containsKey(name),

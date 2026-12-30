@@ -38,7 +38,7 @@ import '../chess/pgn/game_text.dart';
 import '../chess/pgn/game_tree.dart';
 import '../chess/pgn/pgn_reader.dart';
 import '../chess/players/player.dart' show fideIdOf;
-import '../chess/tactics/game_ids.dart' show isStandardChess;
+import '../chess/tactics/game_headers.dart' show isStandardChess;
 import 'disk_problems.dart';
 import 'games_here.dart';
 import 'master_index.dart';

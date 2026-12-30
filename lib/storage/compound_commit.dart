@@ -9,41 +9,29 @@ final class CompoundDocument {
   final String path;
   final String before;
   final String after;
+
+  @override
+  bool operator ==(Object other) =>
+      other is CompoundDocument &&
+      other.path == path &&
+      other.before == before &&
+      other.after == after;
+
+  @override
+  int get hashCode => Object.hash(path, before, after);
 }
 
-/// A retained edit: one PGN and books, or two PGNs and their training files.
-/// Every participant belongs to the same guarded inverse and exact retry.
-final class CompoundCommit {
-  const CompoundCommit({
-    required this.id,
-    required this.documentPath,
-    required this.documentBefore,
-    required this.documentAfter,
-    required this.booksBefore,
-    required this.booksAfter,
-  }) : secondary = null,
-       training = const [];
-
-  CompoundCommit.pair({
-    required this.id,
-    required CompoundDocument primary,
-    required CompoundDocument this.secondary,
-    List<CompoundTraining> training = const [],
-  }) : training = List.unmodifiable(training),
-       documentPath = primary.path,
-       documentBefore = primary.before,
-       documentAfter = primary.after,
-       booksBefore = null,
-       booksAfter = null;
+/// A retained edit: PGNs and what refers to them. Every participant belongs
+/// to the same guarded inverse and exact retry.
+sealed class CompoundCommit {
+  const CompoundCommit({required this.id, required this.primary});
 
   final String id;
-  final String documentPath;
-  final String documentBefore;
-  final String documentAfter;
-  final String? booksBefore;
-  final String? booksAfter;
-  final CompoundDocument? secondary;
-  final List<CompoundTraining> training;
+  final CompoundDocument primary;
+
+  /// The PGNs it rewrites, [primary] first: publication order is fixed in the
+  /// retained manifest.
+  List<CompoundDocument> get documents;
 
   /// The id of the commit that takes this one back, the same each time it
   /// is asked for: `<id>-undo`, then `-undo2`, `-undo3`… as an undo is redone
@@ -57,15 +45,40 @@ final class CompoundCommit {
   }
 
   static final _undoSuffix = RegExp(r'-undo(\d*)$');
+}
 
-  CompoundDocument get primary => CompoundDocument(
-    path: documentPath,
-    before: documentBefore,
-    after: documentAfter,
-  );
+/// One PGN whose sections were renamed, and the books that name them; null
+/// where there is no file of books.
+final class BooksCommit extends CompoundCommit {
+  const BooksCommit({
+    required super.id,
+    required super.primary,
+    required this.booksBefore,
+    required this.booksAfter,
+  });
 
-  /// Primary first: publication order is fixed in the retained manifest.
-  List<CompoundDocument> get documents => [primary, ?secondary];
+  final String? booksBefore;
+  final String? booksAfter;
+
+  @override
+  List<CompoundDocument> get documents => [primary];
+}
+
+/// Two PGNs that lines moved between, and their training files; none where no
+/// line had training.
+final class PairCommit extends CompoundCommit {
+  PairCommit({
+    required super.id,
+    required super.primary,
+    required this.secondary,
+    List<CompoundTraining> training = const [],
+  }) : training = List.unmodifiable(training);
+
+  final CompoundDocument secondary;
+  final List<CompoundTraining> training;
+
+  @override
+  List<CompoundDocument> get documents => [primary, secondary];
 }
 
 /// Exact snapshots of a training file participating in a line move and undo.
@@ -85,4 +98,14 @@ final class CompoundTraining {
     'before': before,
     'after': after,
   };
+
+  @override
+  bool operator ==(Object other) =>
+      other is CompoundTraining &&
+      other.name == name &&
+      other.before == before &&
+      other.after == after;
+
+  @override
+  int get hashCode => Object.hash(name, before, after);
 }

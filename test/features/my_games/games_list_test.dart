@@ -1,4 +1,4 @@
-import 'package:chess_auto_prep/chess/tactics/game_ids.dart';
+import 'package:chess_auto_prep/chess/tactics/time_class.dart';
 import 'package:chess_auto_prep/features/my_games/game_book.dart';
 import 'package:chess_auto_prep/features/my_games/games_list.dart';
 import 'package:chess_auto_prep/ui/theme.dart';

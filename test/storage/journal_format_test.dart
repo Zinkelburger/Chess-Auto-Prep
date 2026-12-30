@@ -115,20 +115,18 @@ Map<String, CompoundCommit> _compounds(String documents) {
     after: '$_b\n$_moved',
   );
   return {
-    'compound_v1_section_rename': CompoundCommit(
+    'compound_v1_section_rename': BooksCommit(
       id: 'rename-1',
-      documentPath: a,
-      documentBefore: _a,
-      documentAfter: _aRenamed,
+      primary: CompoundDocument(path: a, before: _a, after: _aRenamed),
       booksBefore: _books('Before'),
       booksAfter: _books('After'),
     ),
-    'compound_v2_pair': CompoundCommit.pair(
+    'compound_v2_pair': PairCommit(
       id: 'pair-2',
       primary: primary,
       secondary: secondary,
     ),
-    'compound_v3_pair_training': CompoundCommit.pair(
+    'compound_v3_pair_training': PairCommit(
       id: 'pair-3',
       primary: primary,
       secondary: secondary,
@@ -173,13 +171,13 @@ Future<void> _put(
   for (final document in command.documents) {
     await write(document.path, after ? document.after : document.before);
   }
-  for (final file in command.training) {
+  for (final file in _training(command)) {
     await write(
       p.join(fixture.documents.path, file.name),
       after ? file.after : file.before,
     );
   }
-  if (command.secondary == null) {
+  if (command is BooksCommit) {
     await write(
       p.join(fixture.support.path, 'books.json'),
       after ? command.booksAfter : command.booksBefore,
@@ -196,20 +194,25 @@ Future<Map<String, String?>> _participants(
   return {
     for (final document in command.documents)
       document.path: await read(document.path),
-    for (final file in command.training)
+    for (final file in _training(command))
       file.name: await read(p.join(fixture.documents.path, file.name)),
-    if (command.secondary == null)
+    if (command is BooksCommit)
       'books.json': await read(p.join(fixture.support.path, 'books.json')),
   };
 }
+
+List<CompoundTraining> _training(CompoundCommit command) => switch (command) {
+  BooksCommit() => const [],
+  PairCommit(:final training) => training,
+};
 
 Map<String, String?> _expected(CompoundCommit command, {required bool after}) =>
     {
       for (final document in command.documents)
         document.path: after ? document.after : document.before,
-      for (final file in command.training)
+      for (final file in _training(command))
         file.name: after ? file.after : file.before,
-      if (command.secondary == null)
+      if (command is BooksCommit)
         'books.json': after ? command.booksAfter : command.booksBefore,
     };
 

@@ -4,7 +4,7 @@ import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
 
-import '../chess/tactics/game_ids.dart';
+import '../chess/tactics/time_class.dart';
 import '../diagnostics/log.dart';
 import 'atomic_write.dart';
 import 'file_lock.dart';

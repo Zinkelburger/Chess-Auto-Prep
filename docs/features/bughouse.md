@@ -238,8 +238,10 @@ for the session (by table, team, clocks and thinking time). Leaving the
 mode quits the engine; so does a change of `Run Hivemind on` or of the
 chosen executable in Settings, which starts the engine now named on the
 table on screen and forgets what the other found. An engine still starting
-is quit once it has started — coming back to the mode before that keeps it —
-and another starts only when it has gone.
+is stopped at once when another is chosen, also in the minutes an NVIDIA
+build's first start takes; when the mode is left it is kept for coming back,
+and quit once it has started if nobody did. Another starts only when the one
+before it has gone.
 **Menus** — File: `New game` (start position), `Open BPGN`; Board: `Flip
 board(s)`, `Play best move`, `Paste FEN or dual FEN` (one board's FEN sets
 board 1 and starts board 2 afresh), `Paste moves`, `Copy dual FEN`, `Copy

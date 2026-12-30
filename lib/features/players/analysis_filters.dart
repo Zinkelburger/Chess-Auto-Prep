@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../chess/tactics/game_ids.dart';
+import '../../chess/tactics/time_class.dart';
 import '../../ui/choice_field.dart';
 import '../../ui/field_row.dart';
 import '../../ui/number_field.dart';

@@ -306,11 +306,13 @@ String _committed(Settlement settlement) =>
 
 Future<String> _sectionRename(_Profile profile, String? stop) async {
   final settlement = await _compounds(profile, stop).commit(
-    CompoundCommit(
+    BooksCommit(
       id: 'rename-1',
-      documentPath: profile.path(_a),
-      documentBefore: _aBefore,
-      documentAfter: _aRenamed,
+      primary: CompoundDocument(
+        path: profile.path(_a),
+        before: _aBefore,
+        after: _aRenamed,
+      ),
       booksBefore: _bookList('KID/A.pgn', 'Before'),
       booksAfter: _bookList('KID/A.pgn', 'After'),
     ),
@@ -337,7 +339,7 @@ Future<String> _pair(
   List<CompoundTraining> training,
 ) async {
   final settlement = await _compounds(profile, stop).commit(
-    CompoundCommit.pair(
+    PairCommit(
       id: id,
       primary: CompoundDocument(
         path: profile.path(_a),

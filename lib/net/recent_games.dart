@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import '../chess/pgn/game_text.dart';
 import '../chess/players/download_range.dart';
 import '../chess/tactics/game_ids.dart';
+import '../chess/tactics/time_class.dart';
 import '../diagnostics/log.dart';
 import 'lichess_http.dart';
 

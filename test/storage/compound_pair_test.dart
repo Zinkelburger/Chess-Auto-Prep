@@ -14,7 +14,7 @@ void main() {
   late Directory support;
   late File from;
   late File to;
-  late CompoundCommit command;
+  late PairCommit command;
   const before = '[Event "Transferred"]\n\n1. d4 d5 *\n';
   const after = '[Event "Remaining"]\n\n1. e4 e5 *\n';
   const targetBefore = '[Event "Destination"]\n\n1. c4 e5 *\n';
@@ -86,7 +86,7 @@ void main() {
     for (final name in training) {
       await File(p.join(documents.path, name)).writeAsBytes([255, 0, 10]);
     }
-    command = CompoundCommit.pair(
+    command = PairCommit(
       id: 'pair-1',
       primary: CompoundDocument(path: from.path, before: before, after: after),
       secondary: CompoundDocument(
@@ -152,11 +152,14 @@ void main() {
     await from.delete();
     await to.writeAsString('external replacement');
     expect(await first.commit(command), isA<Finished>());
-    expect((await first.completed(command.id))!.secondary!.after, targetAfter);
+    expect(
+      ((await first.completed(command.id))! as PairCommit).secondary.after,
+      targetAfter,
+    );
     final reopened = engine();
     expect(await reopened.commit(command), isA<Finished>());
     expect(
-      (await reopened.completed(command.id))!.secondary!.after,
+      ((await reopened.completed(command.id))! as PairCommit).secondary.after,
       targetAfter,
     );
     expect(await from.exists(), isFalse);
@@ -170,7 +173,7 @@ void main() {
     await writes.commit(command);
     await expectLater(
       writes.commit(
-        CompoundCommit.pair(
+        PairCommit(
           id: command.id,
           primary: command.primary,
           secondary: CompoundDocument(
@@ -317,16 +320,16 @@ void main() {
     () async {
       final writes = engine();
       await writes.commit(command);
-      final kept = (await writes.completed(command.id))!;
+      final kept = (await writes.completed(command.id))! as PairCommit;
       CompoundDocument inverse(CompoundDocument document) => CompoundDocument(
         path: document.path,
         before: document.after,
         after: document.before,
       );
-      final undo = CompoundCommit.pair(
+      final undo = PairCommit(
         id: 'pair-undo',
         primary: inverse(kept.primary),
-        secondary: inverse(kept.secondary!),
+        secondary: inverse(kept.secondary),
       );
       await expectLater(
         engine(interrupt: CompoundWriteStep.document).commit(undo),
@@ -342,7 +345,7 @@ void main() {
     const mark = '\uFEFF';
     await from.writeAsString('$mark$before');
     await to.writeAsString('$mark$targetBefore');
-    final marked = CompoundCommit.pair(
+    final marked = PairCommit(
       id: 'marked',
       primary: CompoundDocument(
         path: from.path,
@@ -377,14 +380,17 @@ void main() {
       support: support,
     );
     final result = await aliasEngine.commit(
-      CompoundCommit.pair(
+      PairCommit(
         id: command.id,
         primary: aliased(command.primary),
-        secondary: aliased(command.secondary!),
+        secondary: aliased(command.secondary),
       ),
     );
     expect(result, isA<Finished>());
-    expect((await aliasEngine.completed(command.id))!.secondary!.path, to.path);
+    expect(
+      ((await aliasEngine.completed(command.id))! as PairCommit).secondary.path,
+      to.path,
+    );
     await expectPair(after, targetAfter);
   });
 

@@ -137,8 +137,8 @@ final class MemoryDisk implements PgnDocumentStore, PgnFileImport {
     required Revision expected,
     required EditScope scope,
   }) async {
-    if (scope is RestoredVersion && scope.inverse?.secondary != null) {
-      final secondary = scope.inverse!.secondary!;
+    if (scope case RestoredVersion(inverse: final PairCommit inverse)) {
+      final secondary = inverse.secondary;
       return savePair(
         DocumentEdit(
           ref: ref,
@@ -152,7 +152,7 @@ final class MemoryDisk implements PgnDocumentStore, PgnFileImport {
           expected: _revision(utf8.encode(secondary.after)),
           scope: const RestoredVersion(),
         ),
-        operationId: scope.inverse!.inverseId,
+        operationId: inverse.inverseId,
       );
     }
     if (await _writeTurn() case final failure?) return failure;
@@ -230,7 +230,7 @@ final class MemoryDisk implements PgnDocumentStore, PgnFileImport {
         before: first.before!,
         beforeRevision: primary.expected,
         secondaryRef: secondary.ref,
-        compound: CompoundCommit.pair(
+        compound: PairCommit(
           id: operationId,
           primary: CompoundDocument(
             path: primary.ref.path,

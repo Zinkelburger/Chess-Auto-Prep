@@ -2,7 +2,9 @@ import 'dart:math';
 
 import 'package:path/path.dart' as p;
 
+import '../../chess/tactics/game_headers.dart';
 import '../../chess/tactics/game_ids.dart';
+import '../../chess/tactics/time_class.dart';
 import '../../diagnostics/log.dart';
 import '../../net/recent_games.dart';
 import '../../storage/my_games_files.dart';

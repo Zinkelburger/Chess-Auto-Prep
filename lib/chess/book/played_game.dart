@@ -4,7 +4,9 @@ import '../pgn/game_text.dart';
 import '../pgn/game_tree.dart';
 import '../pgn/move_label.dart' show numberedMoves;
 import '../pgn/pgn_reader.dart';
+import '../tactics/game_headers.dart';
 import '../tactics/game_ids.dart';
+import '../tactics/own_side.dart';
 
 /// How a game went for the user.
 enum GameOutcome { won, lost, drawn, unfinished }

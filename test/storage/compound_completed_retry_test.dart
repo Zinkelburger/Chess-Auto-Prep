@@ -127,7 +127,7 @@ void main() {
             }
             expect(result, isA<Saved>());
             expect(
-              (result as Saved).receipt.compound!.documentPath,
+              (result as Saved).receipt.compound!.primary.path,
               canonicalOriginal,
             );
             expect(await books.readAsString(), externalBooks);

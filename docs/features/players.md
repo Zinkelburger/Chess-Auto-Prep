@@ -25,8 +25,9 @@ Shared: `lib/chess/players/` (`Player`, `PlayerGroup`, `readPlayerList`,
 (a player's games in the master database),
 `lib/chess/players/found_player.dart` and `lib/net/player_search.dart` (who US
 Chess and FIDE have for a name; `NameSearch` asks for the dialog),
+`lib/net/us_chess.dart` (the US Chess register, for that and for ratings),
 `lib/storage/my_games_files.dart` (download cache), `lib/net/recent_games.dart`,
-`lib/net/player_ratings.dart`, and the Study owner
+and the Study owner
 (`lib/features/study/studies.dart`) for prep studies.
 
 ## Screen

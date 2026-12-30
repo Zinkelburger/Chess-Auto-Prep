@@ -53,12 +53,10 @@ final class BookFile implements BookStore {
     Directory support, {
     required this._recovery,
     this._publish = replaceFile,
-  }) : _configuredSupport = Directory(p.normalize(p.absolute(support.path))),
-       _support = canonicalRecoveryRoot(support);
+  }) : _support = PinnedRoot(support);
 
   final RecoveryGate _recovery;
-  final Directory _configuredSupport;
-  final Directory _support;
+  final PinnedRoot _support;
   final BookPublish _publish;
   String get _path => p.join(_support.path, 'books.json');
 
@@ -78,7 +76,7 @@ final class BookFile implements BookStore {
     }
     if (!_undecodable) return _baseline;
     return _recovery.run(
-      () => withDirectoryLock(_support, () => readBooksText(_path)),
+      () => withDirectoryLock(_support.folder, () => readBooksText(_path)),
     );
   }
 
@@ -101,7 +99,7 @@ final class BookFile implements BookStore {
     final BookList value;
     try {
       observed = await _recovery.run(
-        () => withDirectoryLock(_support, _observe),
+        () => withDirectoryLock(_support.folder, _observe),
       );
       value = switch (observed.text) {
         final text? => BookList.decode(_json(text)),
@@ -133,8 +131,8 @@ final class BookFile implements BookStore {
     _checkRoots();
     return _recovery.run(() async {
       _checkRoots();
-      await _support.create(recursive: true);
-      return withDirectoryLock(_support, () async {
+      await _support.folder.create(recursive: true);
+      return withDirectoryLock(_support.folder, () async {
         final current = (await _observe()).text;
         final knownAfter =
             current == next || (attempted != null && current == attempted);
@@ -145,7 +143,7 @@ final class BookFile implements BookStore {
         if (current != null && current != next && !_roundTrips(current)) {
           // What this build cannot read would be gone after the write.
           await quarantineCopy(
-            _support,
+            _support.folder,
             'books.json',
             utf8.encode(current),
             'books.json holds what this build cannot read',
@@ -176,14 +174,14 @@ final class BookFile implements BookStore {
   }
 
   void _checkRoots() {
-    if (canonicalRecoveryRoot(_configuredSupport).path != _support.path ||
+    if (_support.moved ||
         canonicalRecoveryRoot(_recovery.support).path != _support.path) {
       throw StateError('The configured book profile root changed.');
     }
   }
 
   BookSource _source(Revision? revision) => BookSource(
-    supportPath: _configuredSupport.path,
+    supportPath: _support.configured,
     canonicalSupport: _support.path,
     revision: revision,
   );

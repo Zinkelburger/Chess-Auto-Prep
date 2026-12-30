@@ -1,4 +1,5 @@
-import '../tactics/game_ids.dart';
+import '../tactics/game_headers.dart';
+import '../tactics/time_class.dart';
 
 /// One saved download choice. Months fetch every matching game in the period;
 /// a count fetches that many matching recent games, across archive boundaries.

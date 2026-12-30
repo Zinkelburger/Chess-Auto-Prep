@@ -1,9 +1,9 @@
 import 'dart:convert';
 
 import 'package:chess_auto_prep/chess/tactics/analyzed_games.dart';
-import 'package:chess_auto_prep/chess/tactics/game_ids.dart';
 import 'package:chess_auto_prep/chess/tactics/mistake_counts.dart';
 import 'package:chess_auto_prep/chess/tactics/puzzle.dart';
+import 'package:chess_auto_prep/chess/tactics/time_class.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

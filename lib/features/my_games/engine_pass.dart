@@ -1,12 +1,15 @@
 import '../../chess/fen.dart';
 import '../../chess/pgn/pgn_reader.dart';
+import '../../chess/tactics/game_headers.dart';
 import '../../chess/tactics/game_ids.dart';
 import '../../chess/tactics/mining.dart';
 import '../../chess/tactics/mistake_counts.dart';
+import '../../chess/tactics/own_side.dart';
 import '../../chess/tactics/puzzle.dart' show PuzzleNote;
 import '../../chess/tactics/right_answers.dart';
 import '../../engines/engine.dart';
 import '../../engines/engine_line.dart';
+import '../../engines/fixed_depth.dart';
 import '../../engines/right_answers_check.dart';
 
 /// The depth every move is judged at, fixed so the same game always gives
@@ -75,17 +78,13 @@ Future<GameReview?> reviewGame(
 /// or null when it reached neither [depth] nor a mate — an engine that died
 /// or was quit under the review.
 Future<Verdict?> verdictAt(Engine engine, Fen fen, {required int depth}) async {
-  EngineLine? last;
+  final EngineLine? last;
   try {
-    final search = engine.analyse(fen, multiPv: 1, depth: depth);
-    await for (final line in search.lines) {
-      if (line.multiPv == 1) last = line;
-    }
+    last = (await lastLines(engine.analyse(fen, multiPv: 1, depth: depth)))[1];
   } on EngineFailure {
     return null;
   }
-  if (last == null) return null;
-  if (last.depth < depth && last.score is! MateIn && last.pv.isNotEmpty) {
+  if (last == null || !settledAt(last, depth) && last.pv.isNotEmpty) {
     return null;
   }
   return switch (last.score) {

@@ -1,8 +1,8 @@
 import 'dart:convert';
 
 import 'package:chess_auto_prep/chess/players/download_range.dart';
-import 'package:chess_auto_prep/net/player_ratings.dart';
 import 'package:chess_auto_prep/net/recent_games.dart';
+import 'package:chess_auto_prep/net/us_chess.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -118,16 +118,13 @@ void main() {
             )
           : http.Response('', 404),
     );
-    final found = await PlayerRatings(client).lookup('12345678');
+    final found = await UsChess(client).rating('12345678');
     expect(found.name, 'Alex Rivera');
     expect(found.rating, 1910);
     await expectLater(
-      PlayerRatings(client).lookup('87654321'),
+      UsChess(client).rating('87654321'),
       throwsFormatException,
     );
-    await expectLater(
-      PlayerRatings(client).lookup('alex'),
-      throwsFormatException,
-    );
+    await expectLater(UsChess(client).rating('alex'), throwsFormatException);
   });
 }

@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:collection/collection.dart';
 import 'package:crypto/crypto.dart';
 import 'package:document_file_io/document_file_io.dart';
 import 'package:path/path.dart' as p;
@@ -51,10 +52,8 @@ final class CompoundWrites {
     this.putBackHook,
     DateTime Function() clock = DateTime.now,
     Future<void> Function(String) synchronize = syncDirectory,
-  }) : _configuredDocuments = documents,
-       _configuredSupport = support,
-       documents = canonicalRecoveryRoot(documents),
-       support = canonicalRecoveryRoot(support) {
+  }) : documentsRoot = PinnedRoot(documents),
+       supportRoot = PinnedRoot(support) {
     _journal = OperationJournal(
       name: journal,
       support: this.support,
@@ -86,10 +85,10 @@ final class CompoundWrites {
   /// The folder under Support the records are written in.
   static const journal = 'compound-writes';
 
-  final Directory _configuredDocuments;
-  final Directory _configuredSupport;
-  final Directory documents;
-  final Directory support;
+  final PinnedRoot documentsRoot;
+  final PinnedRoot supportRoot;
+  Directory get documents => documentsRoot.folder;
+  Directory get support => supportRoot.folder;
   final Future<void> Function(CompoundWriteStep)? testHook;
 
   /// Told after each PGN an edit that is set aside puts back.
@@ -113,7 +112,7 @@ final class CompoundWrites {
   Future<Settlement> commit(CompoundCommit command) async {
     try {
       _checkRoots();
-      final canonical = _canonicalCommand(command, _configuredDocuments);
+      final canonical = _canonicalCommand(command);
       _validate(canonical);
       final named = await _journal.named(canonical.id);
       if (named == null) return await _journal.run(_Note(canonical));
@@ -128,17 +127,14 @@ final class CompoundWrites {
   }
 
   void _checkRoots() {
-    if (canonicalRecoveryRoot(_configuredDocuments).path != documents.path ||
-        canonicalRecoveryRoot(_configuredSupport).path != support.path) {
+    if (documentsRoot.moved || supportRoot.moved) {
       throw const RecoveryRequired('The configured profile root changed.');
     }
   }
 
-  CompoundCommit _canonicalCommand(
-    CompoundCommit command,
-    Directory configured,
-  ) {
-    String canonical(String path) {
+  CompoundCommit _canonicalCommand(CompoundCommit command) {
+    CompoundDocument canonical(CompoundDocument document) {
+      final path = document.path;
       if (path.contains('\u0000') ||
           !p.isAbsolute(path) ||
           p.normalize(path) != path) {
@@ -146,36 +142,27 @@ final class CompoundWrites {
           'Compound document is not a managed PGN: $path.',
         );
       }
-      final originalRoot = p.normalize(p.absolute(configured.path));
-      return p.isWithin(originalRoot, path)
-          ? p.join(documents.path, p.relative(path, from: originalRoot))
-          : path;
-    }
-
-    if (command.secondary case final secondary?) {
-      return CompoundCommit.pair(
-        id: command.id,
-        training: command.training,
-        primary: CompoundDocument(
-          path: canonical(command.documentPath),
-          before: command.documentBefore,
-          after: command.documentAfter,
-        ),
-        secondary: CompoundDocument(
-          path: canonical(secondary.path),
-          before: secondary.before,
-          after: secondary.after,
-        ),
+      return CompoundDocument(
+        path: documentsRoot.canonical(path),
+        before: document.before,
+        after: document.after,
       );
     }
-    return CompoundCommit(
-      id: command.id,
-      documentPath: canonical(command.documentPath),
-      documentBefore: command.documentBefore,
-      documentAfter: command.documentAfter,
-      booksBefore: command.booksBefore,
-      booksAfter: command.booksAfter,
-    );
+
+    return switch (command) {
+      BooksCommit() => BooksCommit(
+        id: command.id,
+        primary: canonical(command.primary),
+        booksBefore: command.booksBefore,
+        booksAfter: command.booksAfter,
+      ),
+      PairCommit() => PairCommit(
+        id: command.id,
+        primary: canonical(command.primary),
+        secondary: canonical(command.secondary),
+        training: command.training,
+      ),
+    };
   }
 
   /// Finishes the edits a stopped process began, and tells the ledger what
@@ -234,23 +221,23 @@ final class CompoundWrites {
     return (
       pivots: pivots,
       references: [
-        if (command.secondary == null)
-          RenamedSections(
+        switch (command) {
+          BooksCommit(:final booksBefore, :final booksAfter) => RenamedSections(
             _books,
-            before: command.booksBefore,
-            after: command.booksAfter,
+            before: booksBefore,
+            after: booksAfter,
             repertoireRoot: p.join(documents.path, 'repertoires'),
             written: () async {
               await step(CompoundWriteStep.books);
               await step(CompoundWriteStep.training);
             },
-          )
-        else
-          LineRows(
+          ),
+          PairCommit(:final training) => LineRows(
             documents,
-            command.training,
+            training,
             written: () => step(CompoundWriteStep.training),
           ),
+        },
       ],
     );
   }
@@ -264,10 +251,7 @@ final class CompoundWrites {
         .record(
           id: backupId(relative),
           // The spelling the store keeps its versions under.
-          documentPath: p.join(
-            p.normalize(p.absolute(_configuredDocuments.path)),
-            relative,
-          ),
+          documentPath: p.join(documentsRoot.configured, relative),
           bytes: bytes,
           hash: '${sha256.convert(bytes)}',
         );
@@ -287,12 +271,6 @@ final class CompoundWrites {
   void _validate(CompoundCommit command) {
     OperationId(command.id);
     final root = p.normalize(p.absolute(documents.path));
-    if (command.secondary case final secondary?
-        when p.equals(secondary.path, command.documentPath)) {
-      throw const RecoveryRequired(
-        'Compound PGN participants must be distinct.',
-      );
-    }
     for (final document in command.documents) {
       final path = document.path;
       if (path.contains('\u0000') ||
@@ -307,22 +285,15 @@ final class CompoundWrites {
       _utf8(document.before);
       _utf8(document.after);
     }
-    if (command.training.isNotEmpty &&
-        (command.secondary == null ||
-            command.training.length != trainingParticipants.length ||
-            command.training.map((f) => f.name).toSet().length !=
-                trainingParticipants.length ||
-            command.training.any(
-              (f) => !trainingParticipants.contains(f.name),
-            ))) {
-      throw const RecoveryRequired(
-        'Invalid training participants in compound edit.',
-      );
+    switch (command) {
+      case BooksCommit():
+        _validateBooks(command);
+      case PairCommit():
+        _validatePair(command);
     }
-    for (final file in command.training) {
-      if (file.before != null) _utf8(file.before!);
-      if (file.after != null) _utf8(file.after!);
-    }
+  }
+
+  void _validateBooks(BooksCommit command) {
     // Books an edit leaves as they are may hold anything at all.
     if (command.booksBefore == command.booksAfter) return;
     for (final books in [command.booksBefore, command.booksAfter]) {
@@ -331,6 +302,27 @@ final class CompoundWrites {
       if (jsonDecode(unmarked(books)) is! Map<String, Object?>) {
         throw const RecoveryRequired('A book snapshot is not a JSON object.');
       }
+    }
+  }
+
+  void _validatePair(PairCommit command) {
+    if (p.equals(command.secondary.path, command.primary.path)) {
+      throw const RecoveryRequired(
+        'Compound PGN participants must be distinct.',
+      );
+    }
+    final names = {for (final file in command.training) file.name};
+    if (command.training.isNotEmpty &&
+        (command.training.length != trainingParticipants.length ||
+            names.length != trainingParticipants.length ||
+            !names.every(trainingParticipants.contains))) {
+      throw const RecoveryRequired(
+        'Invalid training participants in compound edit.',
+      );
+    }
+    for (final file in command.training) {
+      if (file.before case final before?) _utf8(before);
+      if (file.after case final after?) _utf8(after);
     }
   }
 }
@@ -347,32 +339,39 @@ final class _Note implements Recorded {
   String get id => command.id;
 
   @override
-  Map<String, Object?> get json => command.secondary != null
-      ? {
-          'version': command.training.isEmpty ? 2 : 3,
-          if (command.training.isNotEmpty)
-            'training': [for (final file in command.training) file.toJson()],
-          'id': command.id,
-          'state': 'committing',
-          'documents': [
-            for (final document in command.documents)
-              {
-                'path': document.path,
-                'before': document.before,
-                'after': document.after,
-              },
-          ],
-        }
-      : {
-          'version': 1,
-          'id': command.id,
-          'state': 'committing',
-          'documentPath': command.documentPath,
-          'documentBefore': command.documentBefore,
-          'documentAfter': command.documentAfter,
-          'booksBefore': command.booksBefore,
-          'booksAfter': command.booksAfter,
-        };
+  Map<String, Object?> get json => switch (command) {
+    BooksCommit(
+      :final id,
+      :final primary,
+      :final booksBefore,
+      :final booksAfter,
+    ) =>
+      {
+        'version': 1,
+        'id': id,
+        'state': _committing,
+        'documentPath': primary.path,
+        'documentBefore': primary.before,
+        'documentAfter': primary.after,
+        'booksBefore': booksBefore,
+        'booksAfter': booksAfter,
+      },
+    PairCommit(:final id, :final documents, :final training) => {
+      'version': training.isEmpty ? 2 : 3,
+      if (training.isNotEmpty)
+        'training': [for (final file in training) file.toJson()],
+      'id': id,
+      'state': _committing,
+      'documents': [
+        for (final document in documents)
+          {
+            'path': document.path,
+            'before': document.before,
+            'after': document.after,
+          },
+      ],
+    },
+  };
 }
 
 _Note _decode(String id, Object? json) {
@@ -409,11 +408,13 @@ _Note _decode(String id, Object? json) {
     throw RecoveryRequired('Unsupported compound state in $id.');
   }
   return _Note(
-    CompoundCommit(
+    BooksCommit(
       id: id,
-      documentPath: json['documentPath'] as String,
-      documentBefore: json['documentBefore'] as String,
-      documentAfter: json['documentAfter'] as String,
+      primary: CompoundDocument(
+        path: json['documentPath'] as String,
+        before: json['documentBefore'] as String,
+        after: json['documentAfter'] as String,
+      ),
       booksBefore: json['booksBefore'] as String?,
       booksAfter: json['booksAfter'] as String?,
     ),
@@ -457,7 +458,7 @@ _Note _decodePair(String id, Map<String, Object?> json) {
     throw RecoveryRequired('Unsupported compound state in $id.');
   }
   return _Note(
-    CompoundCommit.pair(
+    PairCommit(
       id: id,
       training: json['version'] == 3 ? _training(json['training']) : const [],
       primary: document(entries[0]),
@@ -472,16 +473,18 @@ const _committing = 'committing';
 
 bool _same(CompoundCommit a, CompoundCommit b) =>
     a.id == b.id &&
-    a.documentPath == b.documentPath &&
-    a.documentBefore == b.documentBefore &&
-    a.documentAfter == b.documentAfter &&
-    a.booksBefore == b.booksBefore &&
-    a.booksAfter == b.booksAfter &&
-    a.secondary?.path == b.secondary?.path &&
-    a.secondary?.before == b.secondary?.before &&
-    a.secondary?.after == b.secondary?.after &&
-    jsonEncode(a.training.map((f) => f.toJson()).toList()) ==
-        jsonEncode(b.training.map((f) => f.toJson()).toList());
+    a.primary == b.primary &&
+    switch ((a, b)) {
+      (final BooksCommit a, final BooksCommit b) =>
+        a.booksBefore == b.booksBefore && a.booksAfter == b.booksAfter,
+      (final PairCommit a, final PairCommit b) =>
+        a.secondary == b.secondary &&
+            const ListEquality<CompoundTraining>().equals(
+              a.training,
+              b.training,
+            ),
+      _ => false,
+    };
 
 void _utf8(String text) {
   if (text.contains('\u0000') ||

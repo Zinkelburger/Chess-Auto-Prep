@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 
 import '../../chess/tactics/game_ids.dart';
+import '../../chess/tactics/own_side.dart';
+import '../../chess/tactics/time_class.dart';
 import '../../storage/my_accounts.dart';
 import '../../ui/app_icons.dart';
 import '../../ui/form_dialog.dart';

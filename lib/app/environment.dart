@@ -23,10 +23,10 @@ import '../net/lichess_explorer.dart';
 import '../net/lichess_login.dart';
 import '../net/lichess_studies.dart';
 import '../net/lichess_study_writes.dart';
-import '../net/player_ratings.dart';
 import '../net/player_search.dart';
 import '../net/recent_games.dart';
 import '../net/remote_queue.dart';
+import '../net/us_chess.dart';
 import '../storage/analysis_boards.dart';
 import '../storage/audit_store.dart';
 import '../storage/backup_history.dart';
@@ -319,7 +319,7 @@ final class AppEnvironment {
       playerReports: PlayerReports(
         Directory(p.join(support.path, 'player-reports')),
       ),
-      playerRating: PlayerRatings(client).lookup,
+      playerRating: UsChess(client).rating,
       findPlayers: PlayerSearch(client).find,
       exportText: saveTextExport,
       exportPgn: const PgnExport(),

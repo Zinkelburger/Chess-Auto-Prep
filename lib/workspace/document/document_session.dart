@@ -16,6 +16,7 @@ import '../../chess/pv_text.dart';
 import '../../chess/repetition.dart';
 import '../../diagnostics/log.dart';
 import '../../storage/chapter_files.dart';
+import '../../storage/compound_commit.dart';
 import '../../storage/document_ref.dart';
 import '../../storage/operation_id.dart';
 import '../../storage/pgn_document_store.dart' as store;

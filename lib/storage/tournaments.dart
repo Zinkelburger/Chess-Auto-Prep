@@ -79,10 +79,9 @@ final class FileTournaments
     required this.support,
     required this.documents,
     this.afterPgn,
-  }) : _configuredRoot = root,
-       root = canonicalRecoveryRoot(root);
-  final Directory _configuredRoot;
-  final Directory root;
+  }) : _root = PinnedRoot(root);
+  final PinnedRoot _root;
+  Directory get root => _root.folder;
   final Directory support;
   final PgnDocumentStore documents;
   final Future<void> Function()? afterPgn;
@@ -125,7 +124,7 @@ final class FileTournaments
   }
 
   void _checkRoot() {
-    if (canonicalRecoveryRoot(_configuredRoot).path != root.path) {
+    if (_root.moved) {
       throw const FileSystemException('Tournament directory changed.');
     }
   }
@@ -155,7 +154,7 @@ final class FileTournaments
   /// Documents folder reached through a symlink still holds it.
   @override
   DocumentRef games(String id) => DocumentRef(
-    p.join(_configuredRoot.path, p.basename(_named(id)), 'games.pgn'),
+    p.join(_root.configured, p.basename(_named(id)), 'games.pgn'),
   );
   String _metadata(String id) => p.join(_folder(id), 'tournament.json');
   String _pending(String id) => p.join(_folder(id), '.v2-pending.json');

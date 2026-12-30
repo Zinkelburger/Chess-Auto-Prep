@@ -39,11 +39,13 @@ void main() {
           await syncDirectory(path);
         },
       );
-      final command = CompoundCommit(
+      final command = BooksCommit(
         id: 'nested-support',
-        documentPath: document.path,
-        documentBefore: '1. e4 *',
-        documentAfter: '1. d4 *',
+        primary: CompoundDocument(
+          path: document.path,
+          before: '1. e4 *',
+          after: '1. d4 *',
+        ),
         booksBefore: null,
         booksAfter: '{"version":1,"books":[]}',
       );

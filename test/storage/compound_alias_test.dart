@@ -22,11 +22,9 @@ void main() {
   const booksBefore = '{"version":1,"books":[]}';
   const booksAfter = '{"version":1,"books":[],"changed":true}';
 
-  CompoundCommit command(String path) => CompoundCommit(
+  CompoundCommit command(String path) => BooksCommit(
     id: 'alias-rename',
-    documentPath: path,
-    documentBefore: before,
-    documentAfter: after,
+    primary: CompoundDocument(path: path, before: before, after: after),
     booksBefore: booksBefore,
     booksAfter: booksAfter,
   );

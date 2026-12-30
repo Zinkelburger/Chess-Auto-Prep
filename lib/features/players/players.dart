@@ -5,7 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../chess/players/player.dart';
 import '../../diagnostics/log.dart';
-import '../../net/player_ratings.dart';
+import '../../net/us_chess.dart';
 import '../../storage/disk_problems.dart';
 import '../../storage/pending_writes.dart';
 import '../../storage/player_files.dart';

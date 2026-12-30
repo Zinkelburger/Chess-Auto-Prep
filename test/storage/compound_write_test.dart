@@ -36,7 +36,7 @@ void main() {
   late Directory support;
   late File document;
   late File books;
-  late CompoundCommit command;
+  late BooksCommit command;
 
   CompoundWrites engine({CompoundWriteStep? interrupt}) => CompoundWrites(
     documents: documents,
@@ -60,11 +60,13 @@ void main() {
     books = File(p.join(support.path, 'books.json'));
     await document.writeAsString(_before);
     await books.writeAsString(_booksBefore);
-    command = CompoundCommit(
+    command = BooksCommit(
       id: 'rename-1',
-      documentPath: document.path,
-      documentBefore: _before,
-      documentAfter: _after,
+      primary: CompoundDocument(
+        path: document.path,
+        before: _before,
+        after: _after,
+      ),
       booksBefore: _booksBefore,
       booksAfter: _booksAfter,
     );
@@ -112,18 +114,20 @@ void main() {
     ];
   }
 
-  CompoundCommit changed({
+  BooksCommit changed({
     String? id,
     String? path,
     String? before,
     String? after,
     String? beforeBooks,
     String? afterBooks,
-  }) => CompoundCommit(
+  }) => BooksCommit(
     id: id ?? command.id,
-    documentPath: path ?? command.documentPath,
-    documentBefore: before ?? command.documentBefore,
-    documentAfter: after ?? command.documentAfter,
+    primary: CompoundDocument(
+      path: path ?? command.primary.path,
+      before: before ?? command.primary.before,
+      after: after ?? command.primary.after,
+    ),
     booksBefore: beforeBooks ?? command.booksBefore,
     booksAfter: afterBooks ?? command.booksAfter,
   );
@@ -133,7 +137,7 @@ void main() {
     expect(await writes.commit(command), isA<Finished>());
     await expectPair(_after, _booksAfter);
     expect(await pending(), isEmpty);
-    expect((await writes.completed(command.id))!.documentBefore, _before);
+    expect((await writes.completed(command.id))!.primary.before, _before);
   });
 
   for (final step in CompoundWriteStep.values.where(
@@ -242,11 +246,13 @@ void main() {
       await books.writeAsString(list([prep('A')]));
       expect(
         await engine(interrupt: CompoundWriteStep.document).commit(
-          CompoundCommit(
+          BooksCommit(
             id: 'rename-2',
-            documentPath: course.path,
-            documentBefore: _before,
-            documentAfter: _after,
+            primary: CompoundDocument(
+              path: course.path,
+              before: _before,
+              after: _after,
+            ),
             booksBefore: list([prep('A')]),
             booksAfter: list([prep('B')]),
           ),
@@ -335,20 +341,24 @@ void main() {
     'absent book snapshots can be created and restored by an inverse',
     () async {
       await books.delete();
-      final forward = CompoundCommit(
+      final forward = BooksCommit(
         id: 'forward',
-        documentPath: document.path,
-        documentBefore: _before,
-        documentAfter: _after,
+        primary: CompoundDocument(
+          path: document.path,
+          before: _before,
+          after: _after,
+        ),
         booksBefore: null,
         booksAfter: _booksAfter,
       );
       await engine().commit(forward);
-      final inverse = CompoundCommit(
+      final inverse = BooksCommit(
         id: 'inverse',
-        documentPath: document.path,
-        documentBefore: _after,
-        documentAfter: _before,
+        primary: CompoundDocument(
+          path: document.path,
+          before: _after,
+          after: _before,
+        ),
         booksBefore: _booksAfter,
         booksAfter: null,
       );

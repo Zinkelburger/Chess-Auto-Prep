@@ -108,7 +108,11 @@ final class RecoveryGate {
   final FileRelocations relocations;
 
   /// [documents] spelled the way recovery records name it.
-  Directory get canonicalDocuments => relocations.documents;
+  Directory get canonicalDocuments => documentsRoot.folder;
+
+  /// [documents] and [support] as they were when this gate was made.
+  PinnedRoot get documentsRoot => relocations.documentsRoot;
+  PinnedRoot get supportRoot => relocations.supportRoot;
 
   /// What this process owes on the profile, shared by all its gates.
   final RecoveryLedger ledger;
@@ -182,19 +186,12 @@ final class RecoveryGate {
 
   /// [path] as the owners' records spell it: under the canonical roots.
   String _canonical(String path) {
-    final canonical = p.normalize(p.absolute(path));
-    for (final (configured, root) in [
-      (documents, compounds.documents),
-      (support, compounds.support),
-    ]) {
-      final from = p.normalize(p.absolute(configured.path));
-      if (p.equals(from, canonical) || p.isWithin(from, canonical)) {
-        return p.normalize(
-          p.join(root.path, p.relative(canonical, from: from)),
-        );
-      }
-    }
-    return canonical;
+    final absolute = p.normalize(p.absolute(path));
+    final root = [
+      documentsRoot,
+      supportRoot,
+    ].where((root) => root.holds(absolute)).firstOrNull;
+    return root?.canonical(absolute) ?? absolute;
   }
 
   /// Finishes what a stopped or failed access left half done, and tells the

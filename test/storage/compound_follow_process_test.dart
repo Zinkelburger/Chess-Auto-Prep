@@ -167,7 +167,7 @@ Future<void> main(List<String> args) async {
       ? await lineProgressPlan(documents, from: source, to: target,
           ids: const {'line': 'line'})
       : const <CompoundTraining>[];
-  final command = CompoundCommit.pair(
+  final command = PairCommit(
     id: 'follow',
     training: training,
     primary: CompoundDocument(path: source, before: sourceBefore,
