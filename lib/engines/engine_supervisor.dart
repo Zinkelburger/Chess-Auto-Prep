@@ -191,12 +191,15 @@ final class EngineSupervisor {
 
   /// Hivemind from [launch]. A GPU build waits up to [gpuPatience] for its
   /// first answer, since its first start builds a TensorRT engine for the
-  /// GPU; [onPreparing] hears it say so.
+  /// GPU; [onPreparing] hears it say so. Once [abandoned] completes nobody
+  /// waits for it any more: one still starting is killed, and the answer is
+  /// that it did not start.
   Future<HivemindStart> startHivemind(
     HivemindLaunch launch, {
     Duration patience = const Duration(seconds: 90),
     Duration gpuPatience = const Duration(minutes: 30),
     void Function(String note)? onPreparing,
+    Future<void>? abandoned,
   }) => _disposed
       ? Future.value(const HivemindStartFailed('The app is closing.'))
       : _own(
@@ -204,6 +207,7 @@ final class EngineSupervisor {
             launch,
             launch.gpu ? gpuPatience : patience,
             onPreparing,
+            abandoned,
           ),
         );
 
@@ -211,6 +215,7 @@ final class EngineSupervisor {
     HivemindLaunch launch,
     Duration patience,
     void Function(String note)? onPreparing,
+    Future<void>? abandoned,
   ) async {
     final SpawnedProcess process;
     try {
@@ -230,11 +235,26 @@ final class EngineSupervisor {
         await process.kill();
         return const HivemindStartFailed('The app is closing.');
       }
-      final engine = await HivemindProcess.start(
-        process,
-        patience: patience,
-        onPreparing: onPreparing,
-      );
+      var givenUp = false;
+      final engine = await Future.any([
+        HivemindProcess.start(
+          process,
+          patience: patience,
+          onPreparing: onPreparing,
+        ),
+        // Its own answer, as a process the kernel holds on to never gives one.
+        if (abandoned != null)
+          abandoned.then((_) async {
+            givenUp = true;
+            if (_handshakes.contains(process)) await process.kill();
+            return null;
+          }),
+      ]);
+      if (givenUp) {
+        log.i('stopped Hivemind as it started: another is wanted');
+        await process.kill();
+        return const HivemindStartFailed('Hivemind was stopped as it started.');
+      }
       if (engine == null) {
         if (_disposed) return const HivemindStartFailed('The app is closing.');
         // Killed already, but a process stuck in the kernel may never end:

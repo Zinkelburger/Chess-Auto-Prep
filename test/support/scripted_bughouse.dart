@@ -182,7 +182,7 @@ final class ScriptedBughouse {
   final options = <HivemindOptions>[];
 
   BughouseOutside get outside => (
-    launch: (options, preparing) async {
+    launch: (options, _, _) async {
       starts++;
       this.options.add(options);
       final failure = startFailure;
@@ -207,7 +207,7 @@ LabEngine scriptedLabEngine(BughouseLab lab, {ScriptedHivemind? hivemind}) {
   return LabEngine(
     lab: lab,
     options: () => HivemindOptions.defaults,
-    startEngine: (preparing) async {
+    startEngine: (preparing, _) async {
       if (engine.gone) engine = ScriptedHivemind()..answer = engine.answer;
       return HivemindStarted(engine);
     },

@@ -55,7 +55,7 @@ void main() {
       lab: lab,
       options: () => options.value,
       settingsChanged: options,
-      startEngine: (preparing) async {
+      startEngine: (preparing, _) async {
         final start = await engines.startHivemind((
           executable: path,
           directory: p.dirname(path),

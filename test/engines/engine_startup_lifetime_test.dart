@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -145,6 +146,43 @@ for line in sys.stdin:
     expect(await starting, isA<StartFailed>());
     expect(await announced.exists(), isFalse);
   }, skip: !Platform.isLinux);
+  test('a Hivemind nobody waits for any more is ended as it starts, not at '
+      'the end of its patience', () async {
+    await writeEngine();
+    final abandoned = Completer<void>();
+    bughouseStarting = supervisor.startHivemind((
+      executable: executable.path,
+      directory: root.path,
+      gpu: true,
+    ), abandoned: abandoned.future);
+    final child = await pid();
+    expect(supervisor.pids, contains(child));
+    abandoned.complete();
+    expect(
+      await bughouseStarting!.timeout(const Duration(seconds: 5)),
+      isA<HivemindStartFailed>(),
+    );
+    expect(await Directory('/proc/$child').exists(), isFalse);
+    expect(supervisor.pids, isEmpty);
+  }, skip: !Platform.isLinux);
+
+  test('a Hivemind that is up is not ended by a late word that nobody waits '
+      'for its start', () async {
+    await writeEngine(handshake: true);
+    final abandoned = Completer<void>();
+    bughouseStarting = supervisor.startHivemind((
+      executable: executable.path,
+      directory: root.path,
+      gpu: false,
+    ), abandoned: abandoned.future);
+    expect(await bughouseStarting, isA<HivemindStarted>());
+    final child = await pid();
+    abandoned.complete();
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    expect(await Directory('/proc/$child').exists(), isTrue);
+    expect(supervisor.pids, contains(child));
+  }, skip: !Platform.isLinux);
+
   test('dispose owns Hivemind through its native handshake', () async {
     await writeEngine();
     bughouseStarting = supervisor.startHivemind((

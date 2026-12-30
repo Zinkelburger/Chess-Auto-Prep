@@ -365,7 +365,7 @@ final class MonkeyWindow {
     keepTree: (_, _, {required runId}) async {},
     setFullScreen: (_) async {},
     bughouse: (
-      launch: (options, preparing) async {
+      launch: (options, _, _) async {
         await _later(150);
         return HivemindStarted(ScriptedHivemind());
       },

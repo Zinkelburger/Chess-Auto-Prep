@@ -83,6 +83,7 @@ typedef BughouseOutside = ({
   Future<HivemindStart> Function(
     HivemindOptions options,
     void Function(String note) preparing,
+    Future<void> abandoned,
   )
   launch,
   HivemindGpu? gpu,
@@ -329,12 +330,13 @@ final class AppEnvironment {
       openingBook: _bundledOpeningBook,
       setFullScreen: setWindowFullScreen,
       bughouse: (
-        launch: (options, preparing) => launchHivemind(
+        launch: (options, preparing, abandoned) => launchHivemind(
           support: support,
           engines: engines,
           options: options,
           gpu: gpu,
           preparing: preparing,
+          abandoned: abandoned,
         ),
         gpu: gpu,
         nvidia: nvidiaGpu,
@@ -561,9 +563,12 @@ final class AppEnvironment {
         StartFailed(:final reason) => StartFailed('$notice. $reason'),
       };
 
-  /// One Hivemind process, run as the settings say now.
-  Future<HivemindStart> startHivemind(void Function(String note) preparing) =>
-      bughouse.launch(settings.value.hivemind, preparing);
+  /// One Hivemind process, run as the settings say now, unless [abandoned]
+  /// completes before it is up.
+  Future<HivemindStart> startHivemind(
+    void Function(String note) preparing,
+    Future<void> abandoned,
+  ) => bughouse.launch(settings.value.hivemind, preparing, abandoned);
 }
 
 double _noJitter() => 0;

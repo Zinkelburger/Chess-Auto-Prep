@@ -125,7 +125,11 @@ final class LabEngine extends ChangeNotifier {
 
   /// Starts one engine process; the start's notes on the way, as a GPU
   /// build's first start building its TensorRT engine, go to the callback.
-  final Future<HivemindStart> Function(void Function(String note) preparing)
+  /// A start under way when `abandoned` completes may end there and then.
+  final Future<HivemindStart> Function(
+    void Function(String note) preparing,
+    Future<void> abandoned,
+  )
   _startEngine;
 
   /// How Hivemind runs, as the settings say now; [settingsChanged] tells
@@ -156,8 +160,9 @@ final class LabEngine extends ChangeNotifier {
 
   /// The start under way, which everyone who needs the engine waits for: the
   /// engine once it is [_engine], null when it did not start or was
-  /// overtaken. Dropping it cancels its ticket in [_starts].
-  Future<Hivemind?>? _starting;
+  /// overtaken. Dropping it cancels its ticket in [_starts] and completes
+  /// `abandoned`.
+  ({Future<Hivemind?> engine, Completer<void> abandoned})? _starting;
   final _starts = Latest();
 
   /// What the engine is on, which its next search waits for, and which the
@@ -224,10 +229,13 @@ final class LabEngine extends ChangeNotifier {
     if (!_on) toggle();
   }
 
-  /// Lets go of the engine: one running is quit now, one still starting as
-  /// it arrives. The next one starts after that.
+  /// Lets go of the engine: one running is quit now, one still starting is
+  /// stopped, or quit as it arrives. The next one starts after that.
   void _quit() {
-    if (_starting case final starting?) _busy = starting;
+    if (_starting case (:final engine, :final abandoned)?) {
+      _busy = engine;
+      abandoned.complete();
+    }
     if (_engine case final engine?) _busy = engine.quit();
     _starts.cancel();
     _starting = null;
@@ -484,13 +492,22 @@ final class LabEngine extends ChangeNotifier {
   /// The engine, started the first time it is needed and again after it
   /// went away; null when it did not start — the switch then says why — or
   /// nobody is asking any more.
-  Future<Hivemind?> _acquire() async =>
-      _engine ?? await (_starting ??= _start(_starts.begin()));
+  Future<Hivemind?> _acquire() async {
+    if (_engine case final engine?) return engine;
+    if (_starting == null) {
+      final abandoned = Completer<void>();
+      _starting = (
+        engine: _start(_starts.begin(), abandoned.future),
+        abandoned: abandoned,
+      );
+    }
+    return _starting!.engine;
+  }
 
   /// Starts an engine and takes it on as [_engine], unless it was let go of
   /// meanwhile: then it is quit, and only once it has gone is this over. A
   /// start that throws is a start that failed, and the next one tries again.
-  Future<Hivemind?> _start(Ticket ticket) async {
+  Future<Hivemind?> _start(Ticket ticket, Future<void> abandoned) async {
     // One process at a time: an engine that is quitting has gone before
     // the next starts, as two on one GPU may not both fit.
     await _busy.then((_) {}, onError: (Object _) {});
@@ -499,7 +516,7 @@ final class LabEngine extends ChangeNotifier {
     try {
       start = await _startEngine((note) {
         if (ticket.current) _preparing(note);
-      });
+      }, abandoned);
     } on Object catch (error, stack) {
       log.e('start Hivemind', '$error\n$stack');
       start = const HivemindStartFailed('Hivemind did not start.');

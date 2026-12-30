@@ -25,7 +25,7 @@ void main() {
     engine = LabEngine(
       lab: lab,
       options: () => HivemindOptions.defaults,
-      startEngine: (preparing) async {
+      startEngine: (preparing, _) async {
         starts++;
         return HivemindStarted(hivemind);
       },

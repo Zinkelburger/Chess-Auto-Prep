@@ -35,7 +35,7 @@ void main() {
         cpuAsked++;
         options.value = options.value.copyWith(runOn: HivemindRunOn.cpu);
       },
-      startEngine: (preparing) async {
+      startEngine: (preparing, _) async {
         starts++;
         if (startFailure case final failure?) return failure;
         if (hivemind.gone) hivemind = ScriptedHivemind();
@@ -371,7 +371,7 @@ void main() {
     final slow = LabEngine(
       lab: lab,
       options: () => options.value,
-      startEngine: (preparing) {
+      startEngine: (preparing, _) {
         preparing('Building the TensorRT engine for this GPU.');
         return started.future;
       },
@@ -398,7 +398,7 @@ void main() {
     final flaky = LabEngine(
       lab: lab,
       options: () => options.value,
-      startEngine: (_) async {
+      startEngine: (_, _) async {
         starts++;
         if (throwing) throw const FormatException('bad manifest');
         return HivemindStarted(hivemind);
@@ -420,17 +420,22 @@ void main() {
 
   group('while the engine is still starting', () {
     late List<Completer<HivemindStart>> launches;
+    late List<bool> abandoned;
     late List<ScriptedHivemind> arrived;
     late LabEngine slow;
 
     setUp(() {
       launches = [];
+      abandoned = [];
       arrived = [];
       slow = LabEngine(
         lab: lab,
         options: () => options.value,
         settingsChanged: options,
-        startEngine: (_) {
+        startEngine: (_, abandon) {
+          final at = launches.length;
+          abandoned.add(false);
+          abandon.then((_) => abandoned[at] = true).ignore();
           expect(
             arrived.every((e) => e.gone),
             isTrue,
@@ -482,6 +487,33 @@ void main() {
       expect(chosen.gone, isFalse);
       expect(chosen.asked, hasLength(1));
       expect((slow.lines as LinesOn).rows[BoardNumber.one], hasLength(3));
+    });
+
+    test('another engine chosen: the start on its way is told that nobody '
+        'waits for it, and the chosen one starts once it has ended', () async {
+      await settle();
+      options.value = options.value.copyWith(runOn: HivemindRunOn.nvidia);
+      await settle();
+      expect(abandoned, [true]);
+      launches.single.complete(const HivemindStartFailed('Stopped.'));
+      await settle();
+      expect(abandoned, [true, false]);
+      expect((await arrive()).asked, hasLength(1));
+      expect((slow.lines as LinesOn).rows[BoardNumber.one], hasLength(3));
+      expect(abandoned, [true, false]);
+    });
+
+    test('a move, the switch or leaving the mode does not end a start: only '
+        'the end of the lab does', () async {
+      await settle();
+      lab.play(BoardNumber.one, 'e2e4');
+      slow
+        ..toggle()
+        ..toggle()
+        ..close()
+        ..open();
+      await settle();
+      expect(abandoned, [false]);
     });
 
     test('another engine chosen: that the one on its way does not start is '

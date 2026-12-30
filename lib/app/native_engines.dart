@@ -144,13 +144,15 @@ Future<Uint8List?> readBundledAsset(String asset) async {
 /// its manifest; the NVIDIA build [gpu] downloaded; or the executable the
 /// user chose. A GPU build or a chosen executable that does not start says
 /// why and offers the CPU build. [preparing] hears a first GPU start
-/// building its TensorRT engine.
+/// building its TensorRT engine; [abandoned] completing stops one that is
+/// still starting ([EngineSupervisor.startHivemind]).
 Future<HivemindStart> launchHivemind({
   required Directory support,
   required EngineSupervisor engines,
   required HivemindOptions options,
   HivemindGpu? gpu,
   void Function(String note)? preparing,
+  Future<void>? abandoned,
 }) async {
   final HivemindLaunch launch;
   switch (options.runOn) {
@@ -193,7 +195,11 @@ Future<HivemindStart> launchHivemind({
       }
       launch = (executable: path, directory: p.dirname(path), gpu: false);
   }
-  final started = await engines.startHivemind(launch, onPreparing: preparing);
+  final started = await engines.startHivemind(
+    launch,
+    onPreparing: preparing,
+    abandoned: abandoned,
+  );
   return switch (started) {
     HivemindStartFailed(:final reason)
         when options.runOn != HivemindRunOn.cpu =>
