@@ -46,29 +46,4 @@ final class Tournament {
       Tournament({...json, ...values}, live: live);
 
   late final List<TournamentStanding> standings = tournamentStandings(this);
-
-  late final List<TournamentScore> scores = _scores();
-
-  List<TournamentScore> _scores() {
-    final seeded = [...standings]..sort((a, b) => a.seat.compareTo(b.seat));
-    return List.unmodifiable([
-      for (final row in seeded)
-        TournamentScore(
-          row.name,
-          row.score.wins,
-          row.score.draws,
-          row.score.losses,
-        ),
-    ]);
-  }
-}
-
-/// A derived table row. Unfinished games award neither side points.
-final class TournamentScore {
-  const TournamentScore(this.name, this.wins, this.draws, this.losses);
-  final String name;
-  final int wins;
-  final int draws;
-  final int losses;
-  double get points => wins + draws / 2;
 }

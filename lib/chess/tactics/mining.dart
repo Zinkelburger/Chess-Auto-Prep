@@ -55,12 +55,8 @@ String evalText(Verdict verdict, {bool negate = false}) {
 
 /// One move the user played: the position they faced, what they played and
 /// where it left the board.
-final class PlayedMove {
-  const PlayedMove({
-    required this.before,
-    required this.san,
-    required this.after,
-  });
+final class OwnMove {
+  const OwnMove({required this.before, required this.san, required this.after});
 
   final Fen before;
   final String san;
@@ -68,13 +64,12 @@ final class PlayedMove {
 }
 
 /// The user's moves along [tree]'s main line, when they played [side].
-List<PlayedMove> movesBy(GameTree tree, Side side) {
-  final moves = <PlayedMove>[];
+List<OwnMove> movesBy(GameTree tree, Side side) {
+  final moves = <OwnMove>[];
   var before = tree.rootFen;
-  for (var nodes = tree.children; nodes.isNotEmpty; nodes = nodes[0].children) {
-    final node = nodes[0];
+  for (final node in tree.mainLine) {
     if (before.whiteToMove == (side == Side.white)) {
-      moves.add(PlayedMove(before: before, san: node.san, after: node.fen));
+      moves.add(OwnMove(before: before, san: node.san, after: node.fen));
     }
     before = node.fen;
   }
@@ -96,7 +91,7 @@ bool isDraw(Fen fen) => positionOf(fen)?.outcome == Outcome.draw;
 /// Whether [move] is the engine's own first choice. Positions are compared
 /// rather than move strings, because the engine and the board spell castling
 /// differently.
-bool playedBest(PlayedMove move, Verdict before) =>
+bool playedBest(OwnMove move, Verdict before) =>
     before.pv.isNotEmpty &&
     pvMoves(move.before, before.pv.take(1).toList()).firstOrNull?.after ==
         move.after;
@@ -194,7 +189,7 @@ final class MinedPuzzle {
 /// [marked] is the mark a review already gave the move; without it the move
 /// is judged here ([judge]).
 MinedPuzzle? minedFrom(
-  PlayedMove move,
+  OwnMove move,
   Verdict before,
   Verdict after,
   SourceGame game, {

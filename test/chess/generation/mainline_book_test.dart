@@ -37,7 +37,7 @@ Map<String, List<ScoredBookMove>> chessDb() => {
   at('e2e4 e7e5 g1f3'): [(uci: 'b8c6', cp: -40)],
 };
 
-Map<String, List<PlayedMove>> masters() => {
+Map<String, List<PracticeMove>> masters() => {
   at('e2e4'): [
     (uci: 'c7c5', games: 600),
     (uci: 'e7e5', games: 400),
@@ -57,7 +57,7 @@ void main() {
     double replyFloor = 0.05,
     Map<String, Set<String>> pins = const {},
     Future<BookAnswer> Function(Fen)? movesAt,
-    Map<String, List<PlayedMove>>? played,
+    Map<String, List<PracticeMove>>? played,
     SearchNode? seed,
     List<SearchProgress>? progress,
     List<SearchNode>? snapshots,
@@ -356,7 +356,7 @@ void main() {
 
   group('the masters\' replies followed', () {
     Future<List<String>> followed(
-      List<PlayedMove> replies, {
+      List<PracticeMove> replies, {
       double replyFloor = 0.01,
     }) async {
       final result = await build(
@@ -814,7 +814,7 @@ void main() {
     Future<SearchResult> castle(
       List<ScoredBookMove> scored, {
       int branchPlies = 8,
-      List<PlayedMove> practice = played,
+      List<PracticeMove> practice = played,
     }) => buildMainlineBook(
       root: positionOf(after(giuoco))!,
       config: MainlineConfig(

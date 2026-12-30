@@ -650,7 +650,7 @@ ChapterEdit _lineEdit(Chapter chapter, EditSpec spec) {
       game: a,
       name: _names[spec.n % _names.length],
     ),
-    EditKind.deleteLine => lineDeleted(chapter, game: a),
+    EditKind.deleteLine => linesTakenOut(chapter, games: {a}),
     EditKind.takeOut => linesTakenOut(
       chapter,
       games: {a, _index(spec.b, count)},

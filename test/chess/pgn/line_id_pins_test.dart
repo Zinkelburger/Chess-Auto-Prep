@@ -5,6 +5,7 @@ import 'package:chess_auto_prep/chess/pgn/game_tree.dart';
 import 'package:chess_auto_prep/chess/pgn/games_written.dart';
 import 'package:chess_auto_prep/chess/pgn/line_edits.dart';
 import 'package:chess_auto_prep/chess/pgn/line_id_pins.dart';
+import 'package:chess_auto_prep/chess/pgn/line_moves.dart';
 import 'package:chess_auto_prep/chess/training/schedule.dart';
 import 'package:chess_auto_prep/chess/training/training_line.dart';
 import 'package:chess_auto_prep/features/trainer/progress.dart';
@@ -46,7 +47,7 @@ void main() {
   }
 
   test('a game moved up by a delete keeps the id it was trained under', () {
-    final after = pinned(lineDeleted(chapter, game: 0));
+    final after = pinned(linesTakenOut(chapter, games: {0}));
     expect(trainedIds(after.chapter.lines), [ids[1], 'scotch']);
     expect(after.chapter.lines.first.lineId, ids[1]);
     expect(after.games.rewritten, {1}, reason: 'the pinned game is written');
@@ -146,7 +147,7 @@ void main() {
           '// Color: White\nRepertoire by GM X\n\n'
           '[Event "A"]\n\n1. e4 e5 *\n\n[Event "B"]\n\n1. d4 d5 *\n',
     );
-    final edited = lineDeleted(banner, game: 0) as ChapterEdited;
+    final edited = linesTakenOut(banner, games: {0}) as ChapterEdited;
     final after = withIdsPinned(banner, edited.chapter, edited.games);
     expect(after.chapter.lines.single.lineId, 'line_ZDQgZDV8MQ');
   });
@@ -158,7 +159,7 @@ void main() {
   });
 
   test('a game that already names its id is left alone', () {
-    final after = pinned(lineDeleted(chapter, game: 1));
+    final after = pinned(linesTakenOut(chapter, games: {1}));
     expect(after.chapter.lines.last.text, chapter.lines.last.text);
     expect(after.games.rewritten, isEmpty);
   });
@@ -199,7 +200,7 @@ void main() {
         ),
     ];
     final before = withLines(study, lines);
-    final edit = lineDeleted(before, game: 2) as ChapterEdited;
+    final edit = linesTakenOut(before, games: {2}) as ChapterEdited;
     final after = withIdsPinned(before, edit.chapter, edit.games);
     expect(after.chapter, same(edit.chapter));
     expect(lines.skip(1).every((line) => !line.isRead), isTrue);
@@ -208,7 +209,7 @@ void main() {
 
   test('a viewer file is not pinned', () {
     final study = parseChapter(name: 'Study', text: _chapter, game: 0);
-    final edited = lineDeleted(study, game: 1) as ChapterEdited;
+    final edited = linesTakenOut(study, games: {1}) as ChapterEdited;
     final after = withIdsPinned(study, edited.chapter, edited.games);
     expect(identical(after.chapter, edited.chapter), isTrue);
   });
@@ -278,7 +279,7 @@ void main() {
 ''';
     final before = parseChapter(name: 'Spaced', text: spaced);
     final ids = trainedIds(before.lines);
-    final edited = lineDeleted(before, game: 0) as ChapterEdited;
+    final edited = linesTakenOut(before, games: {0}) as ChapterEdited;
     final after = withIdsPinned(before, edited.chapter, edited.games);
     expect(after.chapter.lines.single.lineId, ids[1]);
     expect(trainedIds(after.chapter.lines), [ids[1]]);
@@ -291,7 +292,7 @@ void main() {
       name: 'Open games',
       text: _chapter.replaceFirst('1. e4 c5 *', '1. e4 c5 2. Nf3 d6 3. d4 *'),
     );
-    final edited = lineDeleted(long, game: 0) as ChapterEdited;
+    final edited = linesTakenOut(long, games: {0}) as ChapterEdited;
     final after = withIdsPinned(long, edited.chapter, edited.games);
     expect(after.chapter, same(edited.chapter));
   });

@@ -41,8 +41,9 @@ const snapshotEvery = Duration(seconds: 2);
 /// The recurrence, all of it, in expected score for [SearchConfig.side]:
 /// a finished game is worth 1, 0.5 or 0; a position at the horizon is worth
 /// the logistic [expectedScore] of the engine's fixed-depth verdict; one of
-/// our positions is worth the best of the moves the loss window admitted; one
-/// of the opponent's is worth the average of the replies the model makes
+/// our positions is worth the best of the moves the loss window admitted, or
+/// of the shortlist when [SearchConfig.maxOurMoves] keeps one; one of the
+/// opponent's is worth the average of the replies the model makes
 /// likely, weighted by it — every reply with positive probability, or the
 /// likeliest ones renormalised when [SearchConfig.replyMass] or
 /// [SearchConfig.maxReplies] cuts the rest.

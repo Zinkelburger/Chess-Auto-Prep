@@ -100,14 +100,7 @@ ChapterEdit addChapters(
         '${read.issues.firstOrNull?.detail ?? 'it is not a position'}.',
       );
     }
-    final added = ChapterLine(
-      tags: read.tags,
-      tree: read.tree,
-      text: text,
-      trailer: '',
-      terminator: read.terminator,
-      separator: read.separator,
-    );
+    final added = ChapterLine.of(read, text: text, trailer: '');
     lines = _withNewGameAtTheEnd(lines, added, ending);
   }
   final before = chapter.lines.length;
@@ -153,7 +146,7 @@ ChapterEdit moveChapter(
   }
   final order = [for (var i = 0; i < chapter.lines.length; i++) i];
   order.insert(to, order.removeAt(index));
-  return _inOrder(chapter, order, focus: _stillShowing(chapter, order));
+  return _inOrder(chapter, order);
 }
 
 /// The study without the chapter at [index]. The last chapter stays: a study
@@ -169,13 +162,7 @@ ChapterEdit deleteChapter(Chapter chapter, {required int index}) {
     for (var i = 0; i < chapter.lines.length; i++)
       if (i != index) i,
   ];
-  return _inOrder(
-    chapter,
-    order,
-    // The chapter that took the deleted one's place, for the case where the
-    // one on screen is the one that went.
-    focus: _stillShowing(chapter, order, took: index),
-  );
+  return _inOrder(chapter, order);
 }
 
 /// The chapter at [index] with the study's six tags written again from what
@@ -197,7 +184,9 @@ ChapterEdit _retagged(
       'That chapter was not read whole, so it keeps the text it has.',
     );
   }
-  final retagged = ChapterLine(
+  final written = rewritten(
+    line,
+    tree,
     tags: withStudyTags(
       line.tags,
       study: study,
@@ -205,55 +194,32 @@ ChapterEdit _retagged(
       orientation: orientation ?? studyOrientation(line),
       root: tree.rootFen,
     ),
-    tree: tree,
-    text: line.text,
-    trailer: line.trailer,
-    terminator: line.terminator,
-    separator: line.separator,
   );
-  final written = rewritten(retagged, tree);
-  if (written case LineRefused(:final reason)) {
-    return ChapterEditRefused('The chapter could not be written: $reason.');
-  }
-  final lines = [...chapter.lines];
-  lines[index] = (written as LineRewritten).line;
-  return ChapterEdited(
-    withLines(chapter, lines),
-    GamesArranged.of(
-      GamesWritten(rewritten: {index}),
-      before: chapter.lines.length,
-    ),
+  return gameRewritten(
+    chapter,
+    index,
+    written,
+    refusal: (reason) => 'The chapter could not be written: $reason.',
   );
-}
-
-/// Where the chapter on screen is once the games are in [order].
-///
-/// It is followed by which game it is, not by where it sat: moving or
-/// deleting some other chapter must leave the same chapter on the board, or
-/// the next move the user plays is written into a chapter they never opened.
-/// [took] is the place a deleted chapter left, which is where the board goes
-/// when the chapter on screen is the one that went.
-int _stillShowing(Chapter chapter, List<int> order, {int? took}) {
-  final showing = chapter.game;
-  if (showing == null) return 0;
-  final moved = order.indexOf(showing);
-  if (moved >= 0) return moved;
-  return took == null ? 0 : took.clamp(0, order.length - 1);
 }
 
 /// The study holding its games in [order], each byte for byte as it is now,
-/// with the focus on the game at [focus] of the new order.
+/// with the same chapter on the board ([stillShowing]).
 ///
 /// The whitespace stays where the file had it rather than travelling with
 /// the game that moved, so a file written with CRLF, or one that ends
 /// without a newline, comes back the way it went in.
-ChapterEdit _inOrder(Chapter chapter, List<int> order, {required int focus}) {
+ChapterEdit _inOrder(Chapter chapter, List<int> order) {
   final moved = [for (final from in order) chapter.lines[from]];
   if (swallowsAGame(chapter, moved)) {
     return const ChapterEditRefused(_openCommentReason);
   }
   return ChapterEdited(
-    withLines(chapter, spacedAsBefore(chapter, moved), game: focus),
+    withLines(
+      chapter,
+      spacedAsBefore(chapter, moved),
+      game: stillShowing(chapter, order) ?? 0,
+    ),
     GamesArranged(order: order, before: chapter.lines.length),
   );
 }

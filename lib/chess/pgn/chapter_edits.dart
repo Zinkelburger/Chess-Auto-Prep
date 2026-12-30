@@ -166,10 +166,8 @@ _Edited? _inTheOneGame(Chapter chapter, NodePath at, MoveNode node) {
   if (tree == null) return null;
   final written = rewritten(line, withChildAdded(tree, at, node));
   if (written is! LineRewritten) return null;
-  final lines = [...chapter.lines];
-  lines[index] = written.line;
   return (
-    chapter: withLines(chapter, lines),
+    chapter: withLine(chapter, index, written.line),
     written: GamesWritten(rewritten: {index}),
   );
 }
@@ -226,10 +224,8 @@ _Edited? _extended(
         : newVariationId(seed, found.index, taken);
     line = withIdHeader(line, id) ?? line;
   }
-  final lines = [...chapter.lines];
-  lines[found.index] = line;
   return (
-    chapter: withLines(chapter, lines),
+    chapter: withLine(chapter, found.index, line),
     written: GamesWritten(rewritten: {found.index}),
   );
 }
@@ -305,7 +301,7 @@ Chapter _withNewGame(
   final lines = [...chapter.lines];
   // The game before it only gains the blank line that puts the new one on a
   // line of its own, which is not a game written again.
-  if (lines.isNotEmpty) lines.last = _spacedAfter(lines.last);
+  if (lines.isNotEmpty) lines.last = lines.last.spacedForNext;
   lines.add(
     ChapterLine(
       tags: tags,
@@ -374,20 +370,6 @@ ChapterLine? _lineThrough(Chapter chapter, List<String> sans) =>
       final tree = chapter.treeInChapter(line);
       return tree != null && pathOfSans(tree, sans) != null;
     });
-
-/// [line] with a blank line after it, so the game appended next starts its
-/// own `[Event ` line.
-ChapterLine _spacedAfter(ChapterLine line) => line.trailer.endsWith('\n\n')
-    ? line
-    : ChapterLine(
-        tags: line.tags,
-        tree: line.tree,
-        text: line.text,
-        trailer: '\n\n',
-        terminator: line.terminator,
-        separator: line.separator,
-        issues: line.issues,
-      );
 
 String _spacedPreamble(String preamble) {
   if (preamble.isEmpty || preamble.endsWith('\n\n')) return preamble;

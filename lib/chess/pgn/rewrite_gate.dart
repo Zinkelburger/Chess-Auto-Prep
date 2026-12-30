@@ -31,57 +31,70 @@ final class LineRefused extends LineRewrite {
   final String reason;
 }
 
-/// [line] carrying [tree], or why it cannot.
+/// [line] carrying [tree], or why it cannot; with [tags] or ending in
+/// [terminator] in place of its own where they are given.
 ///
 /// Both gates are here. A game reading did not take whole is refused before
 /// anything is written, because its text holds moves the tree does not. A
 /// game that passes that is written, read back and compared, which catches
 /// what the model can hold but the format cannot — a `}` typed into a
 /// comment is the one way a user can cause it.
-LineRewrite rewritten(ChapterLine line, GameTree tree) {
+LineRewrite rewritten(
+  ChapterLine line,
+  GameTree tree, {
+  List<PgnHeader>? tags,
+  String? terminator,
+}) {
   if (!line.isWhole) {
     return const LineRefused('the game was not read whole');
   }
-  final (:tags, :separator) = _openedForMoves(line, tree);
+  final ending = terminator ?? line.terminator;
+  final (tags: header, :separator) = _openedForMoves(
+    line,
+    tags ?? line.tags,
+    hasMoves: () => writeMoveText(tree, terminator: ending).isNotEmpty,
+  );
   final text = writeGameText(
-    tags,
+    header,
     tree,
-    terminator: line.terminator,
+    terminator: ending,
     separator: separator,
   );
   final back = readGame(text);
-  final reason = _difference(back, tags, separator, line.terminator, tree);
+  final reason = _difference(back, header, separator, ending, tree);
   if (reason != null) return LineRefused(reason);
   return LineRewritten(
     ChapterLine(
-      tags: tags,
+      tags: header,
       tree: tree,
       text: text,
       trailer: line.trailer,
-      terminator: line.terminator,
+      terminator: ending,
       separator: separator,
     ),
   );
 }
 
-/// [line]'s header and the space after it, for [tree]. A game that was only
+/// [tags] as [line]'s header and the space after it. A game that was only
 /// its header, the file ending at its last tag, has nothing after that tag:
 /// moves given to it go on a line of their own after a blank one, as PGN
 /// has them, or another reader takes the tag line for movetext. A game that
 /// had moves keeps its spacing, moves on the tag line included.
 ({List<PgnHeader> tags, String separator}) _openedForMoves(
   ChapterLine line,
-  GameTree tree,
-) {
-  final tags = line.tags;
+  List<PgnHeader> tags, {
+  required bool Function() hasMoves,
+}) {
   final last = tags.lastOrNull;
-  String moves(GameTree? of) =>
-      of == null ? '' : writeMoveText(of, terminator: line.terminator);
+  bool hadMoves() => switch (line.tree) {
+    final tree? => writeMoveText(tree, terminator: line.terminator).isNotEmpty,
+    null => false,
+  };
   if (last == null ||
       last.trailer.contains('\n') ||
       line.separator.contains('\n') ||
-      moves(line.tree).isNotEmpty ||
-      moves(tree).isEmpty) {
+      hadMoves() ||
+      !hasMoves()) {
     return (tags: tags, separator: line.separator);
   }
   final ended = switch (last) {

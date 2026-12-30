@@ -6,7 +6,7 @@ import 'package:chess_auto_prep/chess/pgn/chapter.dart';
 import 'package:chess_auto_prep/chess/pgn/chapter_edit.dart';
 import 'package:chess_auto_prep/chess/pgn/game_text.dart';
 import 'package:chess_auto_prep/chess/pgn/game_tree.dart';
-import 'package:chess_auto_prep/chess/pgn/line_edits.dart';
+import 'package:chess_auto_prep/chess/pgn/line_moves.dart';
 import 'package:chess_auto_prep/chess/pgn/move_text.dart';
 import 'package:chess_auto_prep/chess/pgn/tree_edit.dart';
 import 'package:chess_auto_prep/chess/training/training_line.dart';
@@ -414,7 +414,7 @@ void main() {
       const file = '$heading$first\n\n$second\n\n$third';
       final before = parseChapter(name: 'Book', text: file);
 
-      final after = edited(lineDeleted(before, game: 0));
+      final after = edited(linesTakenOut(before, games: {0}));
 
       expect(writeChapter(after.chapter), '$heading$second\n\n$third');
     });

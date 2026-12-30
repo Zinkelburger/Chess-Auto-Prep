@@ -281,16 +281,11 @@ Chapter parseChapter({required String name, required String text, int? game}) {
   final document = splitChapterText(text);
   final lines = <ChapterLine>[];
   for (final span in document.games) {
-    final read = readGame(span.text);
     lines.add(
-      ChapterLine(
-        tags: read.tags,
-        tree: read.tree,
+      ChapterLine.of(
+        readGame(span.text),
         text: span.text,
         trailer: span.trailer,
-        terminator: read.terminator,
-        separator: read.separator,
-        issues: read.issues,
       ),
     );
   }
@@ -320,6 +315,26 @@ Chapter withLines(
   lines: List.unmodifiable(lines),
   game: game ?? chapter.game,
 );
+
+/// [chapter] with [line] in place of its game at [index].
+Chapter withLine(Chapter chapter, int index, ChapterLine line) =>
+    withLines(chapter, [...chapter.lines]..[index] = line);
+
+/// Where the game on the board is once the file holds its games in [order],
+/// or null when the chapter is the whole file and there is nothing to follow.
+///
+/// It is followed by which game it is, not by where it sat: moving or taking
+/// out another must leave the same one on the board, or the next move played
+/// is written into a game the user never opened. One that was taken out
+/// leaves the board to the first game below it, else to the last.
+int? stillShowing(Chapter chapter, List<int> order) {
+  final showing = chapter.game;
+  if (showing == null) return null;
+  final moved = order.indexOf(showing);
+  if (moved >= 0) return moved;
+  final above = order.where((index) => index < showing).length;
+  return above.clamp(0, order.length - 1);
+}
 
 /// [chapter] showing its game at [game], over the very same games.
 ///

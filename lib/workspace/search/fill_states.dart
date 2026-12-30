@@ -275,7 +275,7 @@ final class BookReady extends FillToolsResult {
   });
 
   final ChessDbMoves chessDb;
-  final Future<List<PlayedMove>> Function(Fen fen) practiceAt;
+  final Future<List<PracticeMove>> Function(Fen fen) practiceAt;
   final OnDemandEvaluator engine;
 
   /// The engine's best move at [position] and its score; null when it could

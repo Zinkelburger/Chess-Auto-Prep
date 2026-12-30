@@ -166,14 +166,7 @@ ChapterEdit withoutReviews(Chapter set, Map<String, Side?> games) {
 ChapterLine? _lineOf(String text) {
   final read = readGame(text);
   if (read.tree == null || !read.rewritable) return null;
-  return ChapterLine(
-    tags: read.tags,
-    tree: read.tree,
-    text: text,
-    trailer: '\n',
-    terminator: read.terminator,
-    separator: read.separator,
-  );
+  return ChapterLine.of(read, text: text, trailer: '\n');
 }
 
 /// The set format's spacing for what was added: a blank line after every game

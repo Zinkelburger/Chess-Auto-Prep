@@ -148,19 +148,7 @@ ChapterEdit _inTheOneGame(
   final line = chapter.lines[index];
   final tree = chapter.writableTree(line);
   if (tree == null) return const ChapterEditRefused(lineNotWholeReason);
-  final result = rewritten(line, edit(tree));
-  if (result case LineRefused(:final reason)) {
-    return ChapterEditRefused(reason);
-  }
-  final lines = [...chapter.lines];
-  lines[index] = (result as LineRewritten).line;
-  return ChapterEdited(
-    withLines(chapter, lines),
-    GamesArranged.of(
-      GamesWritten(rewritten: {index}),
-      before: chapter.lines.length,
-    ),
-  );
+  return gameRewritten(chapter, index, rewritten(line, edit(tree)));
 }
 
 /// Each of [steps] made the first move at its point, in turn, as one edit.

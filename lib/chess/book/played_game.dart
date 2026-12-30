@@ -53,7 +53,7 @@ final class PlayedGame {
 
   /// The main line, each move numbered as it would start a line: `6.f3`,
   /// `6...Nf6`.
-  final List<PlayedMove> moves;
+  final List<LabelledMove> moves;
 
   /// The position before each move, then the one after the last.
   final List<String> positions;
@@ -63,7 +63,7 @@ final class PlayedGame {
 }
 
 /// One move of a [PlayedGame]'s main line.
-typedef PlayedMove = ({String uci, String label});
+typedef LabelledMove = ({String uci, String label});
 
 /// Game [index] of a file of [username]'s games, or null when it is not
 /// theirs to check: another player's, a variant, or one whose moves cannot
@@ -93,7 +93,7 @@ PlayedGame playedGame(
   String text = '',
 }) {
   final opponentSide = side == Side.white ? 'Black' : 'White';
-  final moves = <PlayedMove>[];
+  final moves = <LabelledMove>[];
   final positions = [tree.rootFen.position];
   for (final node in tree.mainLine) {
     moves.add((uci: node.uci, label: numberedMoves([node])));

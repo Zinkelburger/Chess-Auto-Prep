@@ -94,7 +94,7 @@ void main() {
 
   test('a deleted game leaves its place; the others keep theirs', () {
     final view = sectionView(file, 'Open games');
-    final edited = lineDeleted(view.chapter, game: 0) as ChapterEdited;
+    final edited = linesTakenOut(view.chapter, games: {0}) as ChapterEdited;
     final back = spliced(view, edited.chapter, edited.games)!;
     expect(back.games.order, [1, 2, 3]);
     expect(back.games.rewritten, isEmpty);

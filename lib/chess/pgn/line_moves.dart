@@ -28,8 +28,8 @@ const _rootReason = 'that line starts from another position';
 /// [chapter] without the games at [games].
 ///
 /// Nothing is read or written back to do it: those games' bytes go and the
-/// others stay where they were, exactly as `lineDeleted` does for one. The
-/// whitespace between the games that remain stays where the file put it, so
+/// others stay where they were, so a line nobody could read is as removable
+/// as any other; taking it back is undo. The whitespace between the games that remain stays where the file put it, so
 /// a file that ended without a newline goes on ending without one.
 ///
 /// [ChapterUnchanged] when [games] is empty or names no game of the file.
@@ -55,24 +55,10 @@ ChapterEdit linesTakenOut(Chapter chapter, {required Set<int> games}) {
     withLines(
       chapter,
       spacedAsBefore(chapter, lines),
-      game: _stillShowing(chapter, order),
+      game: stillShowing(chapter, order),
     ),
     GamesArranged(order: order, before: chapter.lines.length),
   );
-}
-
-/// Where the game on the board is once the file holds [order], or null when
-/// the chapter is the whole file and there is nothing to follow.
-///
-/// A game that is still there keeps the board. One that was taken out leaves
-/// it on whatever took its place, which is the first game that was below it.
-int? _stillShowing(Chapter chapter, List<int> order) {
-  final showing = chapter.game;
-  if (showing == null) return null;
-  final moved = order.indexOf(showing);
-  if (moved >= 0) return moved;
-  final above = order.where((index) => index < showing).length;
-  return above.clamp(0, order.length - 1);
 }
 
 /// [chapter] with each of [lines] appended as a game of its own, in the
@@ -153,14 +139,11 @@ List<ChapterLine> _appendedTo(Chapter chapter, List<ChapterLine> added) {
   final ending = was.isEmpty ? '\n' : was.last.trailer;
   return [
     for (final (index, line) in was.indexed)
-      index == was.length - 1 ? _spacedAfter(line) : line,
+      index == was.length - 1 ? line.spacedForNext : line,
     for (final (index, line) in added.indexed)
-      index == added.length - 1 ? line.spacedBy(ending) : _spacedAfter(line),
+      index == added.length - 1 ? line.spacedBy(ending) : line.spacedForNext,
   ];
 }
-
-ChapterLine _spacedAfter(ChapterLine line) =>
-    line.trailer.endsWith('\n\n') ? line : line.spacedBy('\n\n');
 
 /// The `//` heading with room under it for a first game, or null when it
 /// needs none — which is nearly always.
@@ -220,7 +203,7 @@ ChapterEdit lineGraftedInto(
   if (_writesTheSame(grafted, tree, into.terminator)) {
     return const ChapterUnchanged();
   }
-  return _hostRewritten(chapter, host: host, into: into, grafted: grafted);
+  return gameRewritten(chapter, host, rewritten(into, grafted));
 }
 
 /// Whether the host's moves would come out of the writer unchanged, which is
@@ -229,24 +212,3 @@ bool _writesTheSame(GameTree grafted, GameTree tree, String? terminator) =>
     grafted.rootComment == tree.rootComment &&
     writeMoveText(grafted, terminator: terminator) ==
         writeMoveText(tree, terminator: terminator);
-
-ChapterEdit _hostRewritten(
-  Chapter chapter, {
-  required int host,
-  required ChapterLine into,
-  required GameTree grafted,
-}) {
-  final written = rewritten(into, grafted);
-  if (written case LineRefused(:final reason)) {
-    return ChapterEditRefused(reason);
-  }
-  final lines = [...chapter.lines];
-  lines[host] = (written as LineRewritten).line;
-  return ChapterEdited(
-    withLines(chapter, lines),
-    GamesArranged.of(
-      GamesWritten(rewritten: {host}),
-      before: chapter.lines.length,
-    ),
-  );
-}

@@ -98,7 +98,7 @@ bool _over(SearchNode node) {
 }
 
 /// The masters' games in [world]: whole games, none at one position in three.
-List<PlayedMove> _masters(SearchWorld world, Fen fen) {
+List<PracticeMove> _masters(SearchWorld world, Fen fen) {
   if (stableHash(fen.position, world.seed ^ 7) % 3 == 0) return const [];
   final weights = world.weights(positionFrom(fen.value)) ?? const {};
   return [

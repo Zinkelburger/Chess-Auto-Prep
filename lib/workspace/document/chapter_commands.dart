@@ -4,6 +4,7 @@ import '../../chess/pgn/branch_edits.dart' as edits;
 import '../../chess/pgn/comment_edits.dart' as edits;
 import '../../chess/pgn/game_tree.dart';
 import '../../chess/pgn/line_edits.dart' as edits;
+import '../../chess/pgn/line_moves.dart' as edits;
 import 'document_session.dart';
 
 /// The edits that move, remove or rewrite whole games of the open chapter,
@@ -23,7 +24,7 @@ String? renameLine(DocumentSession session, int game, String name) =>
 
 /// Takes the line at [game] out of the file. Undo puts it back.
 String? deleteLine(DocumentSession session, int game) =>
-    session.apply((c) => edits.lineDeleted(c, game: game));
+    session.apply((c) => edits.linesTakenOut(c, games: {game}));
 
 /// Plays the chapter from [side]: the `// Color:` line, and the board.
 /// [writes] puts it in the file at once, on Read too.

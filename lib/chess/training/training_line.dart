@@ -189,7 +189,7 @@ TrainingLine _lineOf(
   required LineKey key,
   required Side side,
 }) {
-  final moves = List<MoveNode>.unmodifiable(_mainLine(line.tree!));
+  final moves = List<MoveNode>.unmodifiable(line.tree!.mainLine);
   final window = quizWindow(moves);
   return TrainingLine(
     key: key,
@@ -222,16 +222,6 @@ TrainingLine _lineOf(
     start: start,
     end: end == null || end < start ? moves.length : end + 1,
   );
-}
-
-List<MoveNode> _mainLine(GameTree tree) {
-  final moves = <MoveNode>[];
-  var children = tree.children;
-  while (children.isNotEmpty) {
-    moves.add(children.first);
-    children = children.first.children;
-  }
-  return moves;
 }
 
 /// Whether [line] is a whole game kept to be read ([TrainingLine.modelGame]),

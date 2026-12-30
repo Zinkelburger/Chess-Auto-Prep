@@ -4,7 +4,7 @@ import 'package:dartchess/dartchess.dart' show Position;
 
 import '../../chess/explorer_choice.dart';
 import '../../chess/fen.dart';
-import '../../chess/generation/mainline_book.dart' show PlayedMove;
+import '../../chess/generation/mainline_book.dart' show PracticeMove;
 import '../../chess/generation/played_policy.dart';
 import '../../chess/generation/sources.dart';
 import '../../engines/move_policy.dart';
@@ -46,7 +46,7 @@ sealed class PlayedLookup {
 final class PlayedFound extends PlayedLookup {
   const PlayedFound(this.moves, {this.whenNone});
 
-  final List<PlayedMove> moves;
+  final List<PracticeMove> moves;
   final String? whenNone;
 }
 
@@ -176,7 +176,7 @@ final class MastersPlayed {
 
   /// The replies masters played at [fen], most played first, over the
   /// board or not; none where the games cannot be read.
-  Future<List<PlayedMove>> at(Fen fen) async => switch (await _book.lookup(
+  Future<List<PracticeMove>> at(Fen fen) async => switch (await _book.lookup(
     fen,
     classicalOnly: false,
   )) {

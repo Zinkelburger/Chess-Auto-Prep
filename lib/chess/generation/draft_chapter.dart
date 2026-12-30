@@ -106,7 +106,7 @@ List<String> partedBy(List<String> names, List<GameTree> trees) {
     final next = <String, Set<String>>{};
     void walk(int index, void Function(String way, MoveNode move) visit) {
       var way = '';
-      for (final move in _mainLine(trees[index])) {
+      for (final move in trees[index].mainLine) {
         visit(way, move);
         way = '$way ${move.uci}';
       }
@@ -147,16 +147,6 @@ List<String> partedBy(List<String> names, List<GameTree> trees) {
 /// How many of the moves that part same-named lines a name holds, unless it
 /// takes more to tell them apart.
 const partingMoves = 2;
-
-List<MoveNode> _mainLine(GameTree tree) {
-  final line = <MoveNode>[];
-  var at = tree.children;
-  while (at.isNotEmpty) {
-    line.add(at.first);
-    at = at.first.children;
-  }
-  return line;
-}
 
 /// The opening family most of [names] belong to — `Italian Game` of
 /// `Italian Game: Two Knights Defense` — when two or more lines, and more

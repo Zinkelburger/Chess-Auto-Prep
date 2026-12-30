@@ -201,7 +201,7 @@ void main() {
       'config': config().json,
       'games': [result.record.json],
     });
-    expect(tournament.scores.map((s) => s.points), [0, 0]);
+    expect(tournament.standings.map((s) => s.score.points), [0, 0]);
   });
   test('TimeControl writes whole seconds without a decimal', () async {
     Future<String> tag(Map<String, Object?> time) async {

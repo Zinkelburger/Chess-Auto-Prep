@@ -1,6 +1,6 @@
 import 'package:dartchess/dartchess.dart' show Position;
 
-import 'mainline_book.dart' show PlayedMove, legalPractice;
+import 'mainline_book.dart' show PracticeMove, legalPractice;
 import 'sources.dart';
 
 /// What the games of a database say the opponent plays at [position], as
@@ -18,7 +18,7 @@ import 'sources.dart';
 /// reads as two thirds and one third.
 ({Policy policy, int games}) playedPolicy(
   Position position,
-  List<PlayedMove> practice,
+  List<PracticeMove> practice,
 ) {
   final legal = legalPractice(position, practice);
   return (

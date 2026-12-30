@@ -27,6 +27,12 @@ final class ChapterLine {
          issues: issues,
        );
 
+  /// The game [text], which [read] was read from.
+  ChapterLine.of(GameRead read, {required this.text, required this.trailer})
+    : tags = read.tags,
+      result = tagValue(read.tags, 'Result') ?? read.terminator,
+      _read = _movesOf(read);
+
   /// The game [text] with its moves not read yet: [tags] is its header
   /// block ([readHeaders]), and everything below the header — [tree],
   /// [terminator], [separator], [issues] — is read from [text] the first
@@ -96,6 +102,11 @@ final class ChapterLine {
   /// at the end of the file.
   ChapterLine spacedBy(String trailer) =>
       ChapterLine._(tags, text, trailer, result, _read);
+
+  /// The same game with a blank line after it, so that one written next
+  /// starts its own `[Event ` line.
+  ChapterLine get spacedForNext =>
+      trailer.endsWith('\n\n') ? this : spacedBy('\n\n');
 
   /// Whether [tree] holds everything [text] holds.
   ///

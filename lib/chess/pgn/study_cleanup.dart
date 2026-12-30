@@ -189,35 +189,16 @@ ChapterEdit _edit(
     );
   }
   final next = change(line, line.tree!);
-  final updated = ChapterLine(
-    tags: next.tags,
-    tree: next.tree,
-    text: line.text,
-    trailer: line.trailer,
-    terminator: next.result,
-    separator: line.separator,
-  );
-  final written = rewritten(updated, next.tree);
-  if (written case LineRefused(:final reason)) {
-    return ChapterEditRefused(reason);
-  }
-  final lines = [...chapter.lines];
-  lines[index] = (written as LineRewritten).line;
-  return ChapterEdited(
-    withLines(chapter, lines),
-    GamesArranged.of(GamesWritten(rewritten: {index}), before: lines.length),
+  return gameRewritten(
+    chapter,
+    index,
+    rewritten(line, next.tree, tags: next.tags, terminator: next.result),
   );
 }
 
 GameTree _mainline(GameTree tree) {
-  final moves = <MoveNode>[];
-  var node = tree.children.firstOrNull;
-  while (node != null) {
-    moves.add(node);
-    node = node.children.firstOrNull;
-  }
   var children = <MoveNode>[];
-  for (final move in moves.reversed) {
+  for (final move in tree.mainLine.toList().reversed) {
     children = [move.copyWith(children: children)];
   }
   return GameTree(

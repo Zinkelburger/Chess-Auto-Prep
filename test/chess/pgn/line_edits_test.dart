@@ -4,6 +4,7 @@ import 'package:chess_auto_prep/chess/pgn/chapter.dart';
 import 'package:chess_auto_prep/chess/pgn/chapter_edit.dart';
 import 'package:chess_auto_prep/chess/pgn/game_text.dart';
 import 'package:chess_auto_prep/chess/pgn/line_edits.dart';
+import 'package:chess_auto_prep/chess/pgn/line_moves.dart';
 import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter_test/flutter_test.dart';
 
@@ -21,9 +22,9 @@ void main() {
   /// The game on the board after deleting game [took] of three while
   /// [showing] is shown.
   int? showingAfter(int showing, int took) => edited(
-    lineDeleted(
+    linesTakenOut(
       parseChapter(name: 'Study', text: three, game: showing),
-      game: took,
+      games: {took},
     ),
   ).chapter.game;
 
@@ -34,27 +35,39 @@ void main() {
         renamedLine(chapter, game: game, name: 'X'),
         isA<ChapterUnchanged>(),
       );
-      expect(lineDeleted(chapter, game: game), isA<ChapterUnchanged>());
+      expect(linesTakenOut(chapter, games: {game}), isA<ChapterUnchanged>());
     }
   });
 
   test('a study keeps at least one chapter; a file of games need not', () {
     const one = '[Event "A"]\n\n1. e4 *\n';
     expect(
-      lineDeleted(parseChapter(name: 'S', text: one, game: 0), game: 0),
+      linesTakenOut(
+        parseChapter(name: 'S', text: one, game: 0),
+        games: {0},
+      ),
       isA<ChapterEditRefused>(),
     );
     expect(
-      lineDeleted(parseChapter(name: 'F', text: one), game: 0),
+      linesTakenOut(
+        parseChapter(name: 'F', text: one),
+        games: {0},
+      ),
       isA<ChapterEdited>(),
     );
     expect(
-      lineDeleted(parseChapter(name: 'S', text: three, game: 0), game: 1),
+      linesTakenOut(
+        parseChapter(name: 'S', text: three, game: 0),
+        games: {1},
+      ),
       isA<ChapterEdited>(),
     );
     const two = '[Event "A"]\n\n1. e4 *\n\n[Event "B"]\n\n1. d4 *\n';
     expect(
-      lineDeleted(parseChapter(name: 'S', text: two, game: 0), game: 1),
+      linesTakenOut(
+        parseChapter(name: 'S', text: two, game: 0),
+        games: {1},
+      ),
       isA<ChapterEdited>(),
       reason: 'a study of two keeps one',
     );
@@ -106,7 +119,7 @@ void main() {
   test('deleting a line takes its game out and moves no other', () {
     final before = white();
 
-    final after = edited(lineDeleted(before, game: 1));
+    final after = edited(linesTakenOut(before, games: {1}));
 
     expect(after.chapter.lines, hasLength(2));
     expect(after.chapter.lines[0].text, before.lines[0].text);
@@ -117,7 +130,7 @@ void main() {
   });
 
   test('the file a deletion produces reads back as the chapter it made', () {
-    final after = edited(lineDeleted(white(), game: 0));
+    final after = edited(linesTakenOut(white(), games: {0}));
 
     final reread = parseChapter(
       name: 'Gambit',

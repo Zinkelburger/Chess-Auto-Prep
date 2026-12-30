@@ -5,7 +5,6 @@ import 'chapter.dart';
 import 'chapter_edit.dart';
 import 'comment_text.dart';
 import 'game_tree.dart';
-import 'games_written.dart';
 import 'rewrite_gate.dart';
 import 'tree_edit.dart';
 
@@ -294,16 +293,7 @@ ChapterEdit _rewriteGame(
   }
   final tree = edit(line.tree!);
   if (tree == null) return const ChapterUnchanged();
-  final rewrittenLine = rewritten(line, tree);
-  if (rewrittenLine case LineRefused(:final reason)) {
-    return ChapterEditRefused(reason);
-  }
-  final lines = [...chapter.lines];
-  lines[index] = (rewrittenLine as LineRewritten).line;
-  return ChapterEdited(
-    withLines(chapter, lines),
-    GamesArranged.of(GamesWritten(rewritten: {index}), before: lines.length),
-  );
+  return gameRewritten(chapter, index, rewritten(line, tree));
 }
 
 GameTree _annotated(GameTree tree, List<ReviewValue> values) {

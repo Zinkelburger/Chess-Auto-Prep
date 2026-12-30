@@ -204,8 +204,7 @@ void _readTournament(Tournament t) {
     t.id,
     t.status,
     t.error,
-    t.scores,
-    t.standings.map((s) => s.name).toList(),
+    t.standings.map((s) => (s.name, s.score.points)).toList(),
   ]);
   readAll([
     c.name,

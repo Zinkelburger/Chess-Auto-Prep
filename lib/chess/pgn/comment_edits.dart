@@ -227,14 +227,21 @@ CommentResult _inTheOneGame(
   final node = tree.nodeAt(at);
   final changed = node == null ? null : change(node);
   if (changed == null || identical(changed, node)) return _unchanged(chapter);
-  switch (rewritten(line, withNodeChanged(tree, at, (_) => changed))) {
+  return _gameWritten(
+    chapter,
+    game,
+    rewritten(line, withNodeChanged(tree, at, (_) => changed)),
+  );
+}
+
+/// [chapter] with its game at [game] as [written] has it.
+CommentResult _gameWritten(Chapter chapter, int game, LineRewrite written) {
+  switch (written) {
     case LineRefused(:final reason):
       return CommentUnwritable(reason);
     case LineRewritten(line: final written):
-      final lines = [...chapter.lines];
-      lines[game] = written;
       return CommentWritten(
-        withLines(chapter, lines),
+        withLine(chapter, game, written),
         written: GamesWritten(rewritten: {game}),
       );
   }
@@ -380,16 +387,7 @@ CommentResult _withIntroduction(
     first,
     withComment(tree, const NodePath.root(), comment),
   );
-  if (written case LineRefused(:final reason)) {
-    return CommentUnwritable(reason);
-  }
-  final index = chapter.lines.indexOf(first);
-  final lines = [...chapter.lines];
-  lines[index] = (written as LineRewritten).line;
-  return CommentWritten(
-    withLines(chapter, lines),
-    written: GamesWritten(rewritten: {index}),
-  );
+  return _gameWritten(chapter, chapter.lines.indexOf(first), written);
 }
 
 /// The chapter as it was, because the words would have left the file

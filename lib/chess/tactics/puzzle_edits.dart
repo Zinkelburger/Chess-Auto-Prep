@@ -1,7 +1,6 @@
 import '../fen.dart';
 import '../pgn/chapter.dart';
 import '../pgn/chapter_edit.dart';
-import '../pgn/chapter_line.dart';
 import '../pgn/game_text.dart';
 import '../pgn/games_written.dart';
 import '../pgn/rewrite_gate.dart';
@@ -127,26 +126,11 @@ ChapterEdit _withTags(Chapter set, int index, Map<String, String?> values) {
   for (final MapEntry(:key, :value) in values.entries) {
     tags = _set(tags, key, value);
   }
-  final retagged = ChapterLine(
-    tags: tags,
-    tree: tree,
-    text: line.text,
-    trailer: line.trailer,
-    terminator: line.terminator,
-    separator: line.separator,
-  );
-  final written = rewritten(retagged, tree);
-  if (written case LineRefused(:final reason)) {
-    return ChapterEditRefused('The puzzle could not be written: $reason.');
-  }
-  final lines = [...set.lines];
-  lines[index] = (written as LineRewritten).line;
-  return ChapterEdited(
-    withLines(set, lines),
-    GamesArranged.of(
-      GamesWritten(rewritten: {index}),
-      before: set.lines.length,
-    ),
+  return gameRewritten(
+    set,
+    index,
+    rewritten(line, tree, tags: tags),
+    refusal: (reason) => 'The puzzle could not be written: $reason.',
   );
 }
 

@@ -99,7 +99,7 @@ final class DocumentCursor implements ValueListenable<NodePath> {
   PlayedFrom? playedOn(List<MoveNode> moves) =>
       _played([for (final move in moves) _asPlayed(move)]);
 
-  PlayedFrom? _played(List<PlayedMove> further) {
+  PlayedFrom? _played(List<HistoryMove> further) {
     final tree = _tree();
     return repeatableMoves(tree?.rootFen ?? Fen.initial, [
       if (tree != null) ...tree.lineTo(value).map(_asPlayed),
@@ -107,7 +107,7 @@ final class DocumentCursor implements ValueListenable<NodePath> {
     ]);
   }
 
-  static PlayedMove _asPlayed(MoveNode move) =>
+  static HistoryMove _asPlayed(MoveNode move) =>
       (san: move.san, uci: move.uci, after: move.fen);
 
   /// The move that reached [boardFen], as UCI, for the highlight.

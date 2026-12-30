@@ -2,7 +2,6 @@ import 'package:dartchess/dartchess.dart' show Side;
 
 import 'chapter.dart';
 import 'chapter_edit.dart';
-import 'chapter_line.dart';
 import 'game_text.dart';
 import 'games_written.dart';
 import 'rewrite_gate.dart';
@@ -36,15 +35,7 @@ ChapterEdit setStudyTrainingSides(Chapter chapter, Map<int, Side> sides) {
         trailer: line.tags.firstOrNull?.trailer ?? '\n',
       ),
     ];
-    final next = ChapterLine(
-      tags: tags,
-      tree: line.tree,
-      text: line.text,
-      trailer: line.trailer,
-      terminator: line.terminator,
-      separator: line.separator,
-    );
-    final result = rewritten(next, line.tree!);
+    final result = rewritten(line, line.tree!, tags: tags);
     if (result case LineRefused(:final reason)) {
       return ChapterEditRefused(reason);
     }

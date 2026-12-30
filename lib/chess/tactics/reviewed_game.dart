@@ -46,11 +46,7 @@ ReviewedMistakes? mistakesOf(ChapterLine line, Side side) {
       final kind = MistakeKind.marked(mark);
       counts = counts.plus(kind);
       if (was != null && now != null) {
-        final move = PlayedMove(
-          before: fen,
-          san: played.san,
-          after: played.fen,
-        );
+        final move = OwnMove(before: fen, san: played.san, after: played.fen);
         final before = _verdict(was, fen, _better(ways));
         final after = _verdict(now, played.fen, const []);
         puzzles.addAll([?minedFrom(move, before, after, game, marked: kind)]);

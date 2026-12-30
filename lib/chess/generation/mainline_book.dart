@@ -51,7 +51,7 @@ import 'terminal.dart';
 typedef ScoredBookMove = ({String uci, int cp});
 
 /// One reply masters played and in how many games.
-typedef PlayedMove = ({String uci, int games});
+typedef PracticeMove = ({String uci, int games});
 
 /// What ChessDB said when asked about one position.
 sealed class BookAnswer {
@@ -147,7 +147,7 @@ Future<SearchResult> buildMainlineBook({
   required Position root,
   required MainlineConfig config,
   required Future<BookAnswer> Function(Fen fen) movesAt,
-  required Future<List<PlayedMove>> Function(Fen fen) practiceAt,
+  required Future<List<PracticeMove>> Function(Fen fen) practiceAt,
   Future<ScoredBookMove?> Function(Position position)? engineAt,
   SearchNode? seed,
   CancelSignal? isCancelled,
@@ -260,7 +260,7 @@ final class _Sources {
 
   final MainlineConfig config;
   final Future<BookAnswer> Function(Fen fen) _movesAt;
-  final Future<List<PlayedMove>> Function(Fen fen) practiceAt;
+  final Future<List<PracticeMove>> Function(Fen fen) practiceAt;
   final Future<ScoredBookMove?> Function(Position position)? _engineAt;
 
   /// The engine's answers by position: a position scored and then played on
@@ -439,7 +439,7 @@ Future<List<_Reply>> _followed(_Node node, _Sources sources) async {
     node.position,
     await sources.practiceAt(node.path.fen),
   );
-  int games(Iterable<PlayedMove> moves) =>
+  int games(Iterable<PracticeMove> moves) =>
       moves.fold(0, (sum, move) => sum + move.games);
   final all = games(practice);
   final taken = [
@@ -529,7 +529,7 @@ Future<String> _best(
   List<ScoredBookMove> moves,
   Position position,
   Fen fen,
-  Future<List<PlayedMove>> Function(Fen fen) practiceAt,
+  Future<List<PracticeMove>> Function(Fen fen) practiceAt,
 ) async {
   final tied = moves.where((m) => m.cp == moves.first.cp).toList();
   if (tied.length < 2) return moves.first.uci;
@@ -544,7 +544,10 @@ Future<String> _best(
 /// Masters spell castling king onto rook (`e8h8`), ChessDB king to its square
 /// (`e8g8`); both spellings are one move, their games added. A move not legal
 /// here is dropped, so it takes no share of the replies.
-List<PlayedMove> legalPractice(Position position, List<PlayedMove> practice) {
+List<PracticeMove> legalPractice(
+  Position position,
+  List<PracticeMove> practice,
+) {
   final legal = legalMovesOf(position);
   final games = <String, int>{};
   for (final move in practice) {

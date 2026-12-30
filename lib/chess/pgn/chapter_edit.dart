@@ -1,6 +1,7 @@
 import 'chapter.dart';
 import 'chapter_line.dart';
 import 'games_written.dart';
+import 'rewrite_gate.dart';
 
 /// What an edit that may move, remove or rewrite whole games did.
 ///
@@ -31,6 +32,27 @@ final class ChapterEditRefused extends ChapterEdit {
 
   final String reason;
 }
+
+/// [chapter] with its game at [index] as [written] has it and every other
+/// byte for byte, or refused for the reason the gate gave, put as [refusal]
+/// puts it.
+ChapterEdit gameRewritten(
+  Chapter chapter,
+  int index,
+  LineRewrite written, {
+  String Function(String reason)? refusal,
+}) => switch (written) {
+  LineRefused(:final reason) => ChapterEditRefused(
+    refusal?.call(reason) ?? reason,
+  ),
+  LineRewritten(:final line) => ChapterEdited(
+    withLine(chapter, index, line),
+    GamesArranged.of(
+      GamesWritten(rewritten: {index}),
+      before: chapter.lines.length,
+    ),
+  ),
+};
 
 /// What a game that reading could not take whole refuses with. It keeps its
 /// own bytes, so an edit that would have to write it again does not happen.

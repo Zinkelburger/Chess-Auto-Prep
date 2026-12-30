@@ -52,7 +52,7 @@ PuzzleGame? puzzleGame(Puzzle puzzle, {String? saved}) {
     final read = readGame(text);
     final tree = read.tree;
     if (tree == null || tree.children.isEmpty) continue;
-    final moves = _mainLine(tree);
+    final moves = tree.mainLine.toList(growable: false);
     return PuzzleGame(
       text: text,
       tags: read.tags,
@@ -91,11 +91,6 @@ String _fromSet(Puzzle puzzle) {
       '${header('Result', '*')}'
       '\n${puzzle.sourceMoves} *';
 }
-
-List<MoveNode> _mainLine(GameTree tree) => [
-  for (var nodes = tree.children; nodes.isNotEmpty; nodes = nodes[0].children)
-    nodes[0],
-];
 
 /// The first ply whose position before it is [puzzle], by position only:
 /// the move counters of a puzzle and its game can differ.
