@@ -108,7 +108,7 @@ abstract base class _ReadingView extends DocumentModeView {
 
   final DocumentModes _modes;
   final ValueNotifier<bool> editing;
-  late final _readEdit = ReadEdit(workspace, editing, say: requests.say);
+  late final _readEdit = ReadEdit(workspace, editing, say: requests.status.say);
 
   Solitaire? get _solitaire => workspace.solitaire;
 
@@ -339,7 +339,7 @@ final class ViewerView extends _ReadingView {
     WorkspaceTab.filter => ViewerFilterPane(
       viewer: _modes.viewer,
       filter: _modes.filter,
-      say: requests.say,
+      say: requests.status.say,
       onSaveToStudy: _addSelection,
       onPosition: _filterByPosition,
     ),
@@ -393,16 +393,19 @@ final class ViewerView extends _ReadingView {
         ? 'White'
         : 'Black';
     if (found.every((game) => game.puzzles.isEmpty)) {
-      return requests.say('No mistakes by $whose to add.', problem: false);
+      return requests.status.say(
+        'No mistakes by $whose to add.',
+        problem: false,
+      );
     }
     final (:added, :hidden, :problem) = await _myGames.addReviewed(
       found,
       others: others,
     );
     if (problem != null) {
-      return requests.say('The puzzles could not be saved: $problem.');
+      return requests.status.say('The puzzles could not be saved: $problem.');
     }
-    requests.say(
+    requests.status.say(
       switch (added) {
         0 => '$whose’s mistakes are already in your puzzles.',
         1 when hidden > 0 =>
@@ -455,7 +458,7 @@ final class ViewerView extends _ReadingView {
         busy
             ? null
             : () => unawaited(
-                exportViewerPgn(menu.context, viewer, requests.say),
+                exportViewerPgn(menu.context, viewer, requests.status.say),
               ),
         menu: TopMenu.file,
       ),
@@ -622,7 +625,7 @@ final class StudyView extends _ReadingView {
     studies: _modes.studies,
     session: workspace.session,
     became: _became,
-    say: requests.say,
+    say: requests.status.say,
     onLichessLogin: lichessLogin,
   );
 
@@ -663,7 +666,7 @@ final class StudyView extends _ReadingView {
   /// What a change from the menu became: the sentence when it did not
   /// happen, the study it made or filled opened when it did.
   void _became(StudyResult result) => switch (result) {
-    final StudyProblem problem => requests.say(
+    final StudyProblem problem => requests.status.say(
       problem.sentence,
       action: retryAction(problem, _became),
     ),

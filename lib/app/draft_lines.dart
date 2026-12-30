@@ -86,7 +86,7 @@ Future<void> _addAll({
     to: into,
   );
   if (moved is! LibraryDone) {
-    requests.say(linesNotMoved(moved));
+    requests.status.say(linesNotMoved(moved));
     return;
   }
   final lines = count == 1 ? '1 line' : '$count lines';
@@ -97,5 +97,5 @@ Future<void> _addAll({
       fill.draftAdded(draft);
     }
   }
-  requests.say('$lines added to ${into.name}', problem: false);
+  requests.status.say('$lines added to ${into.name}', problem: false);
 }

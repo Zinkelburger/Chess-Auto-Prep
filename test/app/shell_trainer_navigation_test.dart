@@ -198,7 +198,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(w.requests.training, isFalse);
       expect(w.session.source, kidMain);
-      expect(w.requests.status, isNotNull);
+      expect(w.requests.status.text, isNotNull);
       expect(w.lineTrainer.lesson!.suspended, isTrue);
       expect(w.progress.reviews, isEmpty);
     },

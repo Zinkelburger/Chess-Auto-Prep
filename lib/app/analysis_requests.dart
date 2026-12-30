@@ -172,7 +172,7 @@ final class AnalysisRequests {
         final result = await _toBoard(ticket, chapter);
         // What the paste left out is said, not silently dropped.
         if (result is RequestDone && note != null) {
-          _requests.say(note, problem: false);
+          _requests.status.say(note, problem: false);
         }
         return result;
     }
@@ -196,7 +196,7 @@ final class AnalysisRequests {
         if (link.ply case final ply?) {
           _session.cursor.goTo(NodePath.of(List.filled(ply, 0)));
         }
-        if (note != null) _requests.say(note, problem: false);
+        if (note != null) _requests.status.say(note, problem: false);
         return result;
     }
   }
@@ -213,7 +213,7 @@ final class AnalysisRequests {
     final ticket = _links.begin();
     final place = _requests._here;
     final shownTo = _session.shownTo;
-    _requests.say(fetching, problem: false);
+    _requests.status.say(fetching, problem: false);
     String? text;
     try {
       text = await _requests._games.lichessGame(link.id);
@@ -224,8 +224,8 @@ final class AnalysisRequests {
     final goneOn =
         !place.sameAs(_requests._here) || shownTo != _session.shownTo;
     // What was said since, by a later request, stands.
-    if (_requests.status == fetching) {
-      _requests.say(
+    if (_requests.status.text == fetching) {
+      _requests.status.say(
         text == null && !goneOn
             ? 'Could not get that game from Lichess. Check the link and the '
                   'connection.'

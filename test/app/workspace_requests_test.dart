@@ -54,7 +54,7 @@ void main() {
     test('puts a chapter on the board and says nothing', () async {
       expect(await w.requests.open(kid), isA<RequestDone>());
       expect(w.session.source, kid);
-      expect(w.requests.status, isNull);
+      expect(w.requests.status.text, isNull);
     });
 
     test('a chapter that vanished is refused in a sentence', () async {
@@ -62,7 +62,7 @@ void main() {
       final result = await w.requests.open(kid);
       expect(result, isA<RequestRefused>());
       expect((result as RequestRefused).sentence, 'Main is no longer on disk');
-      expect(w.requests.status, 'Main is no longer on disk');
+      expect(w.requests.status.text, 'Main is no longer on disk');
       expect(w.session.source, isNull);
     });
 
@@ -123,7 +123,7 @@ void main() {
       expect(await first, isA<RequestDropped>());
       expect(await second, isA<RequestDone>());
       expect(w.session.source, benko);
-      expect(w.requests.status, isNull);
+      expect(w.requests.status.text, isNull);
     });
   });
 
@@ -241,7 +241,7 @@ void main() {
 
     test('a closed file dialog imports nothing', () async {
       expect(await w.requests.imports.importFile(), isA<RequestDropped>());
-      expect(w.requests.status, isNull);
+      expect(w.requests.status.text, isNull);
     });
 
     test('a file that cannot be read is said in a sentence', () async {
@@ -447,7 +447,7 @@ void main() {
       w.lichess.pgn = null;
       final result = await openListed();
       expect((result as RequestRefused).sentence, 'Could not fetch that game.');
-      expect(w.requests.status, 'Could not fetch that game.');
+      expect(w.requests.status.text, 'Could not fetch that game.');
       expect(w.requests.mode, Mode.repertoires);
       expect(w.session.source, kid);
     });
@@ -485,7 +485,7 @@ void main() {
       expect(await listed, isA<RequestDropped>());
       expect(w.requests.mode, Mode.repertoires);
       expect(w.session.source, benko);
-      expect(w.requests.status, isNull);
+      expect(w.requests.status.text, isNull);
     });
 
     test('from This file is put on the board where its main line reaches '
@@ -543,7 +543,7 @@ void main() {
       expect(w.session.isScratch, isTrue);
       expect(w.session.orientation, Side.black);
       expect(w.session.cursor.currentMove?.san, 'e4');
-      expect(w.requests.status, isNull);
+      expect(w.requests.status.text, isNull);
       expect(w.store.creates, isEmpty);
     });
 
@@ -554,7 +554,7 @@ void main() {
         await w.requests.open(kid);
         input.clipboardText = 'lichess.org/AbCd1234';
         await w.requests.analysis.paste();
-        expect(w.requests.status, startsWith('Could not get that game'));
+        expect(w.requests.status.text, startsWith('Could not get that game'));
         expect(w.session.source, kid);
       },
     );
@@ -594,7 +594,7 @@ void main() {
       input.clipboardText = 'no moves here';
       final result = await w.requests.analysis.paste();
       expect(result, isA<RequestRefused>());
-      expect(w.requests.status, startsWith('The clipboard holds no game'));
+      expect(w.requests.status.text, startsWith('The clipboard holds no game'));
       expect(w.session.tree!.children, isEmpty);
     });
 
@@ -719,7 +719,7 @@ void main() {
         final result = await saving;
         if (fails) {
           expect(result, isA<RequestRefused>());
-          expect(w.requests.status, 'Could not save the analysis board.');
+          expect(w.requests.status.text, 'Could not save the analysis board.');
         } else {
           expect(result, isA<RequestDropped>());
           expect(
@@ -750,8 +750,8 @@ void main() {
       expect(written, startsWith(text.trimRight()));
       expect(written, contains('[ChapterName "Queen pawn"]'));
       expect(written, contains('1. d4'));
-      expect(w.requests.status, 'Added a chapter to Ideas.');
-      w.requests.statusAction!.onPressed();
+      expect(w.requests.status.text, 'Added a chapter to Ideas.');
+      w.requests.status.action!.onPressed();
       await pumpEventQueue();
       expect(w.requests.mode, Mode.study);
       expect(w.session.source, study);
@@ -770,7 +770,7 @@ void main() {
       final made =
           w.store.documents[ChapterRef.at('$studiesRoot/Openings.pgn')]!;
       expect((made as Opened).text, contains('[ChapterName "Second"]'));
-      expect(w.requests.status, 'Added 2 chapters to Openings.');
+      expect(w.requests.status.text, 'Added 2 chapters to Openings.');
     });
 
     test(
@@ -783,10 +783,10 @@ void main() {
           await w.requests.studies.add([gameDraft(w.session)!]),
           isA<RequestRefused>(),
         );
-        expect(w.requests.status, contains('disk full'));
-        w.requests.statusAction!.onPressed();
+        expect(w.requests.status.text, contains('disk full'));
+        w.requests.status.action!.onPressed();
         await pumpEventQueue();
-        expect(w.requests.status, 'Added a chapter to Openings.');
+        expect(w.requests.status.text, 'Added a chapter to Openings.');
         expect(
           w.store.documents,
           contains(ChapterRef.at('$studiesRoot/Openings.pgn')),
@@ -800,7 +800,7 @@ void main() {
         await w.requests.studies.add([gameDraft(w.session)!]),
         isA<RequestDropped>(),
       );
-      expect(w.requests.status, isNull);
+      expect(w.requests.status.text, isNull);
     });
   });
 
@@ -817,20 +817,21 @@ void main() {
     test('the same sentence said again changes nothing, unless it is a '
         'problem now and was not before', () {
       var notified = 0;
-      w.requests.addListener(() => notified++);
-      w.requests.say('Saved a copy', problem: false);
-      w.requests.say('Saved a copy', problem: false);
+      w.requests.status.addListener(() => notified++);
+      w.requests.addListener(() => fail('no mode or document changed'));
+      w.requests.status.say('Saved a copy', problem: false);
+      w.requests.status.say('Saved a copy', problem: false);
       expect(notified, 1);
-      w.requests.say('Saved a copy');
+      w.requests.status.say('Saved a copy');
       expect(notified, 2);
-      expect(w.requests.statusIsProblem, isTrue);
+      expect(w.requests.status.isProblem, isTrue);
     });
 
     test('say puts a sentence in the bar and takes it out', () {
-      w.requests.say('Could not save a copy: disk full');
-      expect(w.requests.status, 'Could not save a copy: disk full');
-      w.requests.say(null);
-      expect(w.requests.status, isNull);
+      w.requests.status.say('Could not save a copy: disk full');
+      expect(w.requests.status.text, 'Could not save a copy: disk full');
+      w.requests.status.say(null);
+      expect(w.requests.status.text, isNull);
     });
   });
 

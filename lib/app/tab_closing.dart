@@ -31,7 +31,7 @@ final class _TabClosing {
       final problem = await _clear(id, page);
       final closed = !_row._disposed && await _close(id, page);
       if (closed) await _row._inSight();
-      if (problem != null && !_row._disposed) _requests.say(problem);
+      if (problem != null && !_row._disposed) _requests.status.say(problem);
       return closed;
     } finally {
       _leaving.remove(leaving);

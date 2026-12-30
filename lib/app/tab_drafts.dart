@@ -132,7 +132,9 @@ final class _TabDrafts {
     if (page.draft == null || path == null || drafts == null) return true;
     final problem = await drafts.kept(path);
     if (problem == null) return true;
-    if (!_row._disposed) _row.requests.say('$problem Its tab stays open.');
+    if (!_row._disposed) {
+      _row.requests.status.say('$problem Its tab stays open.');
+    }
     return false;
   }
 }

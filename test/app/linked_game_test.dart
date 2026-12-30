@@ -44,7 +44,7 @@ void main() {
     w.lichess.holdGame = gate.future;
     final pasting = w.requests.analysis.paste();
     await pumpEventQueue();
-    expect(w.requests.status, startsWith('Getting that game'));
+    expect(w.requests.status.text, startsWith('Getting that game'));
     meanwhile();
     await pumpEventQueue();
     gate.complete();
@@ -55,7 +55,7 @@ void main() {
     await late(() => w.session.showGame(1));
     expect(w.session.isScratch, isFalse);
     expect(w.session.game, 1);
-    expect(w.requests.status, isNull);
+    expect(w.requests.status.text, isNull);
   });
 
   test('nor does it end a solitaire begun meanwhile', () async {
@@ -74,7 +74,7 @@ void main() {
     w.lichess.pgn = null;
     await late(() => w.requests.switchTo(Mode.players));
     expect(w.requests.mode, Mode.players);
-    expect(w.requests.status, isNull);
+    expect(w.requests.status.text, isNull);
   });
 
   test('of two links pasted, the second is the one answered', () async {
@@ -89,25 +89,25 @@ void main() {
     w.lichess.pgn = null;
     first.complete();
     await one;
-    expect(w.requests.status, startsWith('Getting that game'));
+    expect(w.requests.status.text, startsWith('Getting that game'));
     w.lichess.pgn = game;
     second.complete();
     expect(await two, isA<RequestDone>());
     expect(w.session.isScratch, isTrue);
-    expect(w.requests.status, isNull);
+    expect(w.requests.status.text, isNull);
   });
 
   test('a request that throws is said like one not answered', () async {
     w.lichess.throwGame = StateError('no keyring');
     await w.requests.analysis.paste();
-    expect(w.requests.status, startsWith('Could not get that game'));
+    expect(w.requests.status.text, startsWith('Could not get that game'));
   });
 
   test('a game with no moves is said of the game, not the clipboard', () async {
     w.lichess.pgn = '[Event "Aborted"]\n[Result "*"]\n\n*\n';
     await w.requests.analysis.paste();
     expect(
-      w.requests.status,
+      w.requests.status.text,
       'That Lichess game has no moves that can be read.',
     );
   });
@@ -118,7 +118,7 @@ void main() {
     for (final page in ['study/AbCd1234/WxYz5678', 'timeline']) {
       input.text = 'https://lichess.org/$page';
       await w.requests.analysis.paste();
-      expect(w.requests.status, 'That link is not to a Lichess game.');
+      expect(w.requests.status.text, 'That link is not to a Lichess game.');
     }
     expect(w.lichess.gamesAsked, isEmpty);
     expect(w.store.creates, isEmpty);

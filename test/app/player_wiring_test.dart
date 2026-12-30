@@ -201,7 +201,7 @@ void main() {
 
     final alex = directory.players.singleWhere((p) => p.id == player.id);
     expect(alex.text('prep_file'), isEmpty);
-    expect(w.requests.status, contains('already exist'));
+    expect(w.requests.status.text, contains('already exist'));
   });
 
   test('a line is added to the prep study already linked, and the player '
@@ -225,9 +225,9 @@ void main() {
     expect(stored().text('prep_file'), ref.path);
     expect(stored().studies.single.path, ref.path);
     expect(w.session.source?.path, isNot(ref.path));
-    expect(w.requests.status, 'Added to the prep study.');
-    expect(w.requests.statusIsProblem, isFalse);
-    w.requests.statusAction!.onPressed();
+    expect(w.requests.status.text, 'Added to the prep study.');
+    expect(w.requests.status.isProblem, isFalse);
+    w.requests.status.action!.onPressed();
     await pumpEventQueue();
     expect(w.session.source?.path, ref.path);
     expect(w.session.chapter!.lines, hasLength(3));
@@ -270,7 +270,7 @@ void main() {
     await w.parts.players.openGroupStudy(group);
 
     expect((await store.read()).groups.single.study, isEmpty);
-    expect(w.requests.status, contains('already exists'));
+    expect(w.requests.status.text, contains('already exists'));
   });
 
   test('a group study that could not be made is not linked', () async {
@@ -280,7 +280,7 @@ void main() {
     w.store.creates.add(const IoFailure('disk full'));
     await w.parts.players.openGroupStudy(directory.groups.single);
     expect(directory.groups.single.fields['study'], isNull);
-    expect(w.requests.statusIsProblem, isTrue);
+    expect(w.requests.status.isProblem, isTrue);
   });
 
   group("a group's prep sheet", () {
@@ -288,26 +288,32 @@ void main() {
 
     test('copied, says so as news, not a problem', () async {
       await w.parts.players.exportGroup(group, copy: true);
-      expect(w.requests.status, 'Prep sheet copied, including saved lines.');
-      expect(w.requests.statusIsProblem, isFalse);
+      expect(
+        w.requests.status.text,
+        'Prep sheet copied, including saved lines.',
+      );
+      expect(w.requests.status.isProblem, isFalse);
     });
 
     test('exported, says where it went', () async {
       await w.parts.players.exportGroup(group);
-      expect(w.requests.status, 'Saved /Documents/Club.md');
+      expect(w.requests.status.text, 'Saved /Documents/Club.md');
     });
 
     test('not saved anywhere, says nothing', () async {
       exported = null;
-      w.requests.say('Earlier');
+      w.requests.status.say('Earlier');
       await w.parts.players.exportGroup(group);
-      expect(w.requests.status, 'Earlier');
+      expect(w.requests.status.text, 'Earlier');
     });
 
     test('that could not be written, says why', () async {
       exportFails = StateError('disk full');
       await w.parts.players.exportGroup(group);
-      expect(w.requests.status, startsWith('Could not export the prep sheet'));
+      expect(
+        w.requests.status.text,
+        startsWith('Could not export the prep sheet'),
+      );
     });
   });
 }

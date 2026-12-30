@@ -525,8 +525,7 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
   /// A context under the window's status scope.
   final _statusContext = GlobalKey();
 
-  /// The mode and the status are the requests'; a change to either redraws
-  /// the window, as a change of mode must.
+  /// The mode is the requests'; a change to it redraws the window.
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -536,7 +535,7 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
         behavior: HitTestBehavior.translucent,
         onPointerDown: _keys.mouseButton,
         child: StatusScope(
-          say: _requests.say,
+          say: _requests.status.say,
           child: ListenableBuilder(
             key: _statusContext,
             // Reading quiets the board and editing gives it its tools back;
@@ -601,15 +600,7 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
           _boardEditing,
           _view.layout,
         ]),
-        status: switch (_requests.status) {
-          final status? => StatusBar(
-            displaySan(context, status),
-            action: _requests.statusAction,
-            problem: _requests.statusIsProblem,
-            onClose: () => _requests.say(null),
-          ),
-          null => null,
-        },
+        status: _status(_requests.status),
       ),
       const Divider(height: 1),
       Expanded(
@@ -632,6 +623,20 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
             ),
       ),
     ],
+  );
+
+  /// The sentence redraws alone: it says nothing of the mode or its board.
+  Widget _status(StatusLine line) => ListenableBuilder(
+    listenable: line,
+    builder: (context, _) => switch (line.text) {
+      final text? => StatusBar(
+        displaySan(context, text),
+        action: line.action,
+        problem: line.isProblem,
+        onClose: () => line.say(null),
+      ),
+      null => const SizedBox.shrink(),
+    },
   );
 
   /// Keeps where the row is scrolled to between a page and the board.

@@ -92,8 +92,8 @@ void main() {
 
     final second = await start();
     addTearDown(second.dispose);
-    await until(() => second.requests.statusAction != null);
-    expect(second.requests.statusAction?.label, 'Restore unsaved edits');
+    await until(() => second.requests.status.action != null);
+    expect(second.requests.status.action?.label, 'Restore unsaved edits');
   });
 
   test(
@@ -132,8 +132,8 @@ void main() {
 
     // Opened again at once.
     await w.requests.openFile(games, game: 0);
-    await until(() => w.requests.statusAction != null);
-    expect(w.requests.statusAction!.label, 'Restore unsaved edits');
+    await until(() => w.requests.status.action != null);
+    expect(w.requests.status.action!.label, 'Restore unsaved edits');
 
     // Going through the file's games leaves the checkpoint where it is.
     w.viewer.showGame(1);
@@ -235,7 +235,7 @@ void main() {
     await documents.select(games);
     expect(w.session.commentAt(move), 'Already saved');
     expect(w.session.hasHeldEdits, isFalse);
-    expect(w.requests.statusAction, isNull);
+    expect(w.requests.status.action, isNull);
   });
 
   test('a temporarily unavailable checkpoint can still offer a copy when '
@@ -256,7 +256,7 @@ void main() {
     await w.requests.openFile(games, game: 0);
     await documents.drafts!.settle();
     expect(w.session.hasHeldEdits, isFalse);
-    expect(w.requests.statusAction?.label, 'Save them as a copy');
+    expect(w.requests.status.action?.label, 'Save them as a copy');
   });
 
   test('edits parked in a tab come back with it and carry on in their own '
@@ -269,7 +269,7 @@ void main() {
 
     await w.requests.documents.select(games);
     expect(w.session.hasHeldEdits, isTrue);
-    expect(w.requests.statusAction, isNull);
+    expect(w.requests.status.action, isNull);
     w.session.setComment(NodePath.of(const [0]), 'Parked note, more');
     await w.parts.exit.mayClose();
     expect(checkpointHas('more'), isTrue);
@@ -299,15 +299,15 @@ void main() {
       w.session.tree!.mainLine.first.comment ?? '',
       isNot(contains('Parked note')),
     );
-    await until(() => w.requests.statusAction != null);
-    expect(w.requests.statusAction!.label, 'Save them as a copy');
+    await until(() => w.requests.status.action != null);
+    expect(w.requests.status.action!.label, 'Save them as a copy');
     expect(checkpointHas('Parked note'), isTrue);
 
     // A copy that cannot be written is said as a problem.
     w.store.creates.add(const IoFailure('Disk full'));
-    w.requests.statusAction!.onPressed();
-    await until(() => w.requests.status?.contains('Disk full') ?? false);
-    expect(w.requests.statusIsProblem, isTrue);
+    w.requests.status.action!.onPressed();
+    await until(() => w.requests.status.text?.contains('Disk full') ?? false);
+    expect(w.requests.status.isProblem, isTrue);
 
     // Visiting another tab and back does not bring the old draft back.
     await w.requests.documents.select(other);
@@ -326,7 +326,7 @@ void main() {
     await w.requests.openFile(other, game: 0);
     await w.requests.documents.close(games);
     expect(w.requests.documents.tabs.isOpen(games), isTrue);
-    expect(w.requests.status, contains('games'));
+    expect(w.requests.status.text, contains('games'));
 
     await w.requests.documents.select(games);
     expect(w.session.hasHeldEdits, isTrue);

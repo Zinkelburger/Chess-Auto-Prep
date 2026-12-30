@@ -248,7 +248,7 @@ void main() {
       expect(w.session.source?.path, ref.path);
       expect(w.session.game, 1);
       expect(w.session.cursor.value.isRoot, isTrue);
-      expect(w.requests.status, isNull);
+      expect(w.requests.status.text, isNull);
     });
 
     testWidgets('a game that is not there opens nothing', (tester) async {
@@ -316,7 +316,7 @@ void main() {
       const changed = '$_games\n';
       w.store.documents[ref] = Opened(changed, scriptedRevision(changed));
       await openLine(tester, view);
-      expect(w.requests.status, 'These games changed on disk.');
+      expect(w.requests.status.text, 'These games changed on disk.');
       expect(w.session.cursor.value.isRoot, isTrue);
     });
   });
@@ -434,7 +434,10 @@ void main() {
       expect(view.menus, contains(TopMenu.group));
       entry(view.actions(await menu(tester)), 'Copy prep sheet')!.run!();
       await settle(tester);
-      expect(w.requests.status, 'Prep sheet copied, including saved lines.');
+      expect(
+        w.requests.status.text,
+        'Prep sheet copied, including saved lines.',
+      );
     });
   });
 }

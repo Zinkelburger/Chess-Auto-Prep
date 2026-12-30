@@ -285,7 +285,7 @@ $moves *
     final draft = ChapterRef.at('/repertoires/KID/Main (draft).pgn');
     expect(w.session.source, draft);
     expect(readHeading(w.session.chapter!.preamble).draft, isTrue);
-    expect(w.requests.status, isNull);
+    expect(w.requests.status.text, isNull);
     expect(w.lineTrainer.state, isA<TrainerReady>());
     expect(w.lineTrainer.lesson, isNotNull);
     await w.saver.flush();
@@ -490,7 +490,7 @@ $moves *
     await tester.tap(find.text('Add and train'));
     await tester.pumpAndSettle();
 
-    expect(w.requests.status, 'The drafts of Main changed. Try again.');
+    expect(w.requests.status.text, 'The drafts of Main changed. Try again.');
     expect(w.session.source, main);
     expect(w.lineTrainer.lesson, isNull);
     expect(
@@ -511,7 +511,7 @@ $moves *
     await trainTheTrap(tester);
 
     expect(
-      w.requests.status,
+      w.requests.status.text,
       'Open a repertoire chapter for White to train it.',
     );
     expect(w.lineTrainer.lesson, isNull);

@@ -79,7 +79,7 @@ void main() {
       expect(f4.children.map((move) => move.san), ['d5', 'e5']);
       expect(f4.comment, 'Bird');
       expect(w.requests.backTo, isNull);
-      expect(w.requests.status, isNull);
+      expect(w.requests.status.text, isNull);
       left = await close(w);
     }
   });

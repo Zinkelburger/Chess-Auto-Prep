@@ -108,7 +108,7 @@ final class PlayersView extends ModeView {
     final game = corpus.games[index];
     fen ??= at?.fen;
     if (!await analysis.currentSources()) {
-      requests.say('These games changed on disk.', action: _refresh);
+      requests.status.say('These games changed on disk.', action: _refresh);
       return false;
     }
     final result = await requests.openGame(
@@ -122,7 +122,7 @@ final class PlayersView extends ModeView {
     }
     if (workspace.session.persistedRevision !=
         analysis.revisionOf(game.source.file)) {
-      requests.say('These games changed on disk.', action: _refresh);
+      requests.status.say('These games changed on disk.', action: _refresh);
       return false;
     }
     if (fen != null) {

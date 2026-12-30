@@ -271,7 +271,7 @@ void main() {
     await tester.pumpAndSettle();
     final board = find.byType(BoardView);
     final quiet = tester.getRect(board);
-    w.requests.say('The clipboard holds no FEN.');
+    w.requests.status.say('The clipboard holds no FEN.');
     await tester.pumpAndSettle();
     expect(find.text('The clipboard holds no FEN.'), findsOneWidget);
     expect(tester.getRect(board), quiet);

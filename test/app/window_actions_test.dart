@@ -56,8 +56,8 @@ void main() {
     await tester.pumpAndSettle();
     await saveCopy(tester, 'Spare');
     expect(paths(), contains('/repertoires/KID/Spare.pgn'));
-    expect(w.requests.status, isNotNull);
-    expect(w.requests.statusIsProblem, isFalse);
+    expect(w.requests.status.text, isNotNull);
+    expect(w.requests.status.isProblem, isFalse);
   });
 
   testWidgets('a copy of a file it may not write goes in the collections', (

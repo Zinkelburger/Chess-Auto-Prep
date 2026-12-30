@@ -97,7 +97,7 @@ void main() {
       await pumpEventQueue();
       expect(w.session.source, kidMain);
       expect(
-        w.requests.status,
+        w.requests.status.text,
         contains('No line of Sicilian is left in your changes'),
       );
       await stillHeld();

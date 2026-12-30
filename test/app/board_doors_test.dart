@@ -219,12 +219,12 @@ void main() {
     w.lichess.holdGame = gate.future;
     final pasting = doors.paste();
     await pumpEventQueue();
-    expect(w.requests.status, startsWith('Getting that game'));
+    expect(w.requests.status.text, startsWith('Getting that game'));
     w.session.showGame(1);
     gate.complete();
     await pasting;
     expect(inspection.session.cursor.currentMove?.san, isNot('e4'));
-    expect(w.requests.status, isNull);
+    expect(w.requests.status.text, isNull);
   });
 
   group('Ctrl+V on a mode\'s own screen', () {
@@ -266,15 +266,18 @@ void main() {
     testWidgets('pastes, and says what the clipboard held', (tester) async {
       await screen(tester);
       await ctrl(tester, LogicalKeyboardKey.keyC);
-      expect(w.requests.status, isNull);
+      expect(w.requests.status.text, isNull);
       await ctrl(tester, LogicalKeyboardKey.keyV);
-      expect(w.requests.status, 'Nothing to paste: copy a PGN or FEN first.');
+      expect(
+        w.requests.status.text,
+        'Nothing to paste: copy a PGN or FEN first.',
+      );
     });
 
     testWidgets('is the field\'s while a field has the caret', (tester) async {
       await screen(tester, field: true);
       await ctrl(tester, LogicalKeyboardKey.keyV);
-      expect(w.requests.status, isNull);
+      expect(w.requests.status.text, isNull);
     });
 
     test('a mode without a screen of its own gets none', () {
@@ -346,11 +349,11 @@ void main() {
       final saved = w.store.documents[target];
       if (saved == null) {
         expect(
-          w.requests.status,
+          w.requests.status.text,
           isNotEmpty,
           reason: 'explain the declined save',
         );
-        expect(w.requests.statusIsProblem, isTrue);
+        expect(w.requests.status.isProblem, isTrue);
       } else {
         final chapter = parseChapter(
           name: target.name,

@@ -131,7 +131,7 @@ void main() {
     expect(trainer.selection.scope, TrainScope.book);
     expect(trainer.selection.picked, isNotEmpty);
     expect(trainer.lesson?.line.key.source, kidMain.path);
-    expect(w.requests.status, isNull);
+    expect(w.requests.status.text, isNull);
     // Its end is an ordinary sitting's, and the way back is Back's.
     expect(w.requests.backTo?.mode, Mode.players);
     trainer.leave();
@@ -532,8 +532,8 @@ void main() {
       w.session.playMove('c7c5');
       await w.parts.players.saveLine();
       expect(w.requests.mode, Mode.players);
-      expect(w.requests.status, 'Added to the prep study.');
-      w.requests.statusAction!.onPressed();
+      expect(w.requests.status.text, 'Added to the prep study.');
+      w.requests.status.action!.onPressed();
       await tester.pumpAndSettle();
       expect(w.requests.mode, Mode.study);
       expect(w.session.chapter!.lines, hasLength(3));
@@ -593,7 +593,7 @@ void main() {
       await w.parts.players.openStudy(player);
       expect(current().text('prep_file'), bad.path);
       expect(w.requests.mode, isNot(Mode.study));
-      expect(w.requests.status, contains('could not be read'));
+      expect(w.requests.status.text, contains('could not be read'));
       expect(
         w.store.documents.keys.map((r) => p.basename(r.path)),
         isNot(contains(prepName)),
@@ -645,7 +645,7 @@ void main() {
       expect(w.requests.mode, Mode.study);
       expect(w.session.chapter!.lines, hasLength(1));
       expect(w.session.tree!.children.first.children.first.san, 'c5');
-      expect(w.requests.status, contains('Alex'));
+      expect(w.requests.status.text, contains('Alex'));
       expect(tester.takeException(), isNull);
     });
 
@@ -690,7 +690,7 @@ void main() {
     gate.complete();
     await saving;
     expect(w.session.source?.path, '/collections/player.pgn');
-    w.requests.statusAction!.onPressed();
+    w.requests.status.action!.onPressed();
     await tester.pumpAndSettle();
     expect(w.requests.mode, Mode.study);
     expect(w.session.chapter!.lines, hasLength(3));
@@ -822,7 +822,7 @@ void main() {
     players.hunt.running = true;
     expect(await players.deleteGames(alex, confirmed), isFalse);
     expect(w.store.deleted, isEmpty);
-    expect(w.requests.status, contains('Stop the engine run'));
+    expect(w.requests.status.text, contains('Stop the engine run'));
     players.hunt.running = false;
 
     players.analysis.deleting.add(alex.id);
@@ -914,7 +914,7 @@ void main() {
       await settle(tester);
       expect(w.parts.players.directory.players, hasLength(1));
       expect(w.store.documents, contains(download));
-      expect(w.requests.status, contains('Could not delete Alex’s games'));
+      expect(w.requests.status.text, contains('Could not delete Alex’s games'));
       expect(tester.takeException(), isNull);
     });
   });

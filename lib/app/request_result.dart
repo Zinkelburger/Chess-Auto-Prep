@@ -8,8 +8,7 @@ final class RequestDone extends RequestResult {
   const RequestDone();
 }
 
-/// It could not be done, and [sentence] — also in [WorkspaceRequests.status]
-/// — says why.
+/// It could not be done, and [sentence] says why, as the status bar does.
 final class RequestRefused extends RequestResult {
   const RequestRefused(this.sentence, {this.gone = false});
 

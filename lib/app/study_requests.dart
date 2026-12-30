@@ -34,7 +34,7 @@ final class StudyRequests {
     if (_requests._disposed) return const RequestDropped();
     switch (result) {
       case StudyDone(opened: final study?, :final chapter):
-        _requests.say(
+        _requests.status.say(
           count == 1
               ? 'Added a chapter to ${study.name}.'
               : 'Added $count chapters to ${study.name}.',
@@ -49,7 +49,7 @@ final class StudyRequests {
       case StudyDone():
         return const RequestDropped();
       case final StudyProblem problem:
-        _requests.say(
+        _requests.status.say(
           problem.sentence,
           action: retryAction(problem, (result) => _added(result, count)),
         );

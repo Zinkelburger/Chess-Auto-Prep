@@ -17,7 +17,9 @@ Future<void> saveHeld(
 }) async {
   if (session.readOnly == null) {
     if (!session.keepHeld()) {
-      requests.say('The file cannot take your edits yet. They stay unsaved.');
+      requests.status.say(
+        'The file cannot take your edits yet. They stay unsaved.',
+      );
     }
     return;
   }
@@ -36,14 +38,14 @@ Future<void> saveHeld(
       final name = await askCopyName(context);
       if (name == null) return;
       sayCopy(
-        requests.say,
+        requests.status.say,
         source.matches(session)
             ? await session.saveCopy(name, into: collections)
             : copyOvertaken,
       );
     case _HeldTarget.study:
       if (!source.matches(session) || session.game != game) {
-        return requests.say(
+        return requests.status.say(
           'The document changed while you chose. Nothing was added.',
         );
       }

@@ -117,7 +117,7 @@ void main() {
       expect(await w.requests.open(benko), isA<RequestDropped>());
       expect(w.question.asked.single, contains('was stopped'));
       expect(w.session.source, kid);
-      expect(w.requests.status, isNull);
+      expect(w.requests.status.text, isNull);
     });
 
     test(
@@ -165,7 +165,7 @@ void main() {
         w.question.answer = DraftChoice.saveACopy;
         expect(await w.requests.open(benko), isA<RequestDone>());
         expect(w.session.source, benko);
-        expect(w.requests.status, 'Saved a copy as Main copy.pgn');
+        expect(w.requests.status.text, 'Saved a copy as Main copy.pgn');
         expect(
           w.store.documents.keys.map((ref) => ref.path),
           contains('/repertoires/KID/Main copy.pgn'),
@@ -180,11 +180,14 @@ void main() {
       w.store.creates.add(const IoFailure('disk full'));
       expect(await w.requests.open(benko), isA<RequestDropped>());
       expect(w.session.source, kid);
-      expect(w.requests.status, 'Could not save a copy: disk full');
+      expect(w.requests.status.text, 'Could not save a copy: disk full');
 
       w.store.creates.add(const Collision());
       expect(await w.requests.open(benko), isA<RequestDropped>());
-      expect(w.requests.status, 'That name is taken. Nothing was replaced.');
+      expect(
+        w.requests.status.text,
+        'That name is taken. Nothing was replaced.',
+      );
     });
   });
 
@@ -283,7 +286,7 @@ void main() {
       expect(copy.text, contains('e4 {First draft}'));
       expect(w.question.asked, hasLength(1));
       expect(
-        w.requests.status,
+        w.requests.status.text,
         'Saved a copy as Main copy.pgn. The document changed while it was '
         'written, so it is still open.',
       );

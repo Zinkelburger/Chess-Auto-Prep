@@ -149,13 +149,13 @@ final class AppParts {
       if (session.coveredBy(written)) return written;
       // Written since the copy began: the user is where they were, to
       // decide about those words too.
-      requests.say(
+      requests.status.say(
         'Saved a copy as ${written.name}. The document changed while it was '
         'written, so it is still open.',
       );
       return null;
     }
-    if (written != null) sayCopy(requests.say, written);
+    if (written != null) sayCopy(requests.status.say, written);
     return null;
   }
 
@@ -182,13 +182,16 @@ final class AppParts {
       saver: saver,
       drafts: drafts,
       say: (sentence, {action, problem = true}) =>
-          requests.say(sentence, action: action, problem: problem),
+          requests.status.say(sentence, action: action, problem: problem),
     ),
     null => null,
   };
 
   /// Whether the window fills the screen.
-  late final fullScreen = FullScreen(env.setFullScreen, say: requests.say);
+  late final fullScreen = FullScreen(
+    env.setFullScreen,
+    say: requests.status.say,
+  );
   late final _training = TrainingWiring(
     env,
     workspace: workspace,
@@ -330,7 +333,7 @@ final class AppParts {
     if (updates == null) return;
     await updates.start();
     if (_disposed || updates.previousFailure == null) return;
-    requests.say('The last update did not finish. See Settings ▸ App.');
+    requests.status.say('The last update did not finish. See Settings ▸ App.');
   }
 
   /// The window lost focus or was hidden: whatever the user switches to
@@ -371,7 +374,7 @@ final class AppParts {
   Future<void> finishForClose() async {
     final fill = workspace.fill;
     if (_disposed || fill.state is! FillRunning) return;
-    requests.say('Saving the search before closing…', problem: false);
+    requests.status.say('Saving the search before closing…', problem: false);
     final paused = Completer<void>();
     void changed() {
       if (fill.state is! FillRunning && !paused.isCompleted) paused.complete();

@@ -663,7 +663,7 @@ final class DocumentTabs {
       past.add(own);
       if (result is RequestRefused) problem ??= result.sentence;
     } while (result is RequestRefused);
-    if (result is RequestDone && problem != null) requests.say(problem);
+    if (result is RequestDone && problem != null) requests.status.say(problem);
   }
 
   /// A new analysis board in a tab of its own, for the mode on screen, or
@@ -822,7 +822,7 @@ final class DocumentTabs {
         problem ??= refused;
         continue;
       }
-      if (problem != null && tabs.selected == id) requests.say(problem);
+      if (problem != null && tabs.selected == id) requests.status.say(problem);
       return;
     }
     if (problem != null) await _staysUp(problem);

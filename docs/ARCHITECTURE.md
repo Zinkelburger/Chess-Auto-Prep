@@ -100,8 +100,8 @@ A widget file outside `app/` never imports `dart:io` or `net/`. From
   `modeViews`. `WorkspaceView` takes one
   `WorkspaceHooks` value (`workspace/workspace_hooks.dart`) for what the
   window adds.
-- `WorkspaceRequests` (`app/workspace_requests.dart`) owns the mode, the
-  status line and every cross-mode request that puts a document on the board
+- `WorkspaceRequests` (`app/workspace_requests.dart`) owns the mode
+  and every cross-mode request that puts a document on the board
   or takes it off (a list click, Open/Import/Paste, an explorer game, Close
   file), each answering a sealed `RequestResult`. Those that put up an
   analysis board or keep it as a chapter are its `analysis`
@@ -113,7 +113,9 @@ A widget file outside `app/` never imports `dart:io` or `net/`. From
   are tested without widgets. Request tickets cancel superseded opens, and
   a document still on its way to another mode is dropped once the user
   chooses a mode with a board, so it never pulls them back or comes up as
-  that mode's.
+  that mode's. What came of a command is said in the bar through its `status`
+  (`StatusLine`, `status_line.dart`), an owner of its own so that a sentence
+  redraws the bar and nothing else.
 - `AppExit` (`app/app.dart`) closes once however often it is asked: it
   disables input, pauses producers, flushes the document and waits for
   `PendingWrites`, then stops the engines, then closes the log.

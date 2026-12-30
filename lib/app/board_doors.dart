@@ -56,12 +56,14 @@ final class BoardDoors {
     if (left()) return;
     final link = positionOnly ? null : LichessGameLink.of(text);
     if (link == null) {
-      requests.say(await inspection.paste(text, positionOnly: positionOnly));
+      requests.status.say(
+        await inspection.paste(text, positionOnly: positionOnly),
+      );
       return;
     }
     final linked = await requests.analysis.linkedGame(link);
     if (linked == null || left()) return;
-    requests.say(await inspection.paste(linked, link: link));
+    requests.status.say(await inspection.paste(linked, link: link));
   }
 
   /// [screen], a mode's own, with Ctrl+V answered there too — it says why
@@ -237,7 +239,9 @@ Future<void> saveBoardToRepertoire(
   if (name == null || !context.mounted) return;
   final requests = doors.requests;
   if (!session.isScratch || !identical(board, session.chapter)) {
-    requests.say('Could not save to repertoire because the board changed.');
+    requests.status.say(
+      'Could not save to repertoire because the board changed.',
+    );
     return;
   }
   final saved = await switch (into) {

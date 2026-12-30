@@ -83,7 +83,7 @@ void main() {
 
       await w.requests.documents.close(mainline);
       expect(titles(), ['Repertoires · Analysis']);
-      expect(w.requests.status, isNull);
+      expect(w.requests.status.text, isNull);
     });
 
     test('a study does too', () async {
@@ -230,7 +230,7 @@ void main() {
       await go(Mode.pgnViewer);
       await go(Mode.repertoires);
       expect(titles(), ['Repertoires · Analysis']);
-      expect(w.requests.status, isNull);
+      expect(w.requests.status.text, isNull);
     });
 
     test('the open chapter gives way to the next of its mode', () async {
@@ -311,7 +311,7 @@ void main() {
         'Repertoires · KID · Sidelines',
         'Repertoires · KID · Main',
       ]);
-      expect(w.requests.status, 'Main is no longer on disk');
+      expect(w.requests.status.text, 'Main is no longer on disk');
     });
 
     test('out of reach for a moment, the tabs of a mode are all there when '
@@ -326,7 +326,7 @@ void main() {
       w.store.documents.clear();
       await go(Mode.repertoires);
       expect(w.session.isScratch, isTrue);
-      expect(w.requests.status, 'Main is no longer on disk');
+      expect(w.requests.status.text, 'Main is no longer on disk');
       expect(titles(), containsAll(before.skip(1)));
       w.store.documents.addAll(files);
       await w.requests.documents.select(kidMain);
@@ -344,7 +344,7 @@ void main() {
       expect(await w.requests.back(), isA<RequestRefused>());
       expect(w.requests.mode, Mode.repertoires);
       expect(w.session.source, benkoMain);
-      expect(w.requests.status, 'Main is no longer on disk');
+      expect(w.requests.status.text, 'Main is no longer on disk');
     });
 
     test('after staying with a study’s unsaved words, the study leaves '
@@ -377,7 +377,7 @@ void main() {
       expect(w.requests.mode, Mode.pgnViewer);
       expect(w.session.isScratch, isTrue);
       expect(titles(), contains('Repertoires · KID · Main'));
-      expect(w.requests.status, 'Games is no longer on disk');
+      expect(w.requests.status.text, 'Games is no longer on disk');
     });
 
     test('by another program, its tab says so when it is picked, and goes, '
@@ -392,7 +392,7 @@ void main() {
         ..remove(kidMain)
         ..remove(sidelines);
       await w.requests.documents.select(sidelines);
-      expect(w.requests.status, 'Sidelines is no longer on disk');
+      expect(w.requests.status.text, 'Sidelines is no longer on disk');
       expect(titles(), [
         'Repertoires · KID · Main',
         'Repertoires · benko · Main',
@@ -607,7 +607,11 @@ void main() {
       expect(w.requests.documents.modeOnBoard, Mode.pgnViewer);
       expect(w.session.isScratch, isTrue);
       expect(titles(), contains('Repertoires · KID · Main'));
-      expect(w.requests.status, isNotNull, reason: 'why nothing was pasted');
+      expect(
+        w.requests.status.text,
+        isNotNull,
+        reason: 'why nothing was pasted',
+      );
     });
 
     test('a file asked for while a closed tab’s next one is read comes '

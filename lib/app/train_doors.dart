@@ -124,7 +124,9 @@ final class TrainDoors {
       return lines;
     }, wanted: () => requests.training);
     if (nothing && mounted()) {
-      requests.say('Your book has only model games or paused lines there.');
+      requests.status.say(
+        'Your book has only model games or paused lines there.',
+      );
     }
   }
 

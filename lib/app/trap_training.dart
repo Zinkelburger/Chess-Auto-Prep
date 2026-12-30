@@ -63,12 +63,12 @@ final class TrapTraining {
         chapter == null ||
         chapter.game != null ||
         chapter.side != kept.side) {
-      requests.say('Open a repertoire chapter for $side to train it.');
+      requests.status.say('Open a repertoire chapter for $side to train it.');
       return;
     }
     final sans = kept.find.sans;
     if (!_sameRoot(chapter, kept)) {
-      requests.say('This line starts where the chapter does not.');
+      requests.status.say('This line starts where the chapter does not.');
       return;
     }
     // The trainer asks what is saved, so a line only held on Read is not
@@ -90,7 +90,7 @@ final class TrapTraining {
       if (await trainer.trainLineThrough(sans)) return;
     }
     // In the repertoire already, so not copied into a draft beside it.
-    requests.say(
+    requests.status.say(
       '${holders.first.ref.name} plays that line, but not as a line to '
       'train: it is a variation, a model game or a paused line there.',
     );
@@ -110,7 +110,9 @@ final class TrapTraining {
     final asked = await _draftFor(source, kept);
     if (session.source != source) return;
     if (asked == null) {
-      requests.say('Too many drafts of ${source.name}; delete some first.');
+      requests.status.say(
+        'Too many drafts of ${source.name}; delete some first.',
+      );
       return;
     }
     if (!await addToDraft(asked.name) || session.source != source) {
@@ -119,7 +121,7 @@ final class TrapTraining {
     final target = await _draftFor(source, kept);
     if (session.source != source) return;
     if (target == null || target.name != asked.name) {
-      requests.say('The drafts of ${source.name} changed. Try again.');
+      requests.status.say('The drafts of ${source.name} changed. Try again.');
       return;
     }
     final made = await publishDraft(
@@ -134,7 +136,7 @@ final class TrapTraining {
       DraftNotWritten() => null,
     };
     if (draft == null) {
-      requests.say('Could not make the draft ${target.name}.');
+      requests.status.say('Could not make the draft ${target.name}.');
       return;
     }
     if (await requests.readInRepertoires(draft, const []) is! RequestDone ||
@@ -142,7 +144,7 @@ final class TrapTraining {
       return;
     }
     if (!_matchesDraft(session.chapter, kept)) {
-      requests.say('The drafts of ${source.name} changed. Try again.');
+      requests.status.say('The drafts of ${source.name} changed. Try again.');
       return;
     }
     final seed = newOperationId();
@@ -151,7 +153,7 @@ final class TrapTraining {
       writes: true,
     );
     if (refused != null || !_played(kept)) {
-      requests.say('Could not add the line to ${draft.name}.');
+      requests.status.say('Could not add the line to ${draft.name}.');
       return;
     }
     return _trainOpen(kept.find.sans, showTrain);
@@ -221,7 +223,7 @@ final class TrapTraining {
   Future<void> _trainOpen(List<String> sans, void Function() showTrain) async {
     showTrain();
     if (!await trainer.trainLineThrough(sans)) {
-      requests.say('Could not start training that line.');
+      requests.status.say('Could not start training that line.');
     }
   }
 

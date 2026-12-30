@@ -82,7 +82,7 @@ void main() {
         ..[kidMain] = const Unreadable('no permission'),
     );
     expect(titles(w), ['benko']);
-    expect(w.requests.status, isNull);
+    expect(w.requests.status.text, isNull);
     expect(w.settings.value.openTabs, [benkoTab]);
   });
 
@@ -93,7 +93,7 @@ void main() {
     );
     expect(titles(w), ['KID', 'Analysis']);
     expect(w.session.isScratch, isTrue);
-    expect(w.requests.status, isNull);
+    expect(w.requests.status.text, isNull);
   });
 
   test('left on an analysis board, it opens on an empty one', () async {

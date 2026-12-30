@@ -32,6 +32,6 @@ final class SearchDoor {
       FillRequest.of(settings.value),
       orAfresh: true,
     );
-    if (refusal != null) requests.say(refusal);
+    if (refusal != null) requests.status.say(refusal);
   }
 }

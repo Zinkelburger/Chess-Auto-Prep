@@ -240,7 +240,7 @@ final class PlayerModes {
     if (_disposed) return null;
     switch (imported) {
       case ImportFailed(:final detail):
-        requests.say(detail);
+        requests.status.say(detail);
         return null;
       case FileToOpen(path: final inside):
         final current = directory.players
@@ -325,7 +325,7 @@ final class PlayerModes {
     // link was not saved; it is adopted unless someone else links it.
     if (made is! Created &&
         (made is! Collision || _linkedElsewhere(ref, except: player.id))) {
-      requests.say(
+      requests.status.say(
         'Could not create the prep study. A file with that name may already exist; use Link study to open it.',
       );
       return null;
@@ -336,7 +336,7 @@ final class PlayerModes {
       expected: player,
     );
     if (!saved) {
-      requests.say(
+      requests.status.say(
         directory.needsRetry
             ? 'The prep study is saved, but the link to ${player.name} was not. Retry the player save.'
             : 'The prep study is saved, but the link to ${player.name} was not. Press Prep study again to link it.',
@@ -358,7 +358,7 @@ final class PlayerModes {
         return false;
       case Unreadable():
         if (!_disposed) {
-          requests.say(
+          requests.status.say(
             '$what ${p.basename(path)} could not be read. Unlink it to start a new one.',
           );
         }
@@ -411,7 +411,7 @@ final class PlayerModes {
     if (chapter != null) {
       final read = await env.store.open(ref);
       if (read is! Opened || _disposed) {
-        requests.say('This linked study could not be read.');
+        requests.status.say('This linked study could not be read.');
         return;
       }
       final parsed = await readChapter(name: ref.name, text: read.text);
@@ -419,7 +419,7 @@ final class PlayerModes {
         parsed.lines,
       ).where((c) => c.name == chapter).firstOrNull;
       if (match == null) {
-        requests.say(
+        requests.status.say(
           'The linked chapter "$chapter" is no longer in this study.',
         );
         return;
@@ -455,7 +455,7 @@ final class PlayerModes {
   /// Said after the study opens, since opening clears the status bar.
   void _sayLeftOut(List<String> names) {
     if (names.isEmpty || _disposed) return;
-    requests.say(
+    requests.status.say(
       'Left out ${names.join(', ')}: their prep study is missing or unreadable.',
     );
   }
@@ -537,7 +537,7 @@ final class PlayerModes {
       // An adopted study was seeded earlier, not from what was read now.
       return (ref: ref, leftOut: made is Created ? skipped : const <String>[]);
     } on Object catch (e) {
-      if (!_disposed) requests.say('$e');
+      if (!_disposed) requests.status.say('$e');
       return null;
     }
   }
@@ -551,7 +551,7 @@ final class PlayerModes {
   /// into the folder being put away.
   Future<bool> deleteGames(Player person, GamesSummary confirmed) async {
     if (analysis.player?.id == person.id && (analysis.busy || hunt.running)) {
-      requests.say(
+      requests.status.say(
         hunt.running
             ? 'Stop the engine run on ${person.name}’s games before '
                   'deleting them.'
@@ -572,7 +572,7 @@ final class PlayerModes {
     if (_disposed) return result is GamesDiscarded;
     switch (result) {
       case GamesDiscarded():
-        requests.say(
+        requests.status.say(
           '${person.name}’s downloaded games are in the recovery folder.',
           problem: false,
         );
@@ -584,7 +584,7 @@ final class PlayerModes {
           await analysis.select(current);
         }
       case GamesNotDiscarded(:final detail):
-        requests.say('Could not delete ${person.name}’s games: $detail');
+        requests.status.say('Could not delete ${person.name}’s games: $detail');
     }
     return result is GamesDiscarded;
   }
@@ -596,7 +596,7 @@ final class PlayerModes {
       if (copy) {
         await Clipboard.setData(ClipboardData(text: text));
         if (!_disposed) {
-          requests.say(
+          requests.status.say(
             'Prep sheet copied, including saved lines.',
             problem: false,
           );
@@ -605,7 +605,7 @@ final class PlayerModes {
       }
       final exporter = env.exportText;
       if (exporter == null) {
-        requests.say('File export is unavailable. Use Copy prep sheet.');
+        requests.status.say('File export is unavailable. Use Copy prep sheet.');
         return;
       }
       final path = await exporter(
@@ -613,10 +613,12 @@ final class PlayerModes {
         text,
       );
       if (!_disposed && path != null) {
-        requests.say('Saved $path', problem: false);
+        requests.status.say('Saved $path', problem: false);
       }
     } on Object catch (e) {
-      if (!_disposed) requests.say('Could not export the prep sheet: $e');
+      if (!_disposed) {
+        requests.status.say('Could not export the prep sheet: $e');
+      }
     }
   }
 
@@ -657,7 +659,7 @@ final class PlayerModes {
     if (_disposed || added == null) return;
     switch (added.result) {
       case StudyDone(:final chapter):
-        requests.say(
+        requests.status.say(
           'Added to the prep study.',
           action: (
             label: 'Open',
@@ -668,7 +670,7 @@ final class PlayerModes {
           problem: false,
         );
       case StudyProblem(:final sentence):
-        requests.say(sentence);
+        requests.status.say(sentence);
     }
   }
 

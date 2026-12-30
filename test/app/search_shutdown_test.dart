@@ -49,6 +49,6 @@ void main() {
     final w = WindowFixture();
     addTearDown(w.dispose);
     await w.parts.finishForClose();
-    expect(w.requests.status, isNull);
+    expect(w.requests.status.text, isNull);
   });
 }

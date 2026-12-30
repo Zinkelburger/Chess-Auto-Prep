@@ -157,14 +157,16 @@ final class WindowActions {
     final source = CopySource(session);
     final name = await askCopyName(context);
     if (name == null || !context.mounted) return;
-    if (!source.matches(session)) return sayCopy(requests.say, copyOvertaken);
+    if (!source.matches(session)) {
+      return sayCopy(requests.status.say, copyOvertaken);
+    }
     // A file this app may not write cannot have a copy beside it either.
     final result = await session.saveCopy(
       name,
       into: session.readOnly == null ? null : documents.viewer.collections,
     );
     if (!context.mounted) return;
-    sayCopy(requests.say, result);
+    sayCopy(requests.status.say, result);
   }
 
   void saveHeld(BuildContext context) => unawaited(

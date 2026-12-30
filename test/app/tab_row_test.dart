@@ -270,7 +270,7 @@ void main() {
       w.store.documents.remove(kidMain);
       await documents().close(benkoMain);
       expect(up(), Mode.databases);
-      expect(w.requests.status, 'Main is no longer on disk');
+      expect(w.requests.status.text, 'Main is no longer on disk');
       expect(tabs().isOpen(kidMain), isTrue);
     });
 

@@ -104,7 +104,7 @@ void main() {
     await w.parts.resumed;
     expect(w.parts.requests.mode, Mode.repertoires);
     expect(w.parts.session.isScratch, isTrue);
-    expect(w.parts.requests.status, isNull);
+    expect(w.parts.requests.status.text, isNull);
   });
 
   group('Players reopens where it was left', () {
@@ -283,7 +283,7 @@ void main() {
       );
       addTearDown(window.dispose);
       await window.parts.start();
-      for (var i = 0; i < 100 && window.requests.status == null; i++) {
+      for (var i = 0; i < 100 && window.requests.status.text == null; i++) {
         await Future<void>.delayed(const Duration(milliseconds: 5));
       }
       return window;
@@ -291,12 +291,12 @@ void main() {
 
     test('is said once the window starts', () async {
       final window = await started(failed: true);
-      expect(window.requests.status, contains('did not finish'));
+      expect(window.requests.status.text, contains('did not finish'));
     });
 
     test('is not said when there was none', () async {
       final window = await started(failed: false);
-      expect(window.requests.status, isNull);
+      expect(window.requests.status.text, isNull);
     });
   });
 

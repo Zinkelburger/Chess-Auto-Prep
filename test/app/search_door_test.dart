@@ -24,7 +24,7 @@ void main() {
       requests: w.requests,
     );
     await w.requests.open(kidMain);
-    w.requests.say('Earlier');
+    w.requests.status.say('Earlier');
   });
   tearDown(() {
     w.parts.workspace.fill.cancel();
@@ -46,7 +46,7 @@ void main() {
     await door.search(builder);
     expect(builder.pane(0).selected, WorkspaceTab.search);
     expect(w.parts.workspace.fill.state, isNot(isA<FillIdle>()));
-    expect(w.requests.status, 'Earlier');
+    expect(w.requests.status.text, 'Earlier');
   });
 
   test('starts nothing in a mode without a Search tab', () async {
@@ -54,7 +54,7 @@ void main() {
     await door.search(reading);
     expect(reading.pane(0).selected, WorkspaceTab.moves);
     expect(w.parts.workspace.fill.state, isA<FillIdle>());
-    expect(w.requests.status, 'Earlier');
+    expect(w.requests.status.text, 'Earlier');
   });
 
   test('starts nothing, nor shows the tab, when no search can start', () async {
@@ -66,13 +66,16 @@ void main() {
     await door.search(builder);
     expect(builder.pane(0).selected, WorkspaceTab.moves);
     expect(w.parts.workspace.fill.state, isA<FillIdle>());
-    expect(w.requests.status, 'Earlier');
+    expect(w.requests.status.text, 'Earlier');
   });
 
   test('says why when the board moves while the search is read', () async {
     final searching = door.search(layout(newWorkspaceTabs()));
     w.session.cursor.forward();
     await searching;
-    expect(w.requests.status, 'The board changed while loading the search.');
+    expect(
+      w.requests.status.text,
+      'The board changed while loading the search.',
+    );
   });
 }

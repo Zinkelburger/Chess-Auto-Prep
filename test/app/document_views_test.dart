@@ -152,7 +152,7 @@ void main() {
       final before = w.tactics.puzzles.length;
       entry(view.actions(await menu(tester)), 'Add mistakes to puzzles').run!();
       await tester.pumpAndSettle();
-      expect(w.requests.status, 'Added 1 of Black’s mistakes.');
+      expect(w.requests.status.text, 'Added 1 of Black’s mistakes.');
       await w.tactics.load();
       expect(w.tactics.puzzles.length, before + 1);
       expect(w.tactics.puzzles.last.answer.first, 'g6');
@@ -160,10 +160,10 @@ void main() {
       entry(view.actions(await menu(tester)), 'Add mistakes to puzzles').run!();
       await tester.pumpAndSettle();
       expect(
-        w.requests.status,
+        w.requests.status.text,
         'Black’s mistakes are already in your puzzles.',
       );
-      w.requests.statusAction!.onPressed();
+      w.requests.status.action!.onPressed();
       await tester.pumpAndSettle();
       expect(w.requests.mode, Mode.myGames);
       expect(w.requests.myGames.puzzling, isTrue);
@@ -189,10 +189,10 @@ void main() {
       await w.tactics.load();
       final before = w.tactics.puzzles.length;
       await add();
-      expect(w.requests.status, 'No mistakes by White to add.');
+      expect(w.requests.status.text, 'No mistakes by White to add.');
       w.session.flip();
       await add();
-      expect(w.requests.status, 'Added 1 of Black’s mistakes.');
+      expect(w.requests.status.text, 'Added 1 of Black’s mistakes.');
       await w.tactics.load();
       expect(w.tactics.puzzles.length, before + 1);
     });
@@ -211,7 +211,7 @@ void main() {
       await tester.pumpAndSettle();
       entry(view.actions(await menu(tester)), 'Add mistakes to puzzles').run!();
       await tester.pumpAndSettle();
-      expect(w.requests.status, 'Added 1 of Black’s mistakes.');
+      expect(w.requests.status.text, 'Added 1 of Black’s mistakes.');
     });
 
     testWidgets('says when the filters keep the new puzzles out of the list', (
@@ -229,10 +229,10 @@ void main() {
       entry(view.actions(await menu(tester)), 'Add mistakes to puzzles').run!();
       await tester.pumpAndSettle();
       expect(
-        w.requests.status,
+        w.requests.status.text,
         'Added 1 of Black’s mistakes. Your filters hide it.',
       );
-      w.requests.statusAction!.onPressed();
+      w.requests.status.action!.onPressed();
       await tester.pumpAndSettle();
       expect(w.tactics.queue, isEmpty);
     });
@@ -606,7 +606,7 @@ void main() {
         expect(w.store.waiting, 1);
         editing.value = true;
         expect(editing.value, isFalse);
-        expect(w.requests.status, contains('Stayed in Read'));
+        expect(w.requests.status.text, contains('Stayed in Read'));
         w.store.hold = false;
         w.store.releaseNext();
         await rename;

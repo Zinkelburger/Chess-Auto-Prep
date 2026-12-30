@@ -24,7 +24,6 @@ import '../features/study/study_actions.dart';
 import '../storage/chapter_files.dart';
 import '../storage/document_repository.dart';
 import '../storage/saved_place.dart';
-import '../ui/status_bar.dart' show StatusAction;
 import '../workspace/book/books.dart';
 import '../workspace/document/chapter_commands.dart';
 import '../workspace/document/document_actions.dart' show gameText;
@@ -40,20 +39,21 @@ import 'exit_guard.dart';
 import 'mode.dart';
 import 'place.dart';
 import 'request_result.dart';
+import 'status_line.dart';
 import 'window_input.dart';
 
 export 'place.dart';
 export 'request_result.dart';
+export 'status_line.dart';
 
 part 'analysis_requests.dart';
 part 'import_requests.dart';
 part 'my_games_requests.dart';
 part 'study_requests.dart';
 
-/// The window's cross-mode requests: which mode fills the left column, the
-/// one line the status bar says, and every way a document comes onto the
-/// board or leaves it — a list's click, a file from the desktop, the
-/// clipboard, a game the explorer lists.
+/// The window's cross-mode requests: which mode fills the left column, and
+/// every way a document comes onto the board or leaves it — a list's click, a
+/// file from the desktop, the clipboard, a game the explorer lists.
 ///
 /// Each document request goes through the same door, [open]: the draft of
 /// the document being left is asked about first ([ExitGuard]), the session
@@ -120,9 +120,6 @@ final class WorkspaceRequests extends ChangeNotifier {
   WindowInput get input => _input;
 
   var _mode = Mode.repertoires;
-  String? _status;
-  StatusAction? _statusAction;
-  bool _statusIsProblem = true;
   bool _disposed = false;
 
   /// The requests that put something on the board or take it off, so one
@@ -195,15 +192,8 @@ final class WorkspaceRequests extends ChangeNotifier {
   /// A ticket the user choosing a mode ([switchTo]) overtakes.
   Ticket get modeChoice => _chosen.now;
 
-  /// What the bar under the top bar says; null when it says nothing.
-  String? get status => _status;
-
-  /// The button beside [status], when it names a way out.
-  StatusAction? get statusAction => _statusAction;
-
-  /// Whether [status] says what could not be done, rather than where an
-  /// outcome the user asked for went.
-  bool get statusIsProblem => _statusIsProblem;
+  /// What came of the last request, or of any other action in the window.
+  final status = StatusLine();
 
   /// What each mode with a page has open from it, by id: the person in
   /// Players. A mode with nothing here is on its page.
@@ -384,7 +374,7 @@ final class WorkspaceRequests extends ChangeNotifier {
       return documents.closeIfBlank(blank);
     }
     if (result is RequestRefused) {
-      say(null);
+      status.say(null);
       documents.drop(place);
     }
     documents.startEmpty(mode);
@@ -598,22 +588,6 @@ final class WorkspaceRequests extends ChangeNotifier {
   bool _atBoard(Place place) =>
       _session.isScratch &&
       (place.board == null || identical(place.board, _session.analysisPage));
-
-  /// Puts [sentence] in the bar, with [action] beside it, or clears it:
-  /// what a command came to when it did not do what was asked, or, with
-  /// [problem] false, where the result of one that worked went.
-  void say(String? sentence, {StatusAction? action, bool problem = true}) {
-    if (_disposed ||
-        (sentence == _status &&
-            action == _statusAction &&
-            problem == _statusIsProblem)) {
-      return;
-    }
-    _status = sentence;
-    _statusAction = sentence == null ? null : action;
-    _statusIsProblem = problem;
-    notifyListeners();
-  }
 
   /// Puts [ref] on the board, on [game] for a file read game by game.
   ///
@@ -927,8 +901,8 @@ final class WorkspaceRequests extends ChangeNotifier {
   /// The bar after a document came or went: where a copy the leave question
   /// wrote went, or nothing.
   void _saidCopy(Go leave) => switch (leave.copy) {
-    final copy? => sayCopy(say, copy),
-    null => say(null),
+    final copy? => sayCopy(status.say, copy),
+    null => status.say(null),
   };
 
   /// Supersedes navigation already in flight, including a read in the session.
@@ -983,7 +957,7 @@ final class WorkspaceRequests extends ChangeNotifier {
   }
 
   RequestRefused _refused(String sentence, {bool gone = false}) {
-    say(sentence);
+    status.say(sentence);
     return RequestRefused(sentence, gone: gone);
   }
 
@@ -993,6 +967,7 @@ final class WorkspaceRequests extends ChangeNotifier {
     _asked.close();
     _chosen.close();
     documents.dispose();
+    status.dispose();
     super.dispose();
   }
 }

@@ -205,7 +205,7 @@ final class RepertoiresView extends _RepertoireView {
     TrainingModes training,
     ValueNotifier<bool> editing,
     TrainDoors Function() doors,
-  ) : _readEdit = ReadEdit(workspace, editing, say: requests.say),
+  ) : _readEdit = ReadEdit(workspace, editing, say: requests.status.say),
       super(
         workspace,
         newWorkspaceTabs(),

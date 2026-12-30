@@ -165,7 +165,7 @@ void main() {
       expect(trainer.selection.scope, TrainScope.book);
       expect(trainer.selection.choosing, isTrue);
       expect(trainer.selection.picked, {trainer.lesson!.line.key});
-      expect(w.requests.status, isNull);
+      expect(w.requests.status.text, isNull);
     });
 
     test('while a sitting waits, that sitting comes up instead', () async {
@@ -188,7 +188,7 @@ void main() {
       expect(asked, 1);
       expect(w.lineTrainer.lesson, isNull);
       expect(
-        w.requests.status,
+        w.requests.status.text,
         'Your book has only model games or paused lines there.',
       );
     });
@@ -199,7 +199,7 @@ void main() {
       w.requests.switchTo(Mode.study);
       await training;
       expect(w.lineTrainer.lesson, isNull);
-      expect(w.requests.status, isNull);
+      expect(w.requests.status.text, isNull);
     });
   });
 
