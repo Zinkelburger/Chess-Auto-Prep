@@ -50,6 +50,13 @@ class _SetupState extends State<_Setup> {
   late final _time = <String, Object?>{...?(widget.previous?.time)};
   late final _rules = <String, Object?>{...?(widget.previous?.adjudication)};
   late final _values = <String, Object?>{...?(widget.previous?.json)};
+
+  /// The run as the form stands: a number not set shows what it is played by.
+  TournamentConfig get _draft => TournamentConfig({
+    ..._values,
+    'timeControl': _time,
+    'adjudication': _rules,
+  });
   String? _problem;
   @override
   void initState() {
@@ -139,8 +146,22 @@ class _SetupState extends State<_Setup> {
       'roundRobin': 'Round robin',
       'gauntlet': 'Gauntlet',
     }, 'roundRobin'),
-    _number('Games per pairing', _values, 'gamesPerPairing', 10, 1, 1000),
-    _number('Simultaneous games', _values, 'concurrency', 1, 1, 64),
+    _number(
+      'Games per pairing',
+      _values,
+      'gamesPerPairing',
+      _draft.gamesPerPairing,
+      1,
+      1000,
+    ),
+    _number(
+      'Simultaneous games',
+      _values,
+      'concurrency',
+      _draft.concurrency,
+      1,
+      64,
+    ),
     _toggle('Alternate colors', _values, 'alternateColors', true),
     _toggle('Annotate evaluations', _values, 'annotateMoves', false),
   ];
@@ -308,7 +329,7 @@ class _SetupState extends State<_Setup> {
     tooltip: tooltip,
     child: NumberField(
       label: name,
-      value: tournamentInt(data, key, value),
+      value: value,
       min: min,
       max: max,
       onChanged: (n) => _change(() => data[key] = n),
@@ -379,38 +400,84 @@ class _SetupState extends State<_Setup> {
 
   List<Widget> _limits() => switch (_time['kind'] ?? 'movetime') {
     'incremental' => [
-      _number('Initial clock (ms)', _time, 'baseMs', 60000, 1, 3600000),
-      _number('Increment (ms)', _time, 'incrementMs', 600, 0, 60000),
+      _number('Initial clock (ms)', _time, 'baseMs', _draft.baseMs, 1, 3600000),
+      _number(
+        'Increment (ms)',
+        _time,
+        'incrementMs',
+        _draft.incrementMs,
+        0,
+        60000,
+      ),
       _number(
         'Moves per period',
         _time,
         'movesPerSession',
-        0,
+        _draft.movesPerSession,
         0,
         1000,
         tooltip: '0 is sudden death',
       ),
     ],
-    'fixedDepth' => [_number('Depth', _time, 'depth', 12, 1, 128)],
-    'fixedNodes' => [_number('Nodes', _time, 'nodes', 1000000, 1, 2000000000)],
-    _ => [_number('Time per move (ms)', _time, 'movetimeMs', 2000, 1, 3600000)],
+    'fixedDepth' => [_number('Depth', _time, 'depth', _draft.depth, 1, 128)],
+    'fixedNodes' => [
+      _number('Nodes', _time, 'nodes', _draft.nodes, 1, 2000000000),
+    ],
+    _ => [
+      _number(
+        'Time per move (ms)',
+        _time,
+        'movetimeMs',
+        _draft.movetimeMs,
+        1,
+        3600000,
+      ),
+    ],
   };
   List<Widget> _adjudication() => [
-    _number('Maximum moves', _rules, 'maxMoves', 300, 1, 10000),
+    _number('Maximum moves', _rules, 'maxMoves', _draft.maxMoves, 1, 10000),
     _toggle('Fifty-move rule', _rules, 'fiftyMoveRule', true),
     _toggle('Threefold repetition', _rules, 'threefoldRepetition', true),
     _toggle('Adjudicate draws', _rules, 'drawEnabled', true),
-    _number('Draw from move', _rules, 'drawMoveNumber', 40, 1, 10000),
-    _number('Consecutive level moves', _rules, 'drawMoveCount', 8, 1, 1000),
-    _number('Draw threshold (cp)', _rules, 'drawScoreCp', 10, 0, 10000),
+    _number(
+      'Draw from move',
+      _rules,
+      'drawMoveNumber',
+      _draft.drawMoveNumber,
+      1,
+      10000,
+    ),
+    _number(
+      'Consecutive level moves',
+      _rules,
+      'drawMoveCount',
+      _draft.drawMoveCount,
+      1,
+      1000,
+    ),
+    _number(
+      'Draw threshold (cp)',
+      _rules,
+      'drawScoreCp',
+      _draft.drawScoreCp,
+      0,
+      10000,
+    ),
     _toggle('Adjudicate resignation', _rules, 'resignEnabled', true),
     _toggle('Both engines must agree', _rules, 'twoSidedResign', true),
-    _number('Consecutive losing moves', _rules, 'resignMoveCount', 4, 1, 1000),
+    _number(
+      'Consecutive losing moves',
+      _rules,
+      'resignMoveCount',
+      _draft.resignMoveCount,
+      1,
+      1000,
+    ),
     _number(
       'Resignation threshold (cp)',
       _rules,
       'resignScoreCp',
-      900,
+      _draft.resignScoreCp,
       1,
       32000,
     ),

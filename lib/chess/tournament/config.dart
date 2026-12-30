@@ -81,10 +81,25 @@ final class TournamentConfig {
   Map<String, Object?> get time => tournamentObject(json['timeControl']);
   Map<String, Object?> get adjudication =>
       tournamentObject(json['adjudication']);
-  int get maxMoves => tournamentInt(adjudication, 'maxMoves', 300);
   String get kind => tournamentText(time, 'kind') ?? 'movetime';
-  int timeNumber(String key, int fallback) =>
-      tournamentInt(time, key, fallback);
+
+  // What a run plays by where its record leaves a number out. The runner, the
+  // run's header and the setup form all read these; the record is never
+  // filled in with them.
+  int get movetimeMs => tournamentInt(time, 'movetimeMs', 2000);
+  int get baseMs => tournamentInt(time, 'baseMs', 60000);
+  int get incrementMs => tournamentInt(time, 'incrementMs', 600);
+
+  /// Moves to each period of the clock; 0 is sudden death.
+  int get movesPerSession => tournamentInt(time, 'movesPerSession', 0);
+  int get depth => tournamentInt(time, 'depth', 12);
+  int get nodes => tournamentInt(time, 'nodes', 1000000);
+  int get maxMoves => tournamentInt(adjudication, 'maxMoves', 300);
+  int get resignScoreCp => tournamentInt(adjudication, 'resignScoreCp', 900);
+  int get resignMoveCount => tournamentInt(adjudication, 'resignMoveCount', 4);
+  int get drawScoreCp => tournamentInt(adjudication, 'drawScoreCp', 10);
+  int get drawMoveNumber => tournamentInt(adjudication, 'drawMoveNumber', 40);
+  int get drawMoveCount => tournamentInt(adjudication, 'drawMoveCount', 8);
 
   String? get problem {
     if (name.trim().isEmpty) return 'Name the tournament.';
@@ -118,13 +133,13 @@ final class TournamentConfig {
     }.contains(kind)) {
       return 'Choose a supported time control.';
     }
-    final key = switch (kind) {
-      'incremental' => 'baseMs',
-      'fixedDepth' => 'depth',
-      'fixedNodes' => 'nodes',
-      _ => 'movetimeMs',
+    final limit = switch (kind) {
+      'incremental' => baseMs,
+      'fixedDepth' => depth,
+      'fixedNodes' => nodes,
+      _ => movetimeMs,
     };
-    if (timeNumber(key, 1) <= 0 || timeNumber('incrementMs', 0) < 0) {
+    if (limit <= 0 || incrementMs < 0) {
       return 'Time and search limits must be positive.';
     }
     try {
@@ -220,17 +235,16 @@ const tournamentTimePresets = <({String label, Map<String, Object?> time})>[
 /// plays by: `2 s / move`, `60 s + 0.6 s`, `40 moves in 600 s + 10 s`,
 /// `Depth 12`, `1M nodes`. Two objects that read the same play the same.
 String describeTime(Map<String, Object?> time) {
-  int number(String key, int fallback) => tournamentInt(time, key, fallback);
-  return switch (tournamentText(time, 'kind')) {
+  final run = TournamentConfig({'timeControl': time});
+  return switch (run.kind) {
     'incremental' => [
-      if (number('movesPerSession', 0) case final moves when moves > 0)
-        '$moves moves in',
-      '${tournamentSeconds(number('baseMs', 60000))} s +',
-      '${tournamentSeconds(number('incrementMs', 600))} s',
+      if (run.movesPerSession > 0) '${run.movesPerSession} moves in',
+      '${tournamentSeconds(run.baseMs)} s +',
+      '${tournamentSeconds(run.incrementMs)} s',
     ].join(' '),
-    'fixedDepth' => 'Depth ${number('depth', 12)}',
-    'fixedNodes' => '${_count(number('nodes', 1000000))} nodes',
-    _ => '${tournamentSeconds(number('movetimeMs', 2000))} s / move',
+    'fixedDepth' => 'Depth ${run.depth}',
+    'fixedNodes' => '${_count(run.nodes)} nodes',
+    _ => '${tournamentSeconds(run.movetimeMs)} s / move',
   };
 }
 

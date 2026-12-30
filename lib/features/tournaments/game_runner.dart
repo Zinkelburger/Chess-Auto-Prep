@@ -35,7 +35,7 @@ final class TournamentGameRunner {
     required this.stopping,
     required this.onPosition,
   }) : _position = Chess.fromSetup(Setup.parseFen(config.root.value)),
-       _clocks = List.filled(2, config.timeNumber('baseMs', 60000));
+       _clocks = List.filled(2, config.baseMs);
   final TournamentConfig config;
   final Pairing pairing;
   final TournamentLauncher launch;
@@ -124,24 +124,23 @@ final class TournamentGameRunner {
   }
 
   MoveBudget _budget(int side) {
-    final period = config.timeNumber('movesPerSession', 0);
+    final period = config.movesPerSession;
     return switch (config.kind) {
-      'fixedDepth' => MoveBudget(depth: config.timeNumber('depth', 12)),
-      'fixedNodes' => MoveBudget(nodes: config.timeNumber('nodes', 1000000)),
+      'fixedDepth' => MoveBudget(depth: config.depth),
+      'fixedNodes' => MoveBudget(nodes: config.nodes),
       'incremental' => MoveBudget(
         whiteTime: _clocks[0],
         blackTime: _clocks[1],
-        increment: config.timeNumber('incrementMs', 600),
+        increment: config.incrementMs,
         movesToGo: period > 0 ? period - _playedBySide[side] % period : null,
         deadline: Duration(
           milliseconds: (_clocks[side] + 5000).clamp(5000, 3600000),
         ),
       ),
       _ => MoveBudget(
-        milliseconds: config.timeNumber('movetimeMs', 2000),
+        milliseconds: config.movetimeMs,
         deadline: Duration(
-          milliseconds:
-              (config.timeNumber('movetimeMs', 2000) * 1.75).round() + 2000,
+          milliseconds: (config.movetimeMs * 1.75).round() + 2000,
         ),
       ),
     };
@@ -154,10 +153,10 @@ final class TournamentGameRunner {
       _lose(side, 'timeForfeit', 'The clock expired.');
       return false;
     }
-    _clocks[side] += config.timeNumber('incrementMs', 600);
-    final period = config.timeNumber('movesPerSession', 0);
+    _clocks[side] += config.incrementMs;
+    final period = config.movesPerSession;
     if (period > 0 && (_playedBySide[side] + 1) % period == 0) {
-      _clocks[side] += config.timeNumber('baseMs', 60000);
+      _clocks[side] += config.baseMs;
     }
     return true;
   }
@@ -226,28 +225,26 @@ final class TournamentGameRunner {
     final score = _scores[side];
     final other = _scores[1 - side];
     if (score == null) return false;
-    final cp = tournamentInt(rules, 'resignScoreCp', 900);
+    final cp = config.resignScoreCp;
     final losing = side == 0 ? score <= -cp : score >= cp;
     final agreed = other != null && (side == 0 ? other <= -cp : other >= cp);
     _losing[side] = losing && (rules['twoSidedResign'] == false || agreed)
         ? _losing[side] + 1
         : 0;
     if (rules['resignEnabled'] != false &&
-        _losing[side] >= tournamentInt(rules, 'resignMoveCount', 4)) {
+        _losing[side] >= config.resignMoveCount) {
       _lose(side, 'resignAdjudication', '');
       return true;
     }
     if (_position.halfmoves == 0) _level = 0;
     if (side == 0 || rules['drawEnabled'] == false) return false;
-    final drawCp = tournamentInt(rules, 'drawScoreCp', 10);
+    final drawCp = config.drawScoreCp;
     final level =
         other != null && score.abs() <= drawCp && other.abs() <= drawCp;
-    _level =
-        level &&
-            _position.fullmoves >= tournamentInt(rules, 'drawMoveNumber', 40)
+    _level = level && _position.fullmoves >= config.drawMoveNumber
         ? _level + 1
         : 0;
-    if (_level < tournamentInt(rules, 'drawMoveCount', 8)) return false;
+    if (_level < config.drawMoveCount) return false;
     _result = '1/2-1/2';
     _reason = 'drawAdjudication';
     return true;
@@ -321,14 +318,13 @@ final class TournamentGameRunner {
   }
 
   String _timeTag() {
-    int number(String key, int fallback) => config.timeNumber(key, fallback);
-    final period = number('movesPerSession', 0);
+    final period = config.movesPerSession;
     return switch (config.kind) {
-      'movetime' => '*${tournamentSeconds(number('movetimeMs', 2000))}',
+      'movetime' => '*${tournamentSeconds(config.movetimeMs)}',
       'incremental' =>
         '${period > 0 ? '$period/' : ''}'
-            '${tournamentSeconds(number('baseMs', 60000))}'
-            '+${tournamentSeconds(number('incrementMs', 600))}',
+            '${tournamentSeconds(config.baseMs)}'
+            '+${tournamentSeconds(config.incrementMs)}',
       _ => '?',
     };
   }

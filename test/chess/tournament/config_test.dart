@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:chess_auto_prep/chess/tournament/config.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -92,6 +94,41 @@ void main() {
         0,
       ]);
     });
+  });
+
+  test('a record that leaves its numbers out is played by the defaults, and '
+      'is not filled in with them', () {
+    List<int> numbers(TournamentConfig c) => [
+      c.movetimeMs, c.baseMs, c.incrementMs, c.movesPerSession, //
+      c.depth, c.nodes, c.maxMoves, c.resignScoreCp, c.resignMoveCount,
+      c.drawScoreCp, c.drawMoveNumber, c.drawMoveCount,
+    ];
+    final bare = TournamentConfig(const {'name': 'Match'});
+    expect(numbers(bare), [
+      2000, 60000, 600, 0, //
+      12, 1000000, 300, 900, 4,
+      10, 40, 8,
+    ]);
+    expect(jsonEncode(bare.json), '{"name":"Match"}');
+    final set = TournamentConfig(const {
+      'timeControl': {
+        'movetimeMs': 1,
+        'baseMs': 2,
+        'incrementMs': 3,
+        'movesPerSession': 4,
+        'depth': 5,
+        'nodes': 6,
+      },
+      'adjudication': {
+        'maxMoves': 7,
+        'resignScoreCp': 8,
+        'resignMoveCount': 9,
+        'drawScoreCp': 10,
+        'drawMoveNumber': 11,
+        'drawMoveCount': 12,
+      },
+    });
+    expect(numbers(set), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
   });
 
   test('a preset that names its own time is described as it is named', () {

@@ -1,6 +1,9 @@
+import 'dart:convert';
+
 import 'package:chess_auto_prep/chess/fen.dart';
 import 'package:chess_auto_prep/chess/tournament/config.dart';
 import 'package:chess_auto_prep/features/tournaments/setup_dialog.dart';
+import 'package:chess_auto_prep/ui/number_field.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:chess_auto_prep/ui/toggle_chip.dart';
 import 'package:flutter/material.dart';
@@ -89,6 +92,50 @@ void main() {
     await tester.tap(find.text('Start new run'));
     await tester.pumpAndSettle();
     expect(chosen?.name, 'Again');
+  });
+
+  testWidgets('a form left as it opened shows what the run is played by and '
+      'writes none of it', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1100, 1000));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: darkTheme(),
+        home: const Scaffold(body: Text('host')),
+      ),
+    );
+    final previous = TournamentConfig({
+      'name': 'Again',
+      'startFen': Fen.initial.value,
+      'engines': [
+        TournamentEngine.bundled('A').json,
+        TournamentEngine.bundled('B').json,
+      ],
+      'timeControl': {'kind': 'incremental'},
+      'adjudication': <String, Object?>{},
+    });
+    final config = tournamentSetup(
+      tester.element(find.text('host')),
+      engines: const [],
+      position: Fen.initial,
+      previous: previous,
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Adjudication'));
+    await tester.tap(find.text('Adjudication'));
+    await tester.pumpAndSettle();
+    int shown(String label) => tester
+        .widget<NumberField>(
+          find.byWidgetPredicate((w) => w is NumberField && w.label == label),
+        )
+        .value;
+    expect(shown('Initial clock (ms)'), previous.baseMs);
+    expect(shown('Increment (ms)'), previous.incrementMs);
+    expect(shown('Resignation threshold (cp)'), previous.resignScoreCp);
+    expect(shown('Draw from move'), previous.drawMoveNumber);
+    await tester.tap(find.text('Start new run'));
+    await tester.pumpAndSettle();
+    expect(jsonEncode((await config)!.json), jsonEncode(previous.json));
   });
 
   for (final id in ['registered', null]) {
