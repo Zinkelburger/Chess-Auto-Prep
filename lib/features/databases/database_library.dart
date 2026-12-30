@@ -146,7 +146,19 @@ final class DatabaseLibrary extends ChangeNotifier {
   bool indexing = false;
   bool _stopIndexing = false;
   DatabaseActivity activity = DatabaseActivity.idle;
-  String? problem;
+
+  /// What went wrong: with the last job, until the next one or a search the
+  /// player makes, else with the last read, until the next.
+  String? get problem => _jobProblem ?? _readProblem;
+
+  /// Of an import, indexing, a deletion, a game kept or something refused.
+  String? _jobProblem;
+
+  /// Of the search on the page or a measurement of the storage.
+  String? _readProblem;
+
+  /// What the last job came to, until the next one or a search the player
+  /// makes.
   String? message;
   int? opening;
   int _revision = 0;
@@ -167,7 +179,7 @@ final class DatabaseLibrary extends ChangeNotifier {
 
   Future<void> search(CorpusFilter value) {
     _typing?.cancel();
-    message = null;
+    _forgetJob();
     filter = value;
     return _read();
   }
@@ -178,7 +190,7 @@ final class DatabaseLibrary extends ChangeNotifier {
     final wanted = position.position;
     if (wanted == this.position.position) return;
     _typing?.cancel();
-    message = null;
+    _forgetJob();
     filter = filter.copyWith(
       rules: wanted == Fen.initial.position
           ? filter.rules.copyWith(clearPosition: true)
@@ -191,6 +203,13 @@ final class DatabaseLibrary extends ChangeNotifier {
     } else {
       unawaited(_read());
     }
+  }
+
+  /// What the last job came to has been read: another starts, or the player
+  /// goes on searching.
+  void _forgetJob() {
+    _jobProblem = null;
+    message = null;
   }
 
   /// Every rule and the order off; the position stays.
@@ -220,7 +239,7 @@ final class DatabaseLibrary extends ChangeNotifier {
     _notify();
     if (same) return;
     _typing?.cancel();
-    message = null;
+    _forgetJob();
     _typing = Timer(delay, () => unawaited(_read()));
   }
 
@@ -298,7 +317,7 @@ final class DatabaseLibrary extends ChangeNotifier {
     while (!_disposed) {
       final revision = _revision;
       activity = DatabaseActivity.reading;
-      problem = null;
+      _readProblem = null;
       _asked();
       _notify();
       if (await _readOnce(path, revision)) return;
@@ -322,7 +341,7 @@ final class DatabaseLibrary extends ChangeNotifier {
             _edition.value++;
           }
         case CorpusFailure(:final detail):
-          problem = detail;
+          _readProblem = detail;
       }
     }
     PositionGames? among;
@@ -363,7 +382,7 @@ final class DatabaseLibrary extends ChangeNotifier {
     _answer = null;
     _counted = null;
     _answered();
-    problem = detail;
+    _readProblem = detail;
   }
 
   /// The games that reach [position], found now or a moment ago.
@@ -449,7 +468,7 @@ final class DatabaseLibrary extends ChangeNotifier {
   bool get canDownload => activity != DatabaseActivity.importing;
 
   /// What to wait for while [busy], other than the action asked for.
-  String get _wait => indexing
+  String get wait => indexing
       ? 'Wait for the indexing to finish, or stop it.'
       : removing != null
       ? 'Wait for the deletion to finish.'
@@ -464,15 +483,15 @@ final class DatabaseLibrary extends ChangeNotifier {
     final path = this.path;
     if (path == null || indexing || _disposed) return;
     if (busy || activity == DatabaseActivity.importing) {
-      message = _wait;
+      message = wait;
       return _notify();
     }
     indexing = true;
     _stopIndexing = false;
-    problem = null;
-    message = null;
+    _forgetJob();
     _notify();
     var indexed = 0;
+    var failed = false;
     final before = size.games;
     while (!_stopIndexing && !_disposed) {
       final batch = corpus.indexGames(path);
@@ -481,7 +500,8 @@ final class DatabaseLibrary extends ChangeNotifier {
       if (_disposed) return;
       switch (result) {
         case CorpusFailure(:final detail):
-          problem = detail;
+          _jobProblem = detail;
+          failed = true;
           _stopIndexing = true;
         case CorpusRead(:final value):
           indexed += value.indexed;
@@ -491,13 +511,10 @@ final class DatabaseLibrary extends ChangeNotifier {
       _notify();
     }
     indexing = false;
-    final failed = problem;
     final done = size.unplaced == 0 && size.unindexed == 0;
     await refresh();
     if (_disposed) return;
-    if (failed != null) {
-      problem = failed;
-    } else {
+    if (!failed) {
       final left = before - size.games;
       message = !done
           ? 'Stopped. Index games again to go on.'
@@ -538,10 +555,11 @@ final class DatabaseLibrary extends ChangeNotifier {
     final download = this.download;
     if (download == null || download.running || _disposed) return;
     if (busy) {
-      message = _wait;
+      message = wait;
       _notify();
       return;
     }
+    _forgetJob();
     final work = download.start(weeks);
     _notify();
     await work;
@@ -557,13 +575,12 @@ final class DatabaseLibrary extends ChangeNotifier {
       return;
     }
     if (busy) {
-      message = _wait;
+      message = wait;
       _notify();
       return;
     }
     activity = DatabaseActivity.importing;
-    problem = null;
-    message = null;
+    _forgetJob();
     _notify();
     final source = await picker.pickPgn();
     if (_disposed) return;
@@ -584,12 +601,12 @@ final class DatabaseLibrary extends ChangeNotifier {
             rules: GameFilter(position: filter.rules.position),
           );
         case CorpusFailure(:final detail):
-          problem = detail;
+          _jobProblem = detail;
       }
     }
     activity = DatabaseActivity.idle;
-    // A failed import stays visible until the user retries or refreshes.
-    if (problem == null) await refresh();
+    // Also after one that failed: a search made meanwhile waits for this.
+    await refresh();
     _notify();
     // The database grew: the Storage total was measured before it.
     if (source != null) await measure();
@@ -599,7 +616,7 @@ final class DatabaseLibrary extends ChangeNotifier {
     final path = this.path;
     if (path == null || opening != null || _disposed) return null;
     opening = game.id;
-    problem = null;
+    _jobProblem = null;
     _notify();
     final result = await corpus.game(path, game.id);
     if (_disposed) return null;
@@ -627,10 +644,10 @@ final class DatabaseLibrary extends ChangeNotifier {
           case Created() || Collision():
             kept = ref;
           case IoFailure(:final detail):
-            problem = failedWithDetail('Could not keep the game.', detail);
+            _jobProblem = failedWithDetail('Could not keep the game.', detail);
         }
       case CorpusFailure(:final detail):
-        problem = detail;
+        _jobProblem = detail;
     }
     if (_disposed) return null;
     opening = null;
@@ -659,7 +676,7 @@ final class DatabaseLibrary extends ChangeNotifier {
       } while (_measureAgain && !_disposed);
     } on Object catch (error) {
       log.w('measure storage', error);
-      if (!_disposed) problem = 'Could not measure the storage.';
+      if (!_disposed) _readProblem = 'Could not measure the storage.';
     } finally {
       measuring = false;
       _measureAgain = false;
@@ -674,14 +691,13 @@ final class DatabaseLibrary extends ChangeNotifier {
   Future<void> remove(StoreUsage store) async {
     if (!store.removable || busy || _disposed) return;
     removing = store.path;
-    problem = null;
-    message = null;
+    _forgetJob();
     _notify();
     switch (await deleteDerivedFile(store.path)) {
       case null:
         message = 'Deleted ${store.name} · freed ${formatBytes(store.bytes)}.';
       case final detail:
-        problem = 'Could not delete ${store.name}: $detail';
+        _jobProblem = 'Could not delete ${store.name}: $detail';
     }
     removing = null;
     if (_disposed) return;
@@ -689,9 +705,9 @@ final class DatabaseLibrary extends ChangeNotifier {
     await refresh();
   }
 
-  /// Says why what was asked could not be done, until the next search.
+  /// Says why what was asked could not be done, as a job that failed does.
   void refuse(String reason) {
-    problem = reason;
+    _jobProblem = reason;
     _notify();
   }
 

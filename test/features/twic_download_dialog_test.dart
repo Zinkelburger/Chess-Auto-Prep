@@ -66,6 +66,18 @@ void main() {
     expect(downloadOn(tester), isFalse);
   });
 
+  testWidgets('indexing under way is named as the job to wait for', (
+    tester,
+  ) async {
+    final databases = library()..indexing = true;
+    await open(tester, databases);
+    expect(
+      find.text('Wait for the indexing to finish, or stop it.'),
+      findsOneWidget,
+    );
+    expect(downloadOn(tester), isFalse);
+  });
+
   testWidgets('with nothing else running a download is offered', (
     tester,
   ) async {

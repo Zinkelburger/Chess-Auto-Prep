@@ -166,9 +166,11 @@ the same database → `Imported N games · M skipped.`, `No new games · M skipp
 when the database has them all, or `This file was already
 imported.` (by SHA-256 of the bytes, so a renamed copy is also caught), or
 `Import failed.` with the import's reason (`No supported finished games.`) or
-what the disk says, which stays until a retry or refresh. The source PGN is
-never changed. A database that cannot be read says `Could not read the master
-games database.`, with what the disk says when it says something.
+what the disk says; the list is read again all the same. What went wrong with
+an import, indexing or a deletion stays until the next of them, a download or a
+search. The source PGN is never changed. A database that cannot be read says
+`Could not read the master games database.`, with what the disk says when it
+says something.
 
 **Find a player's games** — type a name in `Player`: the games either colour of
 which has it in their name, wherever it stands; `;` between several asks for

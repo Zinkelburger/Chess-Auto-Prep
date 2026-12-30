@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:chess_auto_prep/chess/game_filter.dart';
 import 'package:chess_auto_prep/features/databases/database_library.dart';
@@ -63,10 +64,22 @@ class DelayedCorpus extends ScriptedCorpus {
 
   /// Holds every import until completed.
   Completer<void>? importing;
+
+  /// Why imports and indexing fail, when they do.
+  String? broken;
   @override
   Future<CorpusResult<(int, int)>> importPgn(String source, String path) async {
     await importing?.future;
+    if (broken case final why?) return CorpusFailure(why);
     return const CorpusRead((1, 0));
+  }
+
+  @override
+  Future<CorpusResult<({int indexed, int left})>> indexGames(
+    String path,
+  ) async {
+    if (broken case final why?) return CorpusFailure(why);
+    return super.indexGames(path);
   }
 }
 
@@ -208,6 +221,83 @@ void main() {
       expect(measuring.page.games.single.white, 'Alice');
     },
   );
+
+  group('why a job failed', () {
+    late DatabaseLibrary databases;
+    late Directory locked;
+    setUp(() {
+      corpus.broken = 'The disk is full.';
+      locked = Directory.systemTemp.createTempSync('locked-store-');
+      databases = DatabaseLibrary(
+        path: '/master_games.db',
+        corpus: corpus,
+        picker: ScriptedPicker('/games.pgn'),
+        documents: documents,
+        collections: '/collections',
+        pending: PendingWrites(),
+        places: (stores: const [], support: '/support', derived: const []),
+        measureWith: (_) async => const [],
+      );
+    });
+    tearDown(() {
+      databases.dispose();
+      locked.deleteSync(recursive: true);
+    });
+
+    test('a deletion’s stays until the player searches', () async {
+      final path = p.join(locked.path, 'old.bak');
+      File(path).writeAsStringSync('kept');
+      Process.runSync('chmod', ['555', locked.path]);
+      addTearDown(() => Process.runSync('chmod', ['755', locked.path]));
+      await databases.remove((
+        name: 'Old copy',
+        path: path,
+        bytes: 4,
+        removable: true,
+      ));
+      expect(databases.problem, startsWith('Could not delete Old copy:'));
+      // Reading the database again is not a search of the player's.
+      await databases.refresh();
+      expect(databases.problem, startsWith('Could not delete Old copy:'));
+      await databases.search(_player('Alice'));
+      expect(databases.problem, isNull);
+    }, testOn: '!windows');
+
+    test('an import’s stays, over the games searched for meanwhile', () async {
+      await databases.refresh();
+      corpus.importing = Completer();
+      final importing = databases.importFile();
+      await pumpEventQueue();
+      await databases.search(_player('Alice'));
+      expect(databases.counted, isFalse);
+      corpus.importing!.complete();
+      await importing;
+      await pumpEventQueue();
+      expect(databases.problem, 'The disk is full.');
+      expect(databases.counted, isTrue);
+      expect(databases.activity, DatabaseActivity.idle);
+    });
+
+    test('indexing’s stays until the next job', () async {
+      await databases.indexGames();
+      expect(databases.problem, 'The disk is full.');
+      expect(databases.message, isNull);
+      corpus.broken = null;
+      await databases.importFile();
+      expect(databases.problem, isNull);
+      expect(databases.message, 'Imported 1 game · 0 skipped.');
+    });
+
+    test('a search’s own goes with the next read', () async {
+      corpus.delayed = Completer()
+        ..complete(const CorpusFailure('Cannot be read.'));
+      await databases.refresh();
+      expect(databases.problem, 'Cannot be read.');
+      corpus.delayed = null;
+      await databases.refresh();
+      expect(databases.problem, isNull);
+    });
+  });
 
   group('one writer to master_games.db at a time', () {
     late ScriptedPicker picker;

@@ -86,11 +86,7 @@ class _TwicDialogState extends State<_TwicDialog> {
                 ),
               ),
             if (waiting)
-              Text(
-                library.removing != null
-                    ? 'Wait for the deletion to finish.'
-                    : 'Wait for the import to finish.',
-              )
+              Text(library.wait)
             else if (download.status.isNotEmpty)
               Text(download.status),
           ],
