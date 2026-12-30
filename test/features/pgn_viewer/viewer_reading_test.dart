@@ -2,19 +2,21 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:chess_auto_prep/chess/game_filter.dart';
-import 'package:chess_auto_prep/chess/pgn/collection_player.dart';
 import 'package:chess_auto_prep/chess/pgn/game_order.dart';
 import 'package:chess_auto_prep/chess/pgn/game_tree.dart';
 import 'package:chess_auto_prep/chess/pgn/reading_place.dart';
+import 'package:chess_auto_prep/features/pgn_viewer/pgn_viewer.dart';
 import 'package:chess_auto_prep/features/pgn_viewer/viewer_reading.dart';
 import 'package:chess_auto_prep/storage/pending_writes.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
+import 'package:chess_auto_prep/storage/settings_store.dart';
 import 'package:chess_auto_prep/storage/viewer_places.dart';
 import 'package:chess_auto_prep/workspace/explorer/file_filter.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/scripted_store.dart';
 import '../../support/session_fixture.dart';
+import '../../support/viewer_fixture.dart';
 
 /// Every place saved, in order.
 final class _Places implements ViewerPlaces {
@@ -28,6 +30,25 @@ final class _Places implements ViewerPlaces {
 }
 
 void main() {
+  /// The viewer whose file, order and followed player a reading keeps, with
+  /// [fixture]'s file open in it. It keeps no places itself.
+  Future<PgnViewer> viewerOn(SessionFixture fixture, FileFilter filter) async {
+    final settings = SettingsStore();
+    addTearDown(settings.dispose);
+    final viewer = PgnViewer(
+      recent: ScriptedRecentFiles(),
+      picker: ScriptedPicker(),
+      import: ScriptedImport(),
+      settings: settings,
+      session: fixture.session,
+      filter: filter,
+      collections: '/collections',
+    );
+    addTearDown(viewer.dispose);
+    await viewer.opened(fixture.ref);
+    return viewer;
+  }
+
   Future<(ViewerReading, _Places, SessionFixture)> started() async {
     final fixture = await openSession(
       '[Event "One"]\n\n1. e4 e5 2. Nf3 Nc6 *\n',
@@ -38,16 +59,13 @@ void main() {
     final filter = FileFilter(fixture.session);
     addTearDown(filter.dispose);
     final places = _Places();
+    final viewer = await viewerOn(fixture, filter);
     final reading = ViewerReading(
+      viewer,
       session: fixture.session,
       filter: filter,
       pending: PendingWrites(),
       store: places,
-      activePath: () => fixture.ref.path,
-      sort: () => GameOrder.fileOrder,
-      setSort: (_) {},
-      perspective: () => const FollowCollectionPlayer(),
-      changed: () {},
     )..start();
     return (reading, places, fixture);
   }
@@ -96,16 +114,13 @@ void main() {
       addTearDown(filter.dispose);
       final places = _Places();
       final lookups = <Completer<int>>[];
+      final viewer = await viewerOn(fixture, filter);
       final reading = ViewerReading(
+        viewer,
         session: session,
         filter: filter,
         pending: PendingWrites(),
         store: places,
-        activePath: () => session.source?.path,
-        sort: () => GameOrder.fileOrder,
-        setSort: (_) {},
-        perspective: () => const FollowCollectionPlayer(),
-        changed: () {},
         locateElsewhere: (_, _) {
           final lookup = Completer<int>();
           lookups.add(lookup);
@@ -123,6 +138,7 @@ void main() {
       final next = chapterRef('KID', 'Next');
       fixture.store.documents[next] = Opened(text, scriptedRevision(text));
       await session.open(next, game: 0);
+      await viewer.opened(next);
       final second = reading.restore(place, () => session.source == next);
       lookups.first.complete(499);
       await first;
@@ -158,19 +174,16 @@ void main() {
     final filter = FileFilter(fixture.session);
     addTearDown(filter.dispose);
     var changes = 0;
+    final viewer = await viewerOn(fixture, filter);
     final reading = ViewerReading(
+      viewer,
       session: fixture.session,
       filter: filter,
       pending: PendingWrites(),
       store: null,
-      activePath: () => fixture.ref.path,
-      sort: () => GameOrder.fileOrder,
-      setSort: (_) {},
-      perspective: () => const FollowCollectionPlayer(),
-      changed: () => changes++,
       locateElsewhere: (place, games) async =>
           throw StateError('Isolate exited'),
-    );
+    )..addListener(() => changes++);
     addTearDown(reading.dispose);
     final shown = fixture.session.game;
 
@@ -194,8 +207,9 @@ void main() {
     late SessionFixture fixture;
     late _Places places;
     late ViewerReading reading;
+    late bool gone;
     late Completer<int> lookup;
-    late GameOrder sort;
+    late PgnViewer viewer;
     late int changes;
     const place = ReadingPlace(
       game: 499,
@@ -214,28 +228,28 @@ void main() {
       addTearDown(filter.dispose);
       places = _Places();
       lookup = Completer<int>();
-      sort = GameOrder.fileOrder;
       changes = 0;
-      reading = ViewerReading(
-        session: fixture.session,
-        filter: filter,
-        pending: PendingWrites(),
-        store: places,
-        activePath: () => fixture.ref.path,
-        sort: () => sort,
-        setSort: (value) => sort = value,
-        perspective: () => const FollowCollectionPlayer(),
-        changed: () => changes++,
-        locateElsewhere: (_, _) => lookup.future,
-      )..start();
-      addTearDown(reading.dispose);
+      viewer = await viewerOn(fixture, filter);
+      reading =
+          ViewerReading(
+              viewer,
+              session: fixture.session,
+              filter: filter,
+              pending: PendingWrites(),
+              store: places,
+              locateElsewhere: (_, _) => lookup.future,
+            )
+            ..addListener(() => changes++)
+            ..start();
+      gone = false;
+      addTearDown(() => gone ? null : reading.dispose());
     });
 
     test(
       'a lookup failure after sorting preserves the bookmark and error',
       () async {
         final restoring = reading.restore(place, () => true);
-        sort = GameOrder.dateDesc;
+        viewer.sortBy(GameOrder.dateDesc);
         reading.capture();
         lookup.completeError(StateError('Isolate exited'));
         await restoring;
@@ -249,6 +263,7 @@ void main() {
 
     test('a place found after the viewer went away is not shown', () async {
       final restoring = reading.restore(place, () => true);
+      gone = true;
       reading.dispose();
       lookup.complete(499);
       await restoring;
@@ -292,16 +307,13 @@ void main() {
       final filter = FileFilter(fixture.session);
       addTearDown(filter.dispose);
       final lookups = <Completer<int>>[];
+      final viewer = await viewerOn(fixture, filter);
       final reading = ViewerReading(
+        viewer,
         session: fixture.session,
         filter: filter,
         pending: PendingWrites(),
         store: _Places(),
-        activePath: () => fixture.ref.path,
-        sort: () => GameOrder.fileOrder,
-        setSort: (_) {},
-        perspective: () => const FollowCollectionPlayer(),
-        changed: () {},
         locateElsewhere: (_, _) {
           final lookup = Completer<int>();
           lookups.add(lookup);
@@ -336,16 +348,13 @@ void main() {
     final filter = FileFilter(fixture.session);
     addTearDown(filter.dispose);
     final lookups = <Completer<int>>[];
+    final viewer = await viewerOn(fixture, filter);
     final reading = ViewerReading(
+      viewer,
       session: fixture.session,
       filter: filter,
       pending: PendingWrites(),
       store: _Places(),
-      activePath: () => fixture.ref.path,
-      sort: () => GameOrder.fileOrder,
-      setSort: (_) {},
-      perspective: () => const FollowCollectionPlayer(),
-      changed: () {},
       locateElsewhere: (_, _) {
         final lookup = Completer<int>();
         lookups.add(lookup);
@@ -455,17 +464,17 @@ void main() {
     final filter = FileFilter(fixture.session);
     addTearDown(filter.dispose);
     var changes = 0;
-    final reading = ViewerReading(
-      session: fixture.session,
-      filter: filter,
-      pending: PendingWrites(),
-      store: _Unwritable(),
-      activePath: () => fixture.ref.path,
-      sort: () => GameOrder.fileOrder,
-      setSort: (_) {},
-      perspective: () => const FollowCollectionPlayer(),
-      changed: () => changes++,
-    )..start();
+    final viewer = await viewerOn(fixture, filter);
+    final reading =
+        ViewerReading(
+            viewer,
+            session: fixture.session,
+            filter: filter,
+            pending: PendingWrites(),
+            store: _Unwritable(),
+          )
+          ..addListener(() => changes++)
+          ..start();
     addTearDown(reading.dispose);
     reading.capture();
     await reading.pending.settle();

@@ -115,8 +115,10 @@ comes back to the level it was left on, and Back and Forward keep the id.
   views supply Solitaire, My books, the book deviation line, `Analyze game` /
   `Analyze all`, Play through, `Comment this move` and `Add line to study`,
   and open tools under the moves (`opensBeside`).
-- Viewer owns collections, selection/filter/sort and held edits; analysis tabs
-  preserve their source draft. Export uses the exclusive PGN exporter. It opens
+- `PgnViewer` owns the open file, its search, sort and followed player.
+  `PgnViewer.recent` (`RecentPgns`) owns the files opened before with their
+  store, queue and retry; `ViewerReading` reads the viewer and keeps the place in
+  each file. Analysis tabs preserve their source draft. Export uses the exclusive PGN exporter. It opens
   on the moves alone (`viewerTabs`), has its own Explorer starting on `This
   file` (`Explorer.independent(starting:)`), and supplies the Filter tab
   (`ViewerFilterPane`) and the followed player's colour choice

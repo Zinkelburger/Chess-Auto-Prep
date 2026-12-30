@@ -25,12 +25,13 @@ import '../../storage/viewer_places.dart';
 import '../../workspace/document/document_session.dart';
 import '../../workspace/document/game_ordering.dart';
 import '../../workspace/explorer/file_filter.dart';
+import 'recent_pgns.dart';
 import 'viewer_reading.dart';
 
-/// The PGN Viewer's own state: the files opened before, which file the
-/// viewer has open now, and the search over its games. The list shows the
-/// games that pass both the search and the [FileFilter], which the
-/// explorer's `This file` reads too.
+/// The PGN Viewer's own state: which file the viewer has open now, and the
+/// order and the search over its games. The list shows the games that pass
+/// both the search and the [FileFilter], which the explorer's `This file`
+/// reads too. The files opened before are its [recent]'s.
 ///
 /// The games themselves are not here. A viewed file is the document the
 /// workspace has open, one game of it on the board, so the session holds
@@ -50,33 +51,31 @@ final class PgnViewer extends ChangeNotifier implements GameOrdering {
     required this._collections,
   }) : pendingWrites = pendingWrites ?? PendingWrites(),
        _recentFiles = recent {
+    this.recent.addListener(notifyListeners);
+    _reading.addListener(notifyListeners);
     _session.addListener(_followTheDocument);
     _filter.addListener(_followTheFilter);
     _reading.start();
   }
-
-  /// How many files the list remembers.
-  static const maxRecent = 10;
 
   /// How many players the follow box suggests.
   static const maxPlayers = GameListing.maxPlayers;
 
   final ViewerPlaces? places;
   late final _reading = ViewerReading(
+    this,
     session: _session,
     filter: _filter,
     pending: pendingWrites,
     store: places,
-    activePath: () => file?.path,
-    sort: () => _sort,
-    setSort: sortBy,
-    perspective: () => _perspective,
-    changed: notifyListeners,
   );
   Future<ReadingPlace?> savedPlace(ChapterRef ref) => _reading.load(ref.path);
   final PgnExport? exporter;
   final PendingWrites pendingWrites;
   final RecentFiles _recentFiles;
+
+  /// The files opened before.
+  late final recent = RecentPgns(_recentFiles, pendingWrites);
   final PgnFilePicker _picker;
   final PgnFileImport _import;
   final SettingsStore _settings;
@@ -89,14 +88,8 @@ final class PgnViewer extends ChangeNotifier implements GameOrdering {
   final String _collections;
   String get collections => _collections;
 
-  List<String> _recent = const [];
-  String? _recentProblem;
-  final _unsavedRecent = <Object, String>{};
-
-  /// Reads and writes of the recent list take turns: the list is kept by
-  /// read, change, write, and two of those overlapping would each write
-  /// over what the other added.
-  Future<void> _recentTurn = Future.value();
+  /// Why the last file picked was not copied into Documents.
+  String? _copyProblem;
   ChapterRef? _file;
   Chapter? _rowsOf;
   List<ChapterLine>? _rowsLines;
@@ -122,7 +115,7 @@ final class PgnViewer extends ChangeNotifier implements GameOrdering {
 
   /// The files opened before as they are listed, and the open one.
   Map<String, FileTitle> get fileNames {
-    final paths = {...recent, ?file?.path}.toList();
+    final paths = {...recent.paths, ?file?.path}.toList();
     return Map.fromIterables(
       paths,
       fileTitles([for (final path in paths) p.basename(path)]),
@@ -215,12 +208,10 @@ final class PgnViewer extends ChangeNotifier implements GameOrdering {
   Map<String, int> _chapterSizes = const {};
   bool _disposed = false;
 
-  /// The files opened before, newest first, as absolute paths.
-  List<String> get recent => _recent;
-
-  /// A sentence about the recent list when it could not be read or kept,
-  /// or null when it could.
-  String? get recentProblem => _recentProblem ?? _reading.problem;
+  /// A sentence about what could not be done for the files: one copied, the
+  /// recent list read or kept, or the reading position kept. Null when all
+  /// is well.
+  String? get problem => _copyProblem ?? recent.problem ?? _reading.problem;
 
   /// The file the viewer opened, while it is still the document on the
   /// board. Null when the workspace has moved on to a chapter or a study,
@@ -314,31 +305,19 @@ final class PgnViewer extends ChangeNotifier implements GameOrdering {
     notifyListeners();
   }
 
-  /// Retries accepted additions before reading the list. Failed additions
-  /// remain owned by the registry even when this viewer has been replaced.
+  /// Reads the recent list again, after trying again whatever of it and of
+  /// the reading positions was not kept.
   Future<void> loadRecent() async {
     await _reading.retry();
-    await pendingWrites.retry(_recentFiles);
-    await _inTurn(() async {
-      final read = await _recentFiles.load();
-      if (_disposed) return;
-      final unsaved = pendingWrites.unfinished(_recentFiles).firstOrNull;
-      switch (read) {
-        case RecentFilesListed(:final paths):
-          _showRecent(paths);
-          _recentProblem = unsaved?.detail;
-        case RecentFilesUnreadable():
-          _recentProblem = unsaved?.detail ?? _unreadable;
-      }
-      notifyListeners();
-    });
+    _copyProblem = null;
+    await recent.load();
   }
 
   /// Asks the desktop for a file, starting beside the open one, else beside
   /// the last one, else in the collections folder, and answers the file to
   /// open for it. Null when the user closed the dialog without choosing.
   Future<ChapterRef?> browse() async {
-    final near = file?.path ?? _recent.firstOrNull;
+    final near = file?.path ?? recent.paths.firstOrNull;
     final path = await _picker.pickPgn(
       startIn: near == null ? _collections : p.dirname(near),
     );
@@ -349,7 +328,7 @@ final class PgnViewer extends ChangeNotifier implements GameOrdering {
   /// The file to open for [path], whether it came from the dialog or the
   /// recent list: itself when it is inside Documents, otherwise a copy made
   /// in the collections folder, so what goes on the board can be edited and
-  /// kept. Null, with [recentProblem] saying why, when no copy could be made.
+  /// kept. Null, with [problem] saying why, when no copy could be made.
   /// With copying switched off in the settings the file opens where it is,
   /// to read.
   Future<ChapterRef?> fileFor(String path) =>
@@ -362,7 +341,7 @@ final class PgnViewer extends ChangeNotifier implements GameOrdering {
         return ChapterRef.at(inside);
       case ImportFailed(:final detail):
         if (_disposed) return null;
-        _recentProblem =
+        _copyProblem =
             'Could not copy ${p.basename(path)} into your '
             'Documents: $detail';
         notifyListeners();
@@ -391,73 +370,12 @@ final class PgnViewer extends ChangeNotifier implements GameOrdering {
     _orient();
     _selection = null;
     _order = null;
-    // Queue the prepend in open order, before a bookmark lookup can yield.
-    final intent = Object();
-    _unsavedRecent[intent] = ref.path;
-    _recent = _first(ref.path, _recent);
-    final accepted = pendingWrites.accept<String?>(
-      resource: _recentFiles,
-      label: 'Recent files',
-      work: () => _inTurn(() => _remember(intent, ref.path)),
-      problem: (detail) => detail,
-      blocked: () => _recentProblem ?? 'An earlier recent file was not saved.',
-    );
-    final opening = Future.wait<void>([
-      accepted.run().then<void>((_) {}),
-      _reading.restore(place, currentRequest ?? () => true),
-    ]);
-    notifyListeners();
-    await opening;
+    _copyProblem = null;
+    // Neither waits for the other, so files opened one straight after the
+    // other are remembered in that order however long a place is looked for.
+    final restoring = _reading.restore(place, currentRequest ?? () => true);
+    await Future.wait<void>([recent.add(ref.path), restoring]);
   }
-
-  /// Applies the accepted prepend to the latest persisted list. Disposal only
-  /// stops notifications: it cannot abandon the accepted write or its result.
-  /// Retrying a prepend is idempotent, including a lost save acknowledgement.
-  Future<String?> _remember(Object intent, String path) async {
-    try {
-      switch (await _recentFiles.load()) {
-        case RecentFilesUnreadable():
-          _recentProblem = _unreadable;
-        case RecentFilesListed(:final paths):
-          final next = _first(path, paths);
-          _showRecent(next);
-          if (await _recentFiles.save(next)) {
-            _unsavedRecent.remove(intent);
-            _recentProblem = null;
-          } else {
-            _recentProblem = 'The recent files list was not saved.';
-          }
-      }
-    } on Object catch (error) {
-      _recentProblem = 'The recent files list was not saved: $error';
-    }
-    if (!_disposed) notifyListeners();
-    return _recentProblem;
-  }
-
-  /// Keep accepted, unsaved additions visible across ordinary list refreshes.
-  void _showRecent(List<String> paths) {
-    _recent = List.unmodifiable(paths);
-    for (final path in _unsavedRecent.values) {
-      _recent = _first(path, _recent);
-    }
-  }
-
-  /// Reads and writes take turns. Only accepted mutations enter PendingWrites;
-  /// a successful read must never acknowledge an earlier failed write.
-  Future<T> _inTurn<T>(Future<T> Function() job) {
-    final run = _recentTurn.then((_) => job());
-    _recentTurn = run.then<void>((_) {}, onError: (Object _) {});
-    return run;
-  }
-
-  static const _unreadable = 'The recent files could not be read.';
-
-  /// [paths] with [path] at the top, once, as many as the list keeps.
-  static List<String> _first(String path, List<String> paths) =>
-      List.unmodifiable(
-        [path, ...paths.where((other) => other != path)].take(maxRecent),
-      );
 
   /// The viewer's file was closed, so the list of games goes with it.
   void closed() {
@@ -684,6 +602,7 @@ final class PgnViewer extends ChangeNotifier implements GameOrdering {
   void dispose() {
     _disposed = true;
     _reading.dispose();
+    recent.dispose();
     _session.removeListener(_followTheDocument);
     _filter.removeListener(_followTheFilter);
     super.dispose();

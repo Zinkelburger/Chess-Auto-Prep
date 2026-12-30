@@ -72,13 +72,13 @@ void main() {
       await owner.opened(fixture.ref);
       expect(await pending.settle(), isNotNull);
       await owner.loadRecent();
-      expect(owner.recent, contains(fixture.ref.path));
-      expect(owner.recentProblem, isNotNull);
+      expect(owner.recent.paths, contains(fixture.ref.path));
+      expect(owner.problem, isNotNull);
       expect(await pending.settle(), isNotNull);
       recent.accepting = true;
       await owner.loadRecent();
       expect(recent.paths, [fixture.ref.path, '/old.pgn']);
-      expect(owner.recentProblem, isNull);
+      expect(owner.problem, isNull);
       expect(await pending.settle(), isNull);
     },
   );
@@ -97,7 +97,7 @@ void main() {
       recent.accepting = true;
       await replacement.loadRecent();
       expect(recent.paths, [second.path, fixture.ref.path, '/old.pgn']);
-      expect(replacement.recent, recent.paths);
+      expect(replacement.recent.paths, recent.paths);
       expect(await pending.settle(), isNull);
     },
   );

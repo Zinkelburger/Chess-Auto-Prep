@@ -178,7 +178,7 @@ class _PgnViewerPanelState extends State<PgnViewerPanel>
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           reading ? _fileHeader(context, file) : _recentHeader(),
-          if (_viewer.recentProblem case final problem?)
+          if (_viewer.problem case final problem?)
             ListMessage(problem, inset: Space.m),
           Expanded(child: reading ? _games(context) : _recent(file)),
         ],
@@ -249,7 +249,7 @@ class _PgnViewerPanelState extends State<PgnViewerPanel>
   Widget _recentHeader() => const PaneHeader('Recent files');
 
   Widget _recent(ChapterRef? open) {
-    final recent = _viewer.recent;
+    final recent = _viewer.recent.paths;
     if (recent.isEmpty) {
       return ListMessage(
         'No PGN open.\nOpen a file to read its games.',

@@ -6,8 +6,8 @@ against their books, review it with the engine or replay it as solitaire. They
 leave with the game understood and, only if they chose to save, the file or a
 copy written.
 
-Code: `lib/features/pgn_viewer/` (`PgnViewer` owner, `PgnViewerPanel` list
-column, `ViewerFilterPane`, `ViewerReading`, `AutoPlay`, `PlayerSideChoice`,
+Code: `lib/features/pgn_viewer/` (`PgnViewer` owner, `RecentPgns` the files
+opened before, `PgnViewerPanel` list column, `ViewerFilterPane`, `ViewerReading`, `AutoPlay`, `PlayerSideChoice`,
 `export_dialog.dart`), mode wiring `ViewerView` in `lib/app/document_views.dart`
 and `WorkspaceRequests.openFile` / `browse` in `lib/app/workspace_requests.dart`.
 Shared owners: `DocumentSession` (`lib/workspace/document/document_session.dart`), the

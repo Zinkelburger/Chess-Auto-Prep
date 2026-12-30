@@ -45,11 +45,11 @@ void main() {
         'Ding, Liren – Giri, Anish',
         'Club night',
       ]);
-      expect(viewer.recent, [
+      expect(viewer.recent.paths, [
         fixture.ref.path,
         '/Documents/pgn_collections/old.pgn',
       ]);
-      expect(fixture.recent.saved.single, viewer.recent);
+      expect(fixture.recent.saved.single, viewer.recent.paths);
     },
   );
 
@@ -96,7 +96,7 @@ void main() {
     fixture = await viewerOver(threeGameFile);
     await fixture.open();
     await fixture.viewer.opened(fixture.ref);
-    expect(fixture.viewer.recent, [fixture.ref.path]);
+    expect(fixture.viewer.recent.paths, [fixture.ref.path]);
   });
 
   test('the recent list keeps ten files', () async {
@@ -106,9 +106,9 @@ void main() {
     );
     await fixture.viewer.loadRecent();
     await fixture.open();
-    expect(fixture.viewer.recent.length, 10);
-    expect(fixture.viewer.recent.first, fixture.ref.path);
-    expect(fixture.viewer.recent, isNot(contains('/r/9.pgn')));
+    expect(fixture.viewer.recent.paths.length, 10);
+    expect(fixture.viewer.recent.paths.first, fixture.ref.path);
+    expect(fixture.viewer.recent.paths, isNot(contains('/r/9.pgn')));
   });
 
   test('next and previous walk the games without reading the file', () async {
@@ -148,7 +148,7 @@ void main() {
     await fixture.open();
     final kept = [fixture.ref.path, '/Documents/pgn_collections/old.pgn'];
     expect(fixture.recent.saved.single, kept);
-    expect(fixture.viewer.recent, kept);
+    expect(fixture.viewer.recent.paths, kept);
   });
 
   test('a recent list that cannot be read is not written over', () async {
@@ -158,8 +158,10 @@ void main() {
     );
     await fixture.open();
     expect(fixture.recent.saved, isEmpty);
-    expect(fixture.viewer.recentProblem, 'The recent files could not be read.');
-    expect(fixture.viewer.recent, [fixture.ref.path], reason: 'still shown');
+    expect(fixture.viewer.problem, 'The recent files could not be read.');
+    expect(fixture.viewer.recent.paths, [
+      fixture.ref.path,
+    ], reason: 'still shown');
   });
 
   test('two files opened one straight after the other both stay', () async {
@@ -183,7 +185,7 @@ void main() {
       '/Documents/pgn_collections/old.pgn',
     ];
     expect(kept.paths, expected);
-    expect(viewer.recent, expected);
+    expect(viewer.recent.paths, expected);
   });
 
   test('the search narrows the games and keeps their file positions', () async {
@@ -266,17 +268,16 @@ void main() {
       recent: const RecentFilesUnreadable('no preferences'),
     );
     await fixture.viewer.loadRecent();
-    expect(fixture.viewer.recentProblem, 'The recent files could not be read.');
+    expect(fixture.viewer.problem, 'The recent files could not be read.');
     fixture.recent.listing = const RecentFilesListed([]);
     await fixture.viewer.loadRecent();
-    expect(fixture.viewer.recentProblem, isNull);
+    expect(fixture.viewer.problem, isNull);
     fixture.recent.accepting = false;
     await fixture.open();
-    expect(
-      fixture.viewer.recentProblem,
-      'The recent files list was not saved.',
-    );
-    expect(fixture.viewer.recent, [fixture.ref.path], reason: 'still shown');
+    expect(fixture.viewer.problem, 'The recent files list was not saved.');
+    expect(fixture.viewer.recent.paths, [
+      fixture.ref.path,
+    ], reason: 'still shown');
   });
 
   test('the file dialog starts beside the open file, else the last one, '
@@ -318,7 +319,7 @@ void main() {
     final ref = await fixture.viewer.fileFor('/home/me/Downloads/course.pgn');
     expect(ref?.path, '/Documents/pgn_collections/course.pgn');
     expect(fixture.import.asked, ['/home/me/Downloads/course.pgn']);
-    expect(fixture.viewer.recentProblem, isNull);
+    expect(fixture.viewer.problem, isNull);
   });
 
   test('a file already inside Documents is opened where it is', () async {
@@ -332,9 +333,23 @@ void main() {
     final ref = await fixture.viewer.fileFor('/home/me/Downloads/course.pgn');
     expect(ref, isNull);
     expect(
-      fixture.viewer.recentProblem,
+      fixture.viewer.problem,
       'Could not copy course.pgn into your Documents: no room',
     );
+  });
+
+  test('a copy that failed is said until a file opens or the recent files '
+      'are read again', () async {
+    fixture = await viewerOver(threeGameFile);
+    const outside = '/home/me/Downloads/course.pgn';
+    await fixture.viewer.fileFor(outside);
+    expect(fixture.viewer.problem, isNotNull);
+    await fixture.open();
+    expect(fixture.viewer.problem, isNull);
+    await fixture.viewer.fileFor(outside);
+    expect(fixture.viewer.problem, isNotNull);
+    await fixture.viewer.loadRecent();
+    expect(fixture.viewer.problem, isNull);
   });
 
   test('the dialog answers the file to open, through the same door', () async {

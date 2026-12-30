@@ -1,17 +1,22 @@
 import 'dart:async';
 import 'dart:isolate';
 
+import 'package:flutter/foundation.dart';
+
 import '../../chess/game_filter.dart';
 import '../../chess/pgn/chapter_line.dart';
-import '../../chess/pgn/collection_player.dart';
-import '../../chess/pgn/game_order.dart';
 import '../../chess/pgn/reading_place.dart';
 import '../../diagnostics/log.dart';
 import '../../storage/pending_writes.dart';
 import '../../storage/viewer_places.dart';
 import '../../workspace/document/document_session.dart';
 import '../../workspace/explorer/file_filter.dart';
+import 'pgn_viewer.dart';
 
+/// Keeps where the reader is in each file [PgnViewer] opens, and puts them
+/// back there: the game and move, and how the viewer lists the games. Tells
+/// its listeners when [problem] changes.
+///
 /// Reading metadata follows the immutable document. Latest snapshots coalesce
 /// per path; disposal stops capture, never the saves already accepted.
 ///
@@ -19,28 +24,20 @@ import '../../workspace/explorer/file_filter.dart';
 /// to settle before it is written, so holding an arrow key or AutoPlay does
 /// not rewrite the preferences file on every move; another game, sort,
 /// filter, perspective or file is written at once.
-final class ViewerReading {
-  ViewerReading({
+final class ViewerReading extends ChangeNotifier {
+  ViewerReading(
+    this._viewer, {
     required this.session,
     required this.filter,
     required this.pending,
     required this.store,
-    required this.activePath,
-    required this.sort,
-    required this.setSort,
-    required this.perspective,
-    required this.changed,
     this.locateElsewhere = _locateElsewhere,
   });
+  final PgnViewer _viewer;
   final DocumentSession session;
   final FileFilter filter;
   final PendingWrites pending;
   final ViewerPlaces? store;
-  final String? Function() activePath;
-  final GameOrder Function() sort;
-  final void Function(GameOrder) setSort;
-  final Perspective Function() perspective;
-  final void Function() changed;
 
   static const settleDelay = Duration(seconds: 1);
 
@@ -91,7 +88,7 @@ final class ViewerReading {
     final chapter = session.chapter;
     final cursor = session.cursor.value;
     final filtering = filter.filter;
-    final sorting = sort();
+    final sorting = _viewer.sort;
     if (chapter == null) return;
     final ticket = _restore = Object();
     var lost = false;
@@ -109,7 +106,7 @@ final class ViewerReading {
         lost = true;
         if (!_disposed && identical(_restore, ticket)) {
           problem = 'Could not find your place in this file.';
-          changed();
+          notifyListeners();
         }
         return;
       }
@@ -119,10 +116,10 @@ final class ViewerReading {
           !identical(session.chapter, chapter) ||
           session.cursor.value != cursor ||
           filter.filter != filtering ||
-          sort() != sorting) {
+          _viewer.sort != sorting) {
         return;
       }
-      setSort(place.sort);
+      _viewer.sortBy(place.sort);
       _restoredFilter = place.filter.isEmpty ? null : place.filter;
       filter.apply(place.filter);
       if (game >= 0) {
@@ -163,7 +160,7 @@ final class ViewerReading {
   void _moved() => _capture(soon: true);
 
   void _capture({required bool soon}) {
-    final path = activePath();
+    final path = _viewer.file?.path;
     final game = session.game;
     final lines = session.chapter?.lines;
     if (_disposed ||
@@ -187,9 +184,9 @@ final class ViewerReading {
       key: _key!,
       path: session.cursor.value,
       fen: session.cursor.fen.value,
-      sort: sort(),
+      sort: _viewer.sort,
       filter: filter.applied,
-      perspective: perspective(),
+      perspective: _viewer.perspective,
     );
     _queued[path] = place;
     final last = _last;
@@ -255,7 +252,7 @@ final class ViewerReading {
       if (identical(_queued[entry.key], entry.value)) _queued.remove(entry.key);
       if (problem != null) {
         problem = null;
-        if (!_disposed) changed();
+        if (!_disposed) notifyListeners();
       }
     }
   }
@@ -263,14 +260,16 @@ final class ViewerReading {
   void _failed(Object error) {
     log.w('keep viewer reading position', error);
     problem = 'The reading position could not be kept. Move again to retry.';
-    if (!_disposed) changed();
+    if (!_disposed) notifyListeners();
   }
 
+  @override
   void dispose() {
     _disposed = true;
     if (_settle != null) unawaited(retry());
     session.anyChange.removeListener(_moved);
     filter.removeListener(_filterChanged);
+    super.dispose();
   }
 }
 

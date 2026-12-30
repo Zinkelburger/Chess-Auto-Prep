@@ -99,7 +99,7 @@ void main() {
       expect(await next, isA<RequestDone>());
       expect(await first, isA<RequestDropped>());
       expect(app.session.source, b);
-      expect(app.viewer.recent, [b.path, a.path]);
+      expect(app.viewer.recent.paths, [b.path, a.path]);
       expect((await app.recent.load() as RecentFilesListed).paths, [
         b.path,
         a.path,
