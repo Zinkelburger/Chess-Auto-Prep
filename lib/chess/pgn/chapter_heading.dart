@@ -14,7 +14,7 @@ import 'tree_edit.dart';
 /// where an empty chapter's board starts, since with no game there is no
 /// `[FEN]` tag to start it from.
 ///
-/// `// Draft` marks a chapter that holds proposed lines — a fill's output,
+/// `// Draft` marks a chapter that holds proposed lines — a search's output,
 /// a big import — rather than lines the user has accepted. The outline
 /// shows it greyed as "Proposed", and the trainer leaves it alone.
 final class ChapterHeading {

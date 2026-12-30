@@ -7,10 +7,10 @@ import 'package:chess_auto_prep/ui/choice_field.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:chess_auto_prep/workspace/analysis/engine_analysis.dart';
 import 'package:chess_auto_prep/workspace/analysis/engine_jobs.dart';
-import 'package:chess_auto_prep/workspace/search/fill_gaps.dart';
-import 'package:chess_auto_prep/workspace/search/fill_states.dart';
+import 'package:chess_auto_prep/workspace/search/board_search.dart';
 import 'package:chess_auto_prep/workspace/search/search_pane.dart';
 import 'package:chess_auto_prep/workspace/search/search_settings.dart';
+import 'package:chess_auto_prep/workspace/search/search_states.dart';
 import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -46,7 +46,7 @@ void main() {
   late SessionFixture fixture;
   late EngineAnalysis analysis;
   late SettingsStore settings;
-  late FillGaps fill;
+  late BoardSearch search;
 
   setUp(() async {
     fixture = await openSession('[Event "x"]\n[Result "*"]\n\n*\n');
@@ -58,11 +58,11 @@ void main() {
     await fixture.session.showAnalysisBoard(
       analysisBoard(side: Side.white, root: const Fen(kingAndPawn)),
     );
-    fill = FillGaps(
+    search = BoardSearch(
       session: fixture.session,
       jobs: EngineJobs(analysis),
       documents: fixture.store,
-      tools: (_) async => FillReady(
+      tools: (_) async => SearchToolsReady(
         evaluator: ScriptedEvaluator(),
         policy: const ScriptedPolicy({'e8d8': 0.7, 'e8f7': 0.3}),
         release: () async {},
@@ -71,7 +71,7 @@ void main() {
   });
 
   tearDown(() {
-    fill.dispose();
+    search.dispose();
     settings.dispose();
     analysis.dispose();
     fixture.dispose();
@@ -86,7 +86,7 @@ void main() {
               width: width,
               height: 480,
               child: SearchPane(
-                fill: fill,
+                search: search,
                 session: fixture.session,
                 settings: settings,
               ),
@@ -103,7 +103,7 @@ void main() {
       ),
     );
     await pump(tester);
-    await tester.runAsync(() => fill.start(FillRequest.of(settings.value)));
+    await tester.runAsync(() => search.start(SearchRequest.of(settings.value)));
     await tester.pumpAndSettle();
   }
 
@@ -123,13 +123,13 @@ void main() {
 
     await tester.enterText(typed('Opponent rating'), '3000');
     await press();
-    expect(fill.running, isFalse);
+    expect(search.running, isFalse);
     expect(valueIn(tester, typed('Opponent rating')), '3000');
     expect(find.text('Opponent rating: 1100 to 2900'), findsOneWidget);
     // Two sources fit, so neither is searched with; one fits and is taken.
     await tester.enterText(typedReplies, 'lichess');
     await press();
-    expect(fill.running, isFalse);
+    expect(search.running, isFalse);
     expect(
       find.text('Replies from: Lichess masters, Lichess players'),
       findsOneWidget,
@@ -140,13 +140,13 @@ void main() {
     await tester.pump();
     await tester.runAsync(() async {
       await press();
-      while (fill.running || fill.found == null) {
+      while (search.running || search.found == null) {
         await Future<void>.delayed(Duration.zero);
       }
     });
-    expect(fill.found!.request.replies, ReplySource.twic);
-    expect(fill.found!.request.depthPlies, 1);
-    expect(fill.found!.request.elo, 2200);
+    expect(search.found!.request.replies, ReplySource.twic);
+    expect(search.found!.request.depthPlies, 1);
+    expect(search.found!.request.elo, 2200);
   }, variant: TargetPlatformVariant.desktop());
 
   testWidgets('a number that grows out of range does not leave the setting at '
@@ -186,7 +186,7 @@ void main() {
     expect(find.text('Opponent rating: 1100 to 2900'), findsNothing);
     await tester.runAsync(() async {
       await tester.tap(find.widgetWithText(FilledButton, 'Deeper'));
-      while (fill.found!.request.depthPlies != 3 || fill.running) {
+      while (search.found!.request.depthPlies != 3 || search.running) {
         await Future<void>.delayed(Duration.zero);
       }
     });

@@ -124,7 +124,7 @@ final class WindowActions {
           ),
     dialogs: (
       saveCopy: () => unawaited(_saveCopy(context)),
-      search: () => unawaited(search.search(_view.layout)),
+      search: () => unawaited(search.open(_view.layout)),
       accounts: () => unawaited(editAccounts(context, training.myGames)),
       addPgn: () => unawaited(addPgnGames(context, training.myGames)),
     ),

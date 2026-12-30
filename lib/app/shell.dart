@@ -425,7 +425,7 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
   }
 
   late final _search = SearchDoor(
-    fill: _ws.fill,
+    search: _ws.search,
     settings: _ws.settings,
     requests: _requests,
   );
@@ -744,7 +744,7 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
           session: _ws.session,
           library: _docs.library,
           requests: _requests,
-          fill: _ws.fill,
+          search: _ws.search,
         );
 
   Widget _pane(BuildContext context, Area area) => switch (area.data) {
@@ -802,7 +802,7 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
         onOpenChapter: (ref) => unawaited(
           _requests.readInRepertoires(
             ref,
-            _ws.fill.found?.target.sans ?? const [],
+            _ws.search.found?.target.sans ?? const [],
           ),
         ),
         onSaveBoard: _inspecting || _requests.mode != Mode.repertoires

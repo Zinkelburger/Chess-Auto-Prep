@@ -8,8 +8,8 @@ import '../../chess/generation/expectimax_options.dart';
 import '../../chess/generation/mainline_book.dart';
 import '../../chess/generation/search_config.dart';
 import '../../chess/generation/search_node.dart';
+import '../../chess/generation/search_seed.dart';
 import '../../chess/generation/sources.dart';
-import '../../chess/generation/tree_wire_v4_reader.dart';
 import '../../chess/opponent_model.dart';
 import '../../chess/pgn/chapter.dart';
 import '../../chess/pgn/game_tree.dart';
@@ -29,8 +29,8 @@ export '../../chess/generation/expectimax_options.dart'
 /// Interactive searches use the engine shortlist from the root down. A
 /// different [rootMoves] still reuses a search: raising it adds only the new
 /// root moves. The owner supplies the shared branching and rare-reply settings.
-final class FillRequest {
-  const FillRequest({
+final class SearchRequest {
+  const SearchRequest({
     required this.elo,
     this.model = OpponentModel.maia,
     this.depthPlies,
@@ -40,7 +40,7 @@ final class FillRequest {
     this.bothSides = false,
     this.replyFloor = 0.01,
     this.method = SearchMethod.practical,
-    this.evalDepth = fillEvalDepth,
+    this.evalDepth = searchEvalDepth,
     this.replies = ReplySource.maia,
     this.fallbackUnder,
     this.lichess = const ExplorerChoice(source: ExplorerSource.lichess),
@@ -48,7 +48,7 @@ final class FillRequest {
 
   /// The next search as [settings] have it: the Expectimax tab's button
   /// and the Repertoire menu both start this one.
-  FillRequest.of(Settings settings)
+  SearchRequest.of(Settings settings)
     : this(
         elo: settings.opponentElo,
         model: settings.opponentModel,
@@ -120,7 +120,7 @@ final class FillRequest {
   /// Whether a tree [other] built can be gone on from for this. A mainline
   /// book goes on from any: it asks none of what the rest set, and gains
   /// the replies a lower [replyFloor] or a greater depth follows.
-  bool compatibleWith(FillRequest other) =>
+  bool compatibleWith(SearchRequest other) =>
       method == other.method &&
       (_book ||
           replyKey == other.replyKey &&
@@ -171,22 +171,22 @@ final class FillRequest {
     maxOurMoves: candidateMoves,
     rootMoves: rootMoves,
     replyFloor: replyFloor,
-    replyMass: fillReplyMass,
-    maxReplies: fillMaxReplies,
-    nodeBudget: fillNodeBudget + seeded,
+    replyMass: searchReplyMass,
+    maxReplies: searchMaxReplies,
+    nodeBudget: searchNodeBudget + seeded,
   );
 }
 
 /// The first of [trees], newest first, [request] can go on from for
 /// [side], playing the chapter's moves [pins]; or, when there is none, why
 /// the newest cannot.
-Future<Object> savedSeed(
+Future<SearchSeed> savedSeed(
   Stream<String> trees,
-  FillRequest request,
+  SearchRequest request,
   Side side, {
   Map<String, Set<String>> pins = const {},
 }) async {
-  String? refused;
+  NoSeed? refused;
   // The book keeps every master reply it found; only an expectimax search
   // cuts its replies to the likeliest.
   final book = request.method == SearchMethod.mainline;
@@ -202,46 +202,53 @@ Future<Object> savedSeed(
             evalDepth: book ? null : request.evalDepth,
             candidateMoves: request.candidateMoves,
             replyFloor: request.replyFloor,
-            replyMass: book ? null : fillReplyMass,
-            maxReplies: book ? null : fillMaxReplies,
+            replyMass: book ? null : searchReplyMass,
+            maxReplies: book ? null : searchMaxReplies,
             pins: pins,
           ).catchError((Object error) {
             log.w('resume search', error);
-            return 'The saved search could not be read.';
+            return const NoSeed(_unreadableTree);
           });
-      if (decoded is SearchNode) return decoded;
-      refused ??= decoded as String;
+      switch (decoded) {
+        case SeedFound():
+          return decoded;
+        case NoSeed():
+          refused ??= decoded;
+      }
     }
   } on Object catch (error) {
     log.w('resume search', error);
-    refused ??= 'The saved search could not be read.';
+    refused ??= const NoSeed(_unreadableTree);
   }
-  return refused ?? 'No saved search starts at this board position.';
+  return refused ??
+      const NoSeed('No saved search starts at this board position.');
 }
+
+const _unreadableTree = 'The saved search could not be read.';
 
 /// The engine depth a search scores positions at unless the settings ask
 /// for another; the shared cache is keyed on the depth.
-const fillEvalDepth = ExpectimaxOptions.defaultEvalDepth;
+const searchEvalDepth = ExpectimaxOptions.defaultEvalDepth;
 
 /// One user-started search adds at most this many positions, under the interactive branching policy.
-const fillNodeBudget = 25000;
+const searchNodeBudget = 25000;
 
 /// The opponent's replies a search keeps at each of its positions: the
 /// likeliest until they cover this share of Maia's distribution, at most
-/// [fillMaxReplies], renormalised. Maia gives every legal move some weight,
+/// [searchMaxReplies], renormalised. Maia gives every legal move some weight,
 /// and the 30-odd it barely expects would otherwise cost an engine
 /// evaluation each.
-const fillReplyMass = 0.9;
-const fillMaxReplies = 5;
+const searchReplyMass = 0.9;
+const searchMaxReplies = 5;
 
 /// What a search needs and where it comes from: an engine and the model, or
 /// why there are none.
-sealed class FillToolsResult {
-  const FillToolsResult();
+sealed class SearchTools {
+  const SearchTools();
 }
 
-final class FillReady extends FillToolsResult {
-  const FillReady({
+final class SearchToolsReady extends SearchTools {
+  const SearchToolsReady({
     required this.evaluator,
     required this.policy,
     this.candidates,
@@ -267,7 +274,7 @@ final class FillReady extends FillToolsResult {
 /// and the replies masters played ([practiceAt], most played first); none
 /// there, and the book is ChessDB's mainline alone. The [engine] answers
 /// where ChessDB knows nothing.
-final class BookReady extends FillToolsResult {
+final class BookReady extends SearchTools {
   const BookReady({
     required this.chessDb,
     required this.practiceAt,
@@ -302,25 +309,25 @@ final class BookReady extends FillToolsResult {
   }
 }
 
-final class FillUnavailable extends FillToolsResult {
-  const FillUnavailable(this.reason);
+final class SearchToolsUnavailable extends SearchTools {
+  const SearchToolsUnavailable(this.reason);
 
   /// A sentence for the screen.
   final String reason;
 }
 
-typedef FillToolsFactory = Future<FillToolsResult> Function(FillRequest);
+typedef SearchToolsFactory = Future<SearchTools> Function(SearchRequest);
 
-sealed class FillState {
-  const FillState();
+sealed class SearchState {
+  const SearchState();
 }
 
-final class FillIdle extends FillState {
-  const FillIdle();
+final class SearchIdle extends SearchState {
+  const SearchIdle();
 }
 
-final class FillRunning extends FillState {
-  const FillRunning({
+final class SearchRunning extends SearchState {
+  const SearchRunning({
     required this.nodes,
     required this.depth,
     required this.of,
@@ -358,7 +365,7 @@ final class FillRunning extends FillState {
   /// Whether a stop has been asked for, either kind.
   bool get stopping => cancelling || finishing;
 
-  FillRunning copyWith({
+  SearchRunning copyWith({
     int? nodes,
     int? depth,
     bool? cancelling,
@@ -366,7 +373,7 @@ final class FillRunning extends FillState {
     int? lastPly,
     double? levelShare,
     bool? thinking,
-  }) => FillRunning(
+  }) => SearchRunning(
     nodes: nodes ?? this.nodes,
     depth: depth ?? this.depth,
     of: of,
@@ -378,13 +385,13 @@ final class FillRunning extends FillState {
   );
 }
 
-/// The run is over and its tree is in `FillGaps.found`: [depth] half-moves
+/// The run is over and its tree is in `BoardSearch.found`: [depth] half-moves
 /// deep over [nodes] positions, the whole way when [complete].
 /// [budgetReached], [sourceLost] and [stoppedBy] say why it stopped short:
 /// the position or request budget, ChessDB no longer answering the mainline
 /// book, or the engine or the model giving up on one position.
-final class FillDone extends FillState {
-  const FillDone({
+final class SearchDone extends SearchState {
+  const SearchDone({
     required this.nodes,
     required this.depth,
     required this.complete,
@@ -405,8 +412,8 @@ final class FillDone extends FillState {
   final String? stoppedBy;
 }
 
-final class FillFailed extends FillState {
-  const FillFailed(this.reason);
+final class SearchFailed extends SearchState {
+  const SearchFailed(this.reason);
 
   /// A sentence for the screen; the log has the same one.
   final String reason;
@@ -444,8 +451,8 @@ final class LinesFailed extends LinesState {
 /// Where a run began: the document's root and the moves from it to the
 /// board, the side searched for, and — when the run can become lines —
 /// the chapter as it was and its file.
-final class FillTarget {
-  const FillTarget({
+final class SearchTarget {
+  const SearchTarget({
     required this.rootFen,
     required this.cursor,
     required this.sans,
@@ -480,7 +487,7 @@ final class FillTarget {
 
   /// The same start searched for the other side, for its values alone: it
   /// is never written as lines, and plays none of the chapter's moves.
-  FillTarget get mirror => FillTarget(
+  SearchTarget get mirror => SearchTarget(
     rootFen: rootFen,
     cursor: cursor,
     sans: sans,
@@ -496,16 +503,16 @@ SearchNode? mirrorStart(SearchNode? seed) => seed == null || !seed.evaluated
     : FrontierNode(fen: seed.fen, evalForUs: Eval(-seed.evalForUs.cp));
 
 /// The tree of the last run, where it was started and what it was asked.
-final class FillFound {
-  const FillFound({
+final class SearchFound {
+  const SearchFound({
     required this.target,
     required this.request,
     required this.tree,
     this.complete = false,
   });
 
-  final FillTarget target;
-  final FillRequest request;
+  final SearchTarget target;
+  final SearchRequest request;
 
   /// The search tree from the position the run started at.
   final SearchNode tree;

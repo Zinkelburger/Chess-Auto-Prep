@@ -7,9 +7,9 @@ import '../../chess/generation/search_node.dart';
 import '../../storage/chapter_files.dart';
 import '../../ui/theme.dart';
 import '../document/document_session.dart';
-import 'fill_gaps.dart';
-import 'fill_states.dart';
+import 'board_search.dart';
 import 'search_line.dart';
+import 'search_states.dart';
 import 'search_table.dart';
 
 /// The Expectimax panel's results for the position on the board: the
@@ -19,7 +19,7 @@ import 'search_table.dart';
 class SearchResults extends StatelessWidget {
   const SearchResults({
     super.key,
-    required this.fill,
+    required this.search,
     required this.session,
     required this.book,
     required this.onHover,
@@ -27,7 +27,7 @@ class SearchResults extends StatelessWidget {
     required this.onPlay,
   });
 
-  final FillGaps fill;
+  final BoardSearch search;
   final DocumentSession session;
 
   /// The search builds a mainline book (`Build`) rather than running
@@ -46,13 +46,13 @@ class SearchResults extends StatelessWidget {
   String get _run => book ? 'Build' : 'Expectimax';
 
   /// Whether the board has results to show, or a search is making them.
-  static bool shows(FillGaps fill, DocumentSession session) {
-    if (fill.running) return true;
-    final found = fill.found;
+  static bool shows(BoardSearch search, DocumentSession session) {
+    if (search.running) return true;
+    final found = search.found;
     if (found == null) return false;
-    return fill.nodeAtBoard(request: found.request) != null ||
+    return search.nodeAtBoard(request: found.request) != null ||
         found.request.mirrored &&
-            fill.nodeAtBoard(
+            search.nodeAtBoard(
                   request: found.request,
                   side: session.orientation.opposite,
                 ) !=
@@ -61,8 +61,8 @@ class SearchResults extends StatelessWidget {
 
   /// Puts the board back where the last search started; null where the
   /// document on the board does not hold that line.
-  static VoidCallback? wayBack(FillGaps fill, DocumentSession session) {
-    final found = fill.found;
+  static VoidCallback? wayBack(BoardSearch search, DocumentSession session) {
+    final found = search.found;
     final tree = session.tree;
     if (found == null || tree == null) return null;
     final start = found.target.cursor;
@@ -76,13 +76,13 @@ class SearchResults extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final found = fill.found;
+    final found = search.found;
     if (found == null) return _sentence(context, 'Evaluating the first moves…');
     final side = session.orientation;
     final both = found.request.mirrored;
-    final mine = fill.nodeAtBoard(request: found.request);
+    final mine = search.nodeAtBoard(request: found.request);
     final other = both
-        ? fill.nodeAtBoard(request: found.request, side: side.opposite)
+        ? search.nodeAtBoard(request: found.request, side: side.opposite)
         : null;
     final rows = searchRows(side: side, mine: mine, other: other);
     if (rows.isNotEmpty) {
@@ -110,7 +110,7 @@ class SearchResults extends StatelessWidget {
               valueTip: found.request.method == SearchMethod.mainline
                   ? bookScoreTip(side)
                   : searchScoreTip(side),
-              engineDepthAt: fill.engineDepthAt,
+              engineDepthAt: search.engineDepthAt,
               scoredBy: found.request.method == SearchMethod.mainline
                   ? 'ChessDB'
                   : 'Engine',
@@ -136,7 +136,7 @@ class SearchResults extends StatelessWidget {
       TerminalNode() => _sentence(context, 'The game is over here.'),
       _ => _sentence(
         context,
-        fill.running
+        search.running
             ? 'Not reached yet.'
             : 'The search ended before this position. $_run goes on from '
                   'here.',
@@ -146,7 +146,7 @@ class SearchResults extends StatelessWidget {
 
   /// The board has left the lines of the search that is running.
   Widget _offTree(BuildContext context) {
-    final back = wayBack(fill, session);
+    final back = wayBack(search, session);
     // Large text in a low pane is more than it has the height for.
     return SingleChildScrollView(
       padding: const EdgeInsets.all(Space.m),
@@ -185,13 +185,13 @@ typedef DraftOffer = ({String chapter, int lines, VoidCallback add});
 class SearchLinesRow extends StatelessWidget {
   const SearchLinesRow({
     super.key,
-    required this.fill,
+    required this.search,
     this.offer,
     this.onOpenChapter,
     this.onSaveBoard,
   });
 
-  final FillGaps fill;
+  final BoardSearch search;
 
   /// The draft on the board, when it is one whose chapter is known: said
   /// before anything about the last search, since it is what is on screen.
@@ -204,26 +204,26 @@ class SearchLinesRow extends StatelessWidget {
   /// search made on it can be written; null where the board is not one.
   final VoidCallback? onSaveBoard;
 
-  /// Whether [fill] has a lines row to show: lines made or to make, or,
+  /// Whether [search] has a lines row to show: lines made or to make, or,
   /// with [savesBoard], a finished search of a board that has no chapter to
   /// make them in yet.
-  static bool shows(FillGaps fill, {bool savesBoard = false}) =>
-      fill.lines is LinesWritten ||
-      fill.canMakeLines ||
-      fill.lines is LinesWriting ||
-      _needsChapter(fill, savesBoard: savesBoard);
+  static bool shows(BoardSearch search, {bool savesBoard = false}) =>
+      search.lines is LinesWritten ||
+      search.canMakeLines ||
+      search.lines is LinesWriting ||
+      _needsChapter(search, savesBoard: savesBoard);
 
-  static bool _needsChapter(FillGaps fill, {required bool savesBoard}) =>
+  static bool _needsChapter(BoardSearch search, {required bool savesBoard}) =>
       savesBoard &&
-      fill.state is FillDone &&
-      fill.found != null &&
-      !fill.canMakeLines &&
-      fill.lines == null;
+      search.state is SearchDone &&
+      search.found != null &&
+      !search.canMakeLines &&
+      search.lines == null;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final lines = fill.lines;
+    final lines = search.lines;
     return DecoratedBox(
       decoration: BoxDecoration(
         border: Border(
@@ -239,7 +239,7 @@ class SearchLinesRow extends StatelessWidget {
             ? _proposed(theme, offer!)
             : lines is LinesWritten
             ? _written(theme, lines)
-            : _needsChapter(fill, savesBoard: onSaveBoard != null)
+            : _needsChapter(search, savesBoard: onSaveBoard != null)
             ? _saveBoard()
             : _makeLines(theme, lines),
       ),
@@ -332,8 +332,8 @@ class SearchLinesRow extends StatelessWidget {
             'Write the best moves as lines in a draft chapter beside '
             'this one, traps marked ?',
         child: OutlinedButton(
-          onPressed: fill.canMakeLines
-              ? () => unawaited(fill.makeLines())
+          onPressed: search.canMakeLines
+              ? () => unawaited(search.makeLines())
               : null,
           child: const Text('Make lines'),
         ),

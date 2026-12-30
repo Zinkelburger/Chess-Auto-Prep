@@ -2,24 +2,24 @@ import 'package:chess_auto_prep/chess/fen.dart';
 import 'package:chess_auto_prep/chess/generation/eval.dart';
 import 'package:chess_auto_prep/chess/generation/evaluation_source.dart';
 import 'package:chess_auto_prep/chess/generation/search_node.dart';
-import 'package:chess_auto_prep/workspace/search/fill_states.dart';
+import 'package:chess_auto_prep/workspace/search/search_states.dart';
 import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test('a saved tree names its engine and rating; the mainline book names '
       'ChessDB and no rating', () {
-    const search = FillRequest(elo: 1700);
+    const search = SearchRequest(elo: 1700);
     expect(search.treeSource, EvaluationSource.stockfish.name);
     expect(search.treeRating, 1700);
-    const book = FillRequest(elo: 1700, method: SearchMethod.mainline);
+    const book = SearchRequest(elo: 1700, method: SearchMethod.mainline);
     expect(book.treeSource, 'chessDbMainline');
     expect(book.treeRating, 0);
   });
 
   test('a search adds at most 25,000 positions to the ones it resumes, and '
       'keeps the likeliest replies to 90%, five at most', () {
-    const request = FillRequest(elo: 1700);
+    const request = SearchRequest(elo: 1700);
     final fresh = request.expectimaxFor(Side.white);
     expect(fresh.nodeBudget, 25000);
     expect(fresh.maxReplies, 5);

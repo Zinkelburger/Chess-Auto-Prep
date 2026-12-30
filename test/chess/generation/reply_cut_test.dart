@@ -1,5 +1,6 @@
 import 'package:chess_auto_prep/chess/generation/search_config.dart';
 import 'package:chess_auto_prep/chess/generation/search_node.dart';
+import 'package:chess_auto_prep/chess/generation/search_seed.dart';
 import 'package:chess_auto_prep/chess/generation/sources.dart';
 import 'package:chess_auto_prep/chess/generation/tree_wire_v4.dart';
 import 'package:chess_auto_prep/chess/generation/tree_wire_v4_reader.dart';
@@ -124,7 +125,7 @@ void main() {
     });
 
     test('resumes cut, and a tree already cut resumes as saved', () async {
-      Future<Object> resume(SearchNode tree, SearchConfig config) =>
+      Future<SearchSeed> resume(SearchNode tree, SearchConfig config) =>
           readSearchSeed(
             encodeTreeV4(
               tree,
@@ -149,16 +150,16 @@ void main() {
         maxReplies: 5,
       );
       final fromUncut = await resume(uncut, plain);
-      expect(_sharesUnder(fromUncut as SearchNode), _sharesUnder(fresh));
+      expect(_sharesUnder((fromUncut as SeedFound).tree), _sharesUnder(fresh));
       final fromCut = await resume(fresh, cutConfig);
-      expect(_sharesUnder(fromCut as SearchNode), _sharesUnder(fresh));
+      expect(_sharesUnder((fromCut as SeedFound).tree), _sharesUnder(fresh));
       const other = SearchConfig(
         side: Side.white,
         lossLimitCp: null,
         replyMass: 0.8,
         maxReplies: 5,
       );
-      expect(await resume(fresh, other), isA<String>());
+      expect(await resume(fresh, other), isA<NoSeed>());
     });
   });
 

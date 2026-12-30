@@ -10,8 +10,8 @@ import '../../ui/app_icons.dart';
 import '../../ui/text_scale.dart';
 import '../../ui/theme.dart';
 import '../../ui/tool_button.dart';
-import 'fill_gaps.dart';
-import 'fill_states.dart';
+import 'board_search.dart';
+import 'search_states.dart';
 
 /// The Expectimax panel's bar: the one button that starts, pauses and
 /// resumes the search, the way to what the searches found, and the gear, each
@@ -19,7 +19,7 @@ import 'fill_states.dart';
 class SearchRunBar extends StatelessWidget {
   const SearchRunBar({
     super.key,
-    required this.fill,
+    required this.search,
     required this.settings,
     required this.settingsOpen,
     required this.onToggleSettings,
@@ -29,7 +29,7 @@ class SearchRunBar extends StatelessWidget {
     this.onShowPositions,
   });
 
-  final FillGaps fill;
+  final BoardSearch search;
   final SettingsStore settings;
 
   /// The settings are shown whole: where the results were, if there are any.
@@ -113,8 +113,8 @@ class SearchRunBar extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: Space.s),
           )
         : null;
-    final running = switch (fill.state) {
-      final FillRunning running => running,
+    final running = switch (search.state) {
+      final SearchRunning running => running,
       _ => null,
     };
     if (running != null) {
@@ -123,15 +123,15 @@ class SearchRunBar extends StatelessWidget {
         child: FilledButton.icon(
           style: style,
           icon: const Icon(AppIcons.pause, size: IconSize.action),
-          onPressed: running.stopping ? null : fill.finish,
+          onPressed: running.stopping ? null : search.finish,
           label: const Text('Pause'),
         ),
       );
     }
     // A search with these settings covers the board: pressing goes on, or
     // when it already reaches the depth asked for, one half-move deeper.
-    final request = FillRequest.of(settings.value);
-    final node = fill.nodeAtBoard(request: request);
+    final request = SearchRequest.of(settings.value);
+    final node = search.nodeAtBoard(request: request);
     final resumable = node is OurNode || node is OpponentNode;
     final depth = _book ? request.branchPlies : request.depthPlies;
     final deepest = _book
@@ -140,7 +140,7 @@ class SearchRunBar extends StatelessWidget {
     if (resumable &&
         depth != null &&
         depth < deepest &&
-        fill.doneAtBoard(request)) {
+        search.doneAtBoard(request)) {
       final next = _book
           ? MainlineConfig.nextBranch(depth, oursToMove: node is OurNode)
           : depth + 1;
@@ -150,7 +150,7 @@ class SearchRunBar extends StatelessWidget {
             : 'Searched $depth half-moves deep here; search $next',
         child: FilledButton.icon(
           style: style,
-          onPressed: fill.canStart ? () => onDeeper(next) : null,
+          onPressed: search.canStart ? () => onDeeper(next) : null,
           icon: const Icon(AppIcons.run, size: IconSize.action),
           label: const Text('Deeper'),
         ),
@@ -162,7 +162,7 @@ class SearchRunBar extends StatelessWidget {
           : 'Search from the board',
       child: FilledButton.icon(
         style: style,
-        onPressed: fill.canStart ? onSearch : null,
+        onPressed: search.canStart ? onSearch : null,
         icon: const Icon(AppIcons.run, size: IconSize.action),
         label: Text(
           resumable

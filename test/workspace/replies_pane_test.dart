@@ -358,7 +358,7 @@ void main() {
     expect(find.text('gap'), findsNothing);
   });
 
-  testWidgets('at our move each candidate shows what a fill said it is '
+  testWidgets('at our move each candidate shows what a search said it is '
       'worth, read off the document, or that no run reached it', (
     tester,
   ) async {

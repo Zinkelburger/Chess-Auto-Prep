@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:chess_auto_prep/engines/engine_supervisor.dart';
-import 'package:chess_auto_prep/workspace/search/fill_states.dart';
+import 'package:chess_auto_prep/workspace/search/search_states.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/window_fixture.dart';
@@ -20,29 +20,29 @@ void main() {
     );
     addTearDown(w.dispose);
     await w.requests.open(kidMain);
-    final fill = w.parts.workspace.fill;
-    final run = fill.start(const FillRequest(elo: 2200));
+    final search = w.parts.workspace.search;
+    final run = search.start(const SearchRequest(elo: 2200));
     await pumpEventQueue();
-    expect(fill.state, isA<FillRunning>());
+    expect(search.state, isA<SearchRunning>());
 
     // The close begins, and the user stays: nothing happened to the search.
     w.parts.prepareToClose();
-    expect((fill.state as FillRunning).stopping, isFalse);
+    expect((search.state as SearchRunning).stopping, isFalse);
     w.parts.resumeAfterClose();
-    expect((fill.state as FillRunning).stopping, isFalse);
+    expect((search.state as SearchRunning).stopping, isFalse);
 
     // The close goes ahead: it is asked to pause, and waited for.
     w.parts.prepareToClose();
     var finished = false;
     final closing = w.parts.finishForClose().then((_) => finished = true);
     await pumpEventQueue();
-    expect((fill.state as FillRunning).stopping, isTrue);
+    expect((search.state as SearchRunning).stopping, isTrue);
     expect(finished, isFalse);
 
     engine.complete(const StartFailed('no engine in this test'));
     await closing;
     await run;
-    expect(fill.state, isNot(isA<FillRunning>()));
+    expect(search.state, isNot(isA<SearchRunning>()));
   });
 
   test('nothing is waited for when no search is running', () async {

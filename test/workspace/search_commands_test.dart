@@ -14,8 +14,8 @@ import 'package:chess_auto_prep/engines/engine_supervisor.dart';
 import 'package:chess_auto_prep/storage/pending_writes.dart';
 import 'package:chess_auto_prep/workspace/analysis/engine_analysis.dart';
 import 'package:chess_auto_prep/workspace/analysis/engine_jobs.dart';
-import 'package:chess_auto_prep/workspace/search/fill_gaps.dart';
-import 'package:chess_auto_prep/workspace/search/fill_states.dart';
+import 'package:chess_auto_prep/workspace/search/board_search.dart';
+import 'package:chess_auto_prep/workspace/search/search_states.dart';
 import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter_test/flutter_test.dart';
 
@@ -107,7 +107,7 @@ final class _App {
   late final SessionFixture fixture;
   late final EngineAnalysis analysis;
   late final EngineJobs jobs;
-  late FillGaps fill;
+  late BoardSearch search;
   final tools = <_Tools>[];
   final disk = <String>[];
   bool failNextSave = false;
@@ -130,7 +130,7 @@ final class _App {
 
   void _own() {
     var last = (nodes: 0, depth: 0);
-    fill = FillGaps(
+    search = BoardSearch(
       session: fixture.session,
       jobs: jobs,
       documents: fixture.store,
@@ -150,10 +150,10 @@ final class _App {
             text,
       ]),
     );
-    final owner = fill;
+    final owner = search;
     owner.addListener(() {
       switch (owner.state) {
-        case FillRunning(:final nodes, :final depth):
+        case SearchRunning(:final nodes, :final depth):
           if (nodes < last.nodes || depth < last.depth) {
             _problems.add('progress went back: $last to $nodes at $depth');
           }
@@ -169,7 +169,7 @@ final class _App {
     _ => false,
   };
 
-  FillReady _engine() {
+  SearchToolsReady _engine() {
     final mine = _Tools();
     tools.add(mine);
     final sources = WorldSources(
@@ -177,7 +177,7 @@ final class _App {
       turns: (placement) => placement.length % 5,
       refuses: (_) => mine.released,
     );
-    return FillReady(
+    return SearchToolsReady(
       evaluator: sources,
       policy: sources,
       candidates: sources,
@@ -188,7 +188,7 @@ final class _App {
     );
   }
 
-  FillRequest _request(int n) => FillRequest(
+  SearchRequest _request(int n) => SearchRequest(
     elo: 2200,
     depthPlies: n % 5 == 4 ? null : 1 + n % 5,
     rootMoves: _firstMoves,
@@ -200,13 +200,13 @@ final class _App {
     final cursor = session.cursor;
     switch (command.what) {
       case _Do.search:
-        started.add(fill.resume(_request(command.n), orAfresh: true));
+        started.add(search.resume(_request(command.n), orAfresh: true));
       case _Do.pause:
-        fill.finish();
+        search.finish();
       case _Do.finishLevel:
-        fill.finishLevel();
+        search.finishLevel();
       case _Do.cancel:
-        fill.cancel();
+        search.cancel();
       case _Do.forward:
         cursor.forward();
       case _Do.back:
@@ -226,9 +226,9 @@ final class _App {
       case _Do.failSave:
         failNextSave = true;
       case _Do.retrySave:
-        await fill.retryTree();
+        await search.retryTree();
       case _Do.reopen:
-        fill.dispose();
+        search.dispose();
         await quiet();
         _searched.clear();
         _own();
@@ -249,7 +249,7 @@ final class _App {
     var over = false;
     unawaited(all.whenComplete(() => over = true));
     for (var turn = 0; !over; turn++) {
-      if (turn > 200000) fail('the search never ends: ${fill.state}');
+      if (turn > 200000) fail('the search never ends: ${search.state}');
       await Future<void>.delayed(Duration.zero);
     }
     started.clear();
@@ -260,9 +260,9 @@ final class _App {
   Future<void> settled() async {
     // A search with no depth goes on until it is told to stop.
     await _turns(40);
-    if (fill.state case FillRunning(of: null)) fill.finishLevel();
+    if (search.state case SearchRunning(of: null)) search.finishLevel();
     await quiet();
-    expect(fill.running, isFalse);
+    expect(search.running, isFalse);
     _expectOutcome();
     for (final text in disk) {
       final read = decodeTreeV4(text) as TreeDecoded;
@@ -292,16 +292,16 @@ final class _App {
   );
 
   void _expectOutcome() {
-    switch (fill.state) {
-      case FillFailed(:final reason):
+    switch (search.state) {
+      case SearchFailed(:final reason):
         fail('every source answers, yet: $reason');
-      case FillDone(:final nodes, :final depth, :final complete):
-        final found = fill.found!;
+      case SearchDone(:final nodes, :final depth, :final complete):
+        final found = search.found!;
         _searched.add((found.target.sans.join(' '), found.side));
         expect(nodes, nodesIn(found.tree));
         expect(
-          fill.state,
-          isA<FillDone>().having((s) => s.stoppedBy, '', null),
+          search.state,
+          isA<SearchDone>().having((s) => s.stoppedBy, '', null),
         );
         expect(
           complete,
@@ -312,14 +312,14 @@ final class _App {
           found.tree,
         ).map((p) => p.$2).reduce((a, b) => a > b ? a : b);
         if (!complete) expect(depth, deepest, reason: 'depth it says');
-        if (fill.treeSaveProblem == null) {
+        if (search.treeSaveProblem == null) {
           expect(
             disk.map((text) => (decodeTreeV4(text) as TreeDecoded).root.fen),
             contains(found.tree.fen),
           );
         }
-      case FillIdle():
-      case FillRunning():
+      case SearchIdle():
+      case SearchRunning():
     }
   }
 
@@ -327,7 +327,7 @@ final class _App {
   /// asked about.
   void _expectBoard() {
     for (final side in Side.values) {
-      final node = fill.nodeAtBoard(side: side);
+      final node = search.nodeAtBoard(side: side);
       if (node == null) {
         expect(_searched, isNot(contains((_line, side))), reason: 'forgotten');
         continue;
@@ -340,7 +340,7 @@ final class _App {
     }
     // While it runs a search shows the tree it goes on from, which may be a
     // shallower one's.
-    if (fill.found case final found? when fill.state is FillDone) {
+    if (search.found case final found? when search.state is SearchDone) {
       _expectTrue(found.tree, found.side, found.request.depthPlies);
     }
   }
@@ -402,7 +402,7 @@ final class _App {
   }();
 
   Future<void> close() async {
-    fill.dispose();
+    search.dispose();
     await quiet();
     jobs.dispose();
     analysis.dispose();

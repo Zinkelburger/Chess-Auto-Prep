@@ -31,10 +31,10 @@ import 'package:chess_auto_prep/workspace/reading/comment_field.dart';
 import 'package:chess_auto_prep/workspace/reading/edit_strip.dart';
 import 'package:chess_auto_prep/workspace/reading/move_tree_view.dart';
 import 'package:chess_auto_prep/workspace/reading/reading_header.dart';
-import 'package:chess_auto_prep/workspace/search/fill_gaps.dart';
-import 'package:chess_auto_prep/workspace/search/fill_states.dart';
+import 'package:chess_auto_prep/workspace/search/board_search.dart';
 import 'package:chess_auto_prep/workspace/search/finds.dart';
 import 'package:chess_auto_prep/workspace/search/search_sentence.dart';
+import 'package:chess_auto_prep/workspace/search/search_states.dart';
 import 'package:chess_auto_prep/workspace/workspace.dart';
 import 'package:chess_auto_prep/workspace/workspace_hooks.dart';
 import 'package:chess_auto_prep/workspace/workspace_keys.dart';
@@ -68,7 +68,7 @@ void main() {
   late GapHunt gaps;
   late GameFetcher games;
   late Explorer explorer;
-  late FillGaps fill;
+  late BoardSearch search;
   late ValueNotifier<bool> editing;
   late MoveEntry moves;
   late PaneTabs<WorkspaceTab> tabs;
@@ -107,13 +107,14 @@ void main() {
     addTearDown(explorer.dispose);
     games = gamesOver(fixture.store);
     addTearDown(games.dispose);
-    fill = FillGaps(
+    search = BoardSearch(
       session: session,
       jobs: EngineJobs(analysis),
       documents: ScriptedDocumentStore(),
-      tools: (_) async => const FillUnavailable('no engine in this test'),
+      tools: (_) async =>
+          const SearchToolsUnavailable('no engine in this test'),
     );
-    addTearDown(fill.dispose);
+    addTearDown(search.dispose);
   }
 
   Workspace workspace() {
@@ -136,7 +137,7 @@ void main() {
       shelf: shelf,
       books: books,
       tree: tree,
-      fill: fill,
+      search: search,
       finds: Finds(store: FindsStore.inMemory),
       myGamesTree: ScriptedLocalGames(),
       openings: OpeningNames(() async => const []),

@@ -118,7 +118,7 @@ class ResultBar extends StatelessWidget {
     );
   }
 
-  Widget _part(int count, int total, Color fill, Color ink) {
+  Widget _part(int count, int total, Color search, Color ink) {
     if (count == 0) return const SizedBox.shrink();
     final share = count / total;
     final label = '${(share * 100).round()}%';
@@ -126,7 +126,7 @@ class ResultBar extends StatelessWidget {
     return Expanded(
       flex: (share * 1000).round().clamp(1, 1000),
       child: ColoredBox(
-        color: fill,
+        color: search,
         child: LayoutBuilder(
           builder: (context, constraints) =>
               _fits(label, style, context, constraints.maxWidth)

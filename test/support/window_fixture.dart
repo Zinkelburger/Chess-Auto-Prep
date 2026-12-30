@@ -51,7 +51,7 @@ import 'package:chess_auto_prep/workspace/document/document_session.dart';
 import 'package:chess_auto_prep/workspace/document/session_results.dart';
 import 'package:chess_auto_prep/workspace/explorer/explorer.dart';
 import 'package:chess_auto_prep/workspace/explorer/game_fetcher.dart';
-import 'package:chess_auto_prep/workspace/search/fill_gaps.dart';
+import 'package:chess_auto_prep/workspace/search/board_search.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -85,7 +85,7 @@ final class WindowFixture {
   /// dialogs over [navigator], for tests that pump [Shell]. [_settings] is a
   /// store over a real folder, for a test of how they are read; by default
   /// they are in memory. [_launchEngine] starts the Stockfish the workspace
-  /// and the fill ask for; by default none starts. [_players] is the player
+  /// and the search ask for; by default none starts. [_players] is the player
   /// directory; by default in memory.
   WindowFixture({
     this._input,
@@ -314,7 +314,7 @@ final class WindowFixture {
   EngineAnalysis get analysis => parts.workspace.analysis;
   Explorer get explorer => parts.workspace.explorer;
   GameFetcher get games => parts.workspace.games;
-  FillGaps get fill => parts.workspace.fill;
+  BoardSearch get search => parts.workspace.search;
   RepertoireTree get tree => parts.workspace.tree;
   RepertoireShelf get shelf => parts.workspace.shelf;
 

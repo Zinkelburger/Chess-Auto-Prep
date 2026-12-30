@@ -21,7 +21,7 @@ class NotesPane extends StatelessWidget {
         ? const SizedBox.shrink()
         : Padding(
             padding: const EdgeInsets.all(Space.m),
-            child: CommentField(session: session, fill: true),
+            child: CommentField(session: session, search: true),
           ),
   );
 }

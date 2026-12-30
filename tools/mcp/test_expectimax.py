@@ -273,15 +273,15 @@ class ReplyCutTest(unittest.TestCase):
         return ArgvTest._chain()
 
     def test_the_cut_matches_the_apps_constants(self):
-        dart = (ex.REPO_ROOT / "lib" / "workspace" / "search" / "fill_states.dart").read_text(
+        dart = (ex.REPO_ROOT / "lib" / "workspace" / "search" / "search_states.dart").read_text(
             encoding="utf-8"
         )
         import re
 
-        mass = re.search(r"const fillReplyMass = ([0-9.]+);", dart)
-        most = re.search(r"const fillMaxReplies = ([0-9]+);", dart)
-        self.assertIsNotNone(mass, "fillReplyMass moved; update APP_REPLY_MASS's source")
-        self.assertIsNotNone(most, "fillMaxReplies moved; update APP_MAX_REPLIES's source")
+        mass = re.search(r"const searchReplyMass = ([0-9.]+);", dart)
+        most = re.search(r"const searchMaxReplies = ([0-9]+);", dart)
+        self.assertIsNotNone(mass, "searchReplyMass moved; update APP_REPLY_MASS's source")
+        self.assertIsNotNone(most, "searchMaxReplies moved; update APP_MAX_REPLIES's source")
         self.assertEqual(float(mass.group(1)), ex.chapters.APP_REPLY_MASS)
         self.assertEqual(int(most.group(1)), ex.chapters.APP_MAX_REPLIES)
 

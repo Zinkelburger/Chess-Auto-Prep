@@ -3,9 +3,9 @@ import 'package:chess_auto_prep/chess/generation/search.dart';
 import 'package:chess_auto_prep/chess/generation/search_config.dart';
 import 'package:chess_auto_prep/chess/generation/search_node.dart';
 import 'package:chess_auto_prep/chess/generation/search_result.dart';
+import 'package:chess_auto_prep/chess/generation/search_seed.dart';
 import 'package:chess_auto_prep/chess/generation/sources.dart';
 import 'package:chess_auto_prep/chess/generation/tree_wire_v4.dart';
-import 'package:chess_auto_prep/chess/generation/tree_wire_v4_reader.dart';
 import 'package:dartchess/dartchess.dart' show NormalMove, Position, Side;
 import 'package:flutter_test/flutter_test.dart';
 
@@ -234,7 +234,7 @@ void main() {
         candidateMoves: 1,
         replyFloor: 0,
       );
-      expect(laterOf(read as SearchNode), isNull);
+      expect(laterOf((read as SeedFound).tree), isNull);
     });
   });
 

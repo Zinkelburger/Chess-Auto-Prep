@@ -241,7 +241,7 @@ final class RepertoiresView extends _RepertoireView {
     if (opened is RequestDone) show(WorkspaceTab.replies);
   }
 
-  /// The chapter as a repertoire — its gaps, its side, the fill, and the file
+  /// The chapter as a repertoire — its gaps, its side, the search, and the file
   /// itself — or, on the analysis board, the search from it. Train is the card's own switch.
   @override
   List<AppAction> works(ModeMenu menu) {
@@ -250,7 +250,7 @@ final class RepertoiresView extends _RepertoireView {
     return [
       AppAction(
         'Expectimax from here',
-        workspace.fill.canStart ? menu.dialogs.search : null,
+        workspace.search.canStart ? menu.dialogs.search : null,
         menu: TopMenu.repertoire,
       ),
       // The Expectimax tab has the button; a draft may open on its moves.
@@ -258,7 +258,7 @@ final class RepertoiresView extends _RepertoireView {
             session: session,
             library: _modes.library,
             requests: requests,
-            fill: workspace.fill,
+            search: workspace.search,
           )
           case final offer?)
         AppAction(

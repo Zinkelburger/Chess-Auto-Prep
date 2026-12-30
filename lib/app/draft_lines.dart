@@ -6,7 +6,7 @@ import '../features/library/library_state.dart';
 import '../storage/chapter_files.dart';
 import '../workspace/document/document_session.dart';
 import '../workspace/document/generated_draft.dart';
-import '../workspace/search/fill_gaps.dart';
+import '../workspace/search/board_search.dart';
 import '../workspace/search/search_results.dart' show DraftOffer;
 import 'workspace_requests.dart';
 
@@ -19,7 +19,7 @@ DraftOffer? draftOffer({
   required DocumentSession session,
   required Library library,
   required WorkspaceRequests requests,
-  required FillGaps fill,
+  required BoardSearch search,
 }) {
   final open = session.source;
   final chapter = session.chapter;
@@ -48,7 +48,7 @@ DraftOffer? draftOffer({
           session: session,
           library: library,
           requests: requests,
-          fill: fill,
+          search: search,
         ),
       ),
     );
@@ -66,7 +66,7 @@ Future<void> _addAll({
   required DocumentSession session,
   required Library library,
   required WorkspaceRequests requests,
-  required FillGaps fill,
+  required BoardSearch search,
 }) async {
   final chapter = session.chapter;
   final open = session.source;
@@ -94,7 +94,7 @@ Future<void> _addAll({
   // only when it could be: an empty draft left behind loses nothing.
   if (await requests.readInRepertoires(into, at) is RequestDone) {
     if (await library.deleteChapter(draft) is LibraryDone) {
-      fill.draftAdded(draft);
+      search.draftAdded(draft);
     }
   }
   requests.status.say('$lines added to ${into.name}', problem: false);

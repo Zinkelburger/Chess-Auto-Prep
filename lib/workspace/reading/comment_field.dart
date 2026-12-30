@@ -27,7 +27,7 @@ import '../document/document_session.dart';
 /// not take stay with their move ([DocumentSession.refusedNoteAt]) and are in
 /// the field whenever it is on that move.
 class CommentField extends StatefulWidget {
-  const CommentField({super.key, required this.session, this.fill = false});
+  const CommentField({super.key, required this.session, this.search = false});
 
   final DocumentSession session;
 
@@ -36,7 +36,7 @@ class CommentField extends StatefulWidget {
   /// says what it is for, and shows the words, up to [_typedLines] of them,
   /// while they are typed: until then they are read in the moves right over
   /// it.
-  final bool fill;
+  final bool search;
 
   @override
   State<CommentField> createState() => _CommentFieldState();
@@ -128,7 +128,7 @@ class _CommentFieldState extends State<CommentField>
     if (!_focus.hasFocus) {
       _caret = _controller.selection;
       _commit();
-    } else if (!widget.fill && !_refused) {
+    } else if (!widget.search && !_refused) {
       // The words were not on screen to be clicked in: typing goes on where
       // it was, or after them.
       final end = _controller.text.length;
@@ -142,7 +142,7 @@ class _CommentFieldState extends State<CommentField>
 
   /// Whether the words are on screen: not while the box waits to be typed in,
   /// but for ones the document refused, which are nowhere else.
-  bool get _open => widget.fill || _focus.hasFocus || _refused;
+  bool get _open => widget.search || _focus.hasFocus || _refused;
 
   /// Save or navigation needs the draft, including text whose field still
   /// has focus. It goes to the move it was typed for before the command runs.
@@ -309,11 +309,11 @@ class _CommentFieldState extends State<CommentField>
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     // In the strip it is right over it, in the moves.
-    final introduction = widget.fill ? _introduction : '';
+    final introduction = widget.search ? _introduction : '';
     final open = _open;
-    final grows = open && !widget.fill;
+    final grows = open && !widget.search;
     final label = _label(context);
-    final style = widget.fill ? readingProseText : text.bodyMedium;
+    final style = widget.search ? readingProseText : text.bodyMedium;
     final field = CallbackShortcuts(
       bindings: AppKey.commitComment.bind(_commit),
       child: Semantics(
@@ -346,7 +346,7 @@ class _CommentFieldState extends State<CommentField>
     // have just come to it.
     final box = Stack(
       alignment: AlignmentDirectional.centerStart,
-      fit: widget.fill ? StackFit.expand : StackFit.loose,
+      fit: widget.search ? StackFit.expand : StackFit.loose,
       children: [
         SizedBox(
           height: open ? null : rowExtent(context, columnSearchHeight),
@@ -378,7 +378,7 @@ class _CommentFieldState extends State<CommentField>
           ),
           const SizedBox(height: Space.s),
         ],
-        if (widget.fill) Expanded(child: box) else box,
+        if (widget.search) Expanded(child: box) else box,
       ],
     );
   }

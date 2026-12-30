@@ -13,13 +13,13 @@ import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:chess_auto_prep/workspace/analysis/engine_analysis.dart';
 import 'package:chess_auto_prep/workspace/analysis/engine_jobs.dart';
 import 'package:chess_auto_prep/workspace/board/preview_target.dart';
-import 'package:chess_auto_prep/workspace/search/fill_gaps.dart';
-import 'package:chess_auto_prep/workspace/search/fill_states.dart';
+import 'package:chess_auto_prep/workspace/search/board_search.dart';
 import 'package:chess_auto_prep/workspace/search/finds.dart';
 import 'package:chess_auto_prep/workspace/search/search_line.dart';
 import 'package:chess_auto_prep/workspace/search/search_pane.dart';
 import 'package:chess_auto_prep/workspace/search/search_results.dart';
 import 'package:chess_auto_prep/workspace/search/search_settings.dart';
+import 'package:chess_auto_prep/workspace/search/search_states.dart';
 import 'package:chess_auto_prep/workspace/search/search_status.dart';
 import 'package:chessground/chessground.dart' show StaticChessboard;
 import 'package:dartchess/dartchess.dart' show Side;
@@ -53,7 +53,7 @@ void main() {
   late SessionFixture fixture;
   late EngineAnalysis analysis;
   late SettingsStore settings;
-  late FillGaps fill;
+  late BoardSearch search;
 
   setUp(() async {
     fixture = await openSession('[Event "x"]\n[Result "*"]\n\n*\n');
@@ -67,11 +67,11 @@ void main() {
     );
     final root = positionOf(kingAndPawn);
     final afterE4 = afterUci(root, 'e2e4');
-    fill = FillGaps(
+    search = BoardSearch(
       session: fixture.session,
       jobs: EngineJobs(analysis),
       documents: fixture.store,
-      tools: (_) async => FillReady(
+      tools: (_) async => SearchToolsReady(
         evaluator: ScriptedEvaluator(
           depth: 22,
           scores: {
@@ -88,7 +88,7 @@ void main() {
   });
 
   tearDown(() {
-    fill.dispose();
+    search.dispose();
     settings.dispose();
     analysis.dispose();
     fixture.dispose();
@@ -109,7 +109,7 @@ void main() {
           width: width,
           height: 480,
           child: SearchPane(
-            fill: fill,
+            search: search,
             session: fixture.session,
             settings: settings,
             onShowPositions: onShowPositions,
@@ -126,10 +126,10 @@ void main() {
   Future<void> run(WidgetTester tester) async {
     await tester.runAsync(() async {
       await tester.tap(find.widgetWithText(FilledButton, 'Expectimax'));
-      while (!fill.running) {
+      while (!search.running) {
         await Future<void>.delayed(Duration.zero);
       }
-      while (fill.running) {
+      while (search.running) {
         await Future<void>.delayed(Duration.zero);
       }
     });
@@ -157,7 +157,7 @@ void main() {
       'far; our own moves have no Played column', (tester) async {
     await pump(tester);
     await tester.runAsync(
-      () => fill.start(const FillRequest(elo: 2200, depthPlies: 2)),
+      () => search.start(const SearchRequest(elo: 2200, depthPlies: 2)),
     );
     await tester.pump();
     // Our best move, then the reply made most often, as an engine line is
@@ -203,7 +203,7 @@ void main() {
   ) async {
     await pump(tester);
     await tester.runAsync(
-      () => fill.start(const FillRequest(elo: 2200, depthPlies: 2)),
+      () => search.start(const SearchRequest(elo: 2200, depthPlies: 2)),
     );
     await tester.pump();
     final whole = tester.widget<Text>(find.textContaining('Finished depth 2'));
@@ -226,17 +226,17 @@ void main() {
     await pump(tester, onSaveBoard: () => saved++);
     expect(find.text('Save to repertoire'), findsNothing);
     await tester.runAsync(
-      () => fill.start(const FillRequest(elo: 2200, depthPlies: 2)),
+      () => search.start(const SearchRequest(elo: 2200, depthPlies: 2)),
     );
     await tester.pump();
-    expect(fill.canMakeLines, isFalse);
+    expect(search.canMakeLines, isFalse);
     expect(find.text('Make lines'), findsNothing);
     await tester.tap(find.text('Save to repertoire'));
     expect(saved, 1);
     // Saved: the same line, now a chapter of the side searched.
     await tester.runAsync(() => openChapter('White'));
     await tester.pump();
-    expect(fill.canMakeLines, isTrue);
+    expect(search.canMakeLines, isTrue);
     expect(find.text('Save to repertoire'), findsNothing);
     expect(find.text('Make lines'), findsOneWidget);
   });
@@ -245,16 +245,16 @@ void main() {
       'or of another start', (tester) async {
     await pump(tester, onSaveBoard: () {});
     await tester.runAsync(
-      () => fill.start(const FillRequest(elo: 2200, depthPlies: 2)),
+      () => search.start(const SearchRequest(elo: 2200, depthPlies: 2)),
     );
     await tester.runAsync(() => openChapter('Black'));
     await tester.pump();
-    expect(fill.canMakeLines, isFalse);
+    expect(search.canMakeLines, isFalse);
     await tester.runAsync(
       () => openChapter('White', fen: '4k3/8/8/8/8/8/3P4/4K3 w - - 0 1'),
     );
     await tester.pump();
-    expect(fill.canMakeLines, isFalse);
+    expect(search.canMakeLines, isFalse);
     expect(find.text('Make lines'), findsNothing);
     expect(find.text('Save to repertoire'), findsNothing);
   });
@@ -269,18 +269,18 @@ void main() {
 
   testWidgets('after a run that found a trap, Next trap takes the board to '
       'it with the opponent to move', (tester) async {
-    fill.dispose();
+    search.dispose();
     final store = FindsStore.inMemory();
     final finds = Finds(store: () => store);
     addTearDown(finds.dispose);
     addTearDown(store.close);
     final afterE4 = afterUci(positionOf(kingAndPawn), 'e2e4');
-    fill = FillGaps(
+    search = BoardSearch(
       session: fixture.session,
       jobs: EngineJobs(analysis),
       documents: fixture.store,
       finds: finds,
-      tools: (_) async => FillReady(
+      tools: (_) async => SearchToolsReady(
         evaluator: ScriptedEvaluator(
           scores: {afterE4.fen: -100, afterUci(afterE4, 'e8f7').fen: 200},
         ),
@@ -314,7 +314,7 @@ void main() {
     await pump(tester, onOpenTrap: (trap) => opened = trap);
     expect(find.text('Next trap'), findsNothing);
     await tester.runAsync(() async {
-      await fill.start(const FillRequest(elo: 2200, depthPlies: 2));
+      await search.start(const SearchRequest(elo: 2200, depthPlies: 2));
       while (finds.recorded is! FindsKept) {
         await Future<void>.delayed(Duration.zero);
       }
@@ -340,7 +340,7 @@ void main() {
     // Searched on, the board is kept: the next line gets another.
     final searched = fixture.session.analysisPage;
     await tester.runAsync(
-      () => fill.start(const FillRequest(elo: 2200, depthPlies: 1)),
+      () => search.start(const SearchRequest(elo: 2200, depthPlies: 1)),
     );
     await tester.runAsync(
       () => fixture.session.showAnalysisBoard(elsewhere, null, true),
@@ -352,7 +352,7 @@ void main() {
     );
     final empty = fixture.session.analysisPage;
     await tester.runAsync(
-      () => fill.start(const FillRequest(elo: 2200, depthPlies: 1)),
+      () => search.start(const SearchRequest(elo: 2200, depthPlies: 1)),
     );
     await tester.runAsync(
       () => fixture.session.showAnalysisBoard(elsewhere, null, true),
@@ -370,17 +370,17 @@ void main() {
   testWidgets('a failed tree save offers retry and explicit discard', (
     tester,
   ) async {
-    fill.dispose();
+    search.dispose();
     fixture.externalEdit(
       '// Color: White\n[Event "Main"]\n[Result "*"]\n[FEN "$kingAndPawn"]\n[SetUp "1"]\n\n1. e4 *',
     );
     await fixture.session.open(fixture.ref);
     final published = <String>[];
-    fill = FillGaps(
+    search = BoardSearch(
       session: fixture.session,
       jobs: EngineJobs(analysis),
       documents: fixture.store,
-      tools: (_) async => FillReady(
+      tools: (_) async => SearchToolsReady(
         evaluator: ScriptedEvaluator(),
         policy: const ScriptedPolicy({'e8d8': 1}),
         release: () async {},
@@ -392,28 +392,28 @@ void main() {
     );
     await pump(tester);
     await tester.runAsync(
-      () => fill.start(const FillRequest(elo: 2200, depthPlies: 2)),
+      () => search.start(const SearchRequest(elo: 2200, depthPlies: 2)),
     );
     await tester.pump();
-    expect(fill.state, isA<FillDone>());
-    expect(fill.canMakeLines, isTrue);
+    expect(search.state, isA<SearchDone>());
+    expect(search.canMakeLines, isTrue);
     expect(find.text('Retry save'), findsOneWidget);
-    expect(fill.canStart, isFalse);
+    expect(search.canStart, isFalse);
     await tester.tap(find.text('Discard tree save'));
     await tester.pump();
-    expect(fill.canStart, isTrue);
+    expect(search.canStart, isTrue);
     expect(published, hasLength(1));
   });
 
   testWidgets('a run the model stops says so after its depth and positions', (
     tester,
   ) async {
-    fill.dispose();
-    fill = FillGaps(
+    search.dispose();
+    search = BoardSearch(
       session: fixture.session,
       jobs: EngineJobs(analysis),
       documents: fixture.store,
-      tools: (_) async => FillReady(
+      tools: (_) async => SearchToolsReady(
         evaluator: ScriptedEvaluator(),
         policy: const AbsentPolicy(),
         release: () async {},
@@ -422,7 +422,7 @@ void main() {
     );
     await pump(tester);
     await tester.runAsync(
-      () => fill.start(const FillRequest(elo: 2200, depthPlies: 2)),
+      () => search.start(const SearchRequest(elo: 2200, depthPlies: 2)),
     );
     await tester.pump();
     // The line says why; resting on it says the rest.
@@ -446,29 +446,29 @@ void main() {
   testWidgets('the one button pauses; the status line lets the depth finish', (
     tester,
   ) async {
-    fill.dispose();
-    final tools = Completer<FillToolsResult>();
-    fill = FillGaps(
+    search.dispose();
+    final tools = Completer<SearchTools>();
+    search = BoardSearch(
       session: fixture.session,
       jobs: EngineJobs(analysis),
       documents: fixture.store,
       tools: (_) => tools.future,
     );
     await pump(tester);
-    final run = fill.start(const FillRequest(elo: 2200));
+    final run = search.start(const SearchRequest(elo: 2200));
     await tester.pump();
     final button = tester.getRect(find.byType(FilledButton));
     expect(find.byIcon(Icons.pause), findsOneWidget);
     await tester.tap(find.text('Finish depth 1'));
     await tester.pump();
-    expect((fill.state as FillRunning).lastPly, 1);
+    expect((search.state as SearchRunning).lastPly, 1);
     expect(find.text('Finish depth 1'), findsNothing);
     expect(find.textContaining('Pausing after depth 1'), findsOneWidget);
     await tester.tap(find.widgetWithText(FilledButton, 'Pause'));
     await tester.pump();
-    expect((fill.state as FillRunning).finishing, isTrue);
+    expect((search.state as SearchRunning).finishing, isTrue);
     tools.complete(
-      FillReady(
+      SearchToolsReady(
         evaluator: ScriptedEvaluator(),
         policy: const ScriptedPolicy({'e8d8': 1}),
         release: () async {},
@@ -476,7 +476,7 @@ void main() {
     );
     await tester.runAsync(() => run);
     await tester.pump();
-    expect(fill.running, isFalse);
+    expect(search.running, isFalse);
     expect(find.textContaining('Stopped at depth'), findsNothing);
     expect(
       tester.getRect(find.byType(FilledButton)),
@@ -488,15 +488,15 @@ void main() {
   testWidgets('large text in a narrow pane leaves the status line whole', (
     tester,
   ) async {
-    fill.dispose();
-    final tools = Completer<FillToolsResult>();
-    fill = FillGaps(
+    search.dispose();
+    final tools = Completer<SearchTools>();
+    search = BoardSearch(
       session: fixture.session,
       jobs: EngineJobs(analysis),
       documents: fixture.store,
       tools: (_) => tools.future,
     );
-    final run = fill.start(const FillRequest(elo: 2200));
+    final run = search.start(const SearchRequest(elo: 2200));
     await tester.pumpWidget(
       MaterialApp(
         theme: darkTheme(),
@@ -506,7 +506,7 @@ void main() {
             child: SizedBox(
               width: 280,
               child: SearchStatusLine(
-                fill: fill,
+                search: search,
                 session: fixture.session,
                 settings: settings,
               ),
@@ -517,10 +517,10 @@ void main() {
     );
     expect(tester.takeException(), isNull);
     await tester.tap(find.text('Finish depth 1'));
-    expect((fill.state as FillRunning).lastPly, 1);
-    fill.cancel();
+    expect((search.state as SearchRunning).lastPly, 1);
+    search.cancel();
     tools.complete(
-      FillReady(
+      SearchToolsReady(
         evaluator: ScriptedEvaluator(),
         policy: const ScriptedPolicy({'e8d8': 1}),
         release: () async {},
@@ -533,7 +533,7 @@ void main() {
     tester,
   ) async {
     await tester.runAsync(
-      () => fill.start(const FillRequest(elo: 2200, depthPlies: 2)),
+      () => search.start(const SearchRequest(elo: 2200, depthPlies: 2)),
     );
     // Off the search: another root.
     await fixture.session.showAnalysisBoard(analysisBoard(side: Side.white));
@@ -547,7 +547,7 @@ void main() {
               width: 280,
               height: 90,
               child: SearchResults(
-                fill: fill,
+                search: search,
                 session: fixture.session,
                 book: false,
                 onHover: (_, _) {},
@@ -610,7 +610,7 @@ void main() {
     expect(settings.value.opponentElo, 1800);
     await tester.tap(find.widgetWithText(FilledButton, 'Expectimax'));
     await tester.pump();
-    expect(fill.running, isFalse);
+    expect(search.running, isFalse);
   });
 
   testWidgets('the gear adds the settings rarely changed under the sentence '
@@ -650,7 +650,7 @@ void main() {
     await tester.enterText(typed('Search replies met once in'), '50');
     await tester.pump();
     expect(settings.value.expectimax.candidateMoves, 2);
-    expect(FillRequest.of(settings.value).replyFloor, 0.02);
+    expect(SearchRequest.of(settings.value).replyFloor, 0.02);
     expect(settings.value.expectimax.source, EvaluationSource.chessDb);
     // A number out of range is said, not taken, and nothing starts on it.
     await tester.enterText(typed('Moves compared later'), '0');
@@ -658,7 +658,7 @@ void main() {
     expect(find.text('Moves compared later: 1 to 218'), findsOneWidget);
     await tester.tap(find.widgetWithText(FilledButton, 'Expectimax'));
     await tester.pump();
-    expect(fill.running, isFalse);
+    expect(search.running, isFalse);
     expect(settings.value.expectimax.candidateMoves, 2);
     // Closing the gear puts the number back and leaves the sentence.
     await tester.tap(find.byTooltip('Fewer settings'));
@@ -689,15 +689,15 @@ void main() {
     await tester.pumpAndSettle();
     await run(tester);
     expect(find.text('Your move'), findsOneWidget);
-    expect(fill.found!.request.elo, 1500);
+    expect(search.found!.request.elo, 1500);
     expect(find.byTooltip('Expectimax settings'), findsOneWidget);
   });
 
   testWidgets('the ChessDB mainline keeps only its depth; a running search '
       'shows the settings without letting them change', (tester) async {
-    fill.dispose();
-    final tools = Completer<FillToolsResult>();
-    fill = FillGaps(
+    search.dispose();
+    final tools = Completer<SearchTools>();
+    search = BoardSearch(
       session: fixture.session,
       jobs: EngineJobs(analysis),
       documents: fixture.store,
@@ -717,16 +717,16 @@ void main() {
     expect(find.widgetWithText(FilledButton, 'Build'), findsOneWidget);
     await tester.tap(find.text('Against players'));
     await tester.pump();
-    final run = fill.start(FillRequest.of(settings.value));
+    final run = search.start(SearchRequest.of(settings.value));
     await tester.pump();
     expect(find.text('Pause the search to change these.'), findsOneWidget);
     expect(tester.widget<TextField>(typed('Opponent rating')).enabled, isFalse);
     await tester.tap(find.text('ChessDB mainline'));
     await tester.pump();
     expect(settings.value.expectimax.method, SearchMethod.practical);
-    fill.finish();
+    search.finish();
     tools.complete(
-      FillReady(
+      SearchToolsReady(
         evaluator: ScriptedEvaluator(),
         policy: const ScriptedPolicy({'e8d8': 1}),
         release: () async {},
@@ -744,12 +744,12 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pump();
     expect(settings.value.expectimax.replies, ReplySource.twic);
-    expect(FillRequest.of(settings.value).replyKey, 'twic+maia<10');
+    expect(SearchRequest.of(settings.value).replyKey, 'twic+maia<10');
     expect(find.text('against replies from'), findsOneWidget);
     expect(valueIn(tester, typedReplies), 'TWIC games');
     expect(typed('Opponent rating'), findsNothing);
     expect(
-      searchPlan(FillRequest.of(settings.value)),
+      searchPlan(SearchRequest.of(settings.value)),
       'Compared the best 4 moves against TWIC games, or Maia 2200 where '
       'those have under 10.',
     );
@@ -759,7 +759,7 @@ void main() {
     expect(find.text('Maia rating'), findsOneWidget);
     await tester.enterText(typed('Fall back to Maia under'), '25');
     await tester.pump();
-    expect(FillRequest.of(settings.value).fallbackUnder, 25);
+    expect(SearchRequest.of(settings.value).fallbackUnder, 25);
     await tester.tap(
       find.byWidgetPredicate(
         (w) => w is Checkbox && w.semanticLabel == 'Fall back to Maia',
@@ -767,8 +767,8 @@ void main() {
     );
     await tester.pump();
     expect(settings.value.expectimax.maiaFallback, isFalse);
-    expect(FillRequest.of(settings.value).fallbackUnder, isNull);
-    expect(FillRequest.of(settings.value).replyKey, 'twic');
+    expect(SearchRequest.of(settings.value).fallbackUnder, isNull);
+    expect(SearchRequest.of(settings.value).replyKey, 'twic');
     expect(find.text('Maia rating'), findsNothing);
   });
 
@@ -782,7 +782,7 @@ void main() {
     expect(settings.value.expectimax.replies, ReplySource.maia);
     expect(valueIn(tester, typedReplies), 'DSC');
     expect(typed('Opponent rating'), findsOneWidget);
-    final request = FillRequest.of(settings.value);
+    final request = SearchRequest.of(settings.value);
     expect(request.model, OpponentModel.dsc);
     expect(request.replyKey, 'dsc');
     expect(searchPlan(request), 'Compared the best 4 moves against DSC 2200.');
@@ -801,7 +801,7 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pump();
     expect(settings.value.opponentModel, OpponentModel.dsc, reason: 'kept');
-    expect(FillRequest.of(settings.value).replyKey, 'twic+dsc<10');
+    expect(SearchRequest.of(settings.value).replyKey, 'twic+dsc<10');
     expect(find.text('Fall back to DSC under'), findsOneWidget);
     expect(find.text('Opponent model'), findsOneWidget);
     await tester.ensureVisible(find.text('Maia'));
@@ -898,7 +898,7 @@ void main() {
     expect(find.widgetWithText(TextButton, 'Black'), findsOneWidget);
     await tester.runAsync(() async {
       await tester.tap(find.widgetWithText(FilledButton, 'Expectimax'));
-      while (!fill.running) {
+      while (!search.running) {
         await Future<void>.delayed(Duration.zero);
       }
       // A search keeps the side it started with.
@@ -909,13 +909,13 @@ void main() {
             .onPressed,
         isNull,
       );
-      fill.finish();
-      while (fill.running) {
+      search.finish();
+      while (search.running) {
         await Future<void>.delayed(Duration.zero);
       }
     });
     await tester.pumpAndSettle();
-    expect(fill.found!.side, Side.black);
+    expect(search.found!.side, Side.black);
     await tester.tap(find.widgetWithText(TextButton, 'Black'));
     await tester.pump();
     expect(fixture.session.orientation, Side.white);

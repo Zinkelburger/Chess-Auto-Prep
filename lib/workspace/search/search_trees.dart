@@ -3,9 +3,10 @@ import 'package:flutter/foundation.dart' show listEquals;
 
 import '../../chess/generation/mainline_book.dart' show withLinesReopened;
 import '../../chess/generation/search_node.dart';
+import '../../chess/generation/search_seed.dart';
 import '../../storage/generation_trees.dart';
 import '../document/document_session.dart';
-import 'fill_states.dart';
+import 'search_states.dart';
 
 /// The trees the searches of this window found, and where the board is in
 /// them: the last run's, the same run's for the other side, and the runs
@@ -21,14 +22,14 @@ final class SearchTrees {
   final TreeLoader? _load;
 
   /// The last run's tree, as far as it has got.
-  FillFound? found;
+  SearchFound? found;
 
   /// The same run searched for the other side, as far as it has got: what
   /// each move is worth when that side is the prepared one. Only a search
   /// asked for both sides builds one.
-  FillFound? mirror;
+  SearchFound? mirror;
 
-  final _history = <FillFound>[];
+  final _history = <SearchFound>[];
 
   /// Retain previous roots so going back can display and resume their values.
   /// A board two move orders reach is two of them: a tree is read by the
@@ -50,7 +51,7 @@ final class SearchTrees {
 
   /// The board's position in the newest tree searched for [side], the
   /// bottom of the board unless another is asked for.
-  SearchNode? nodeAtBoard({FillRequest? request, Side? side}) =>
+  SearchNode? nodeAtBoard({SearchRequest? request, Side? side}) =>
       _foundAtBoard(request: request, side: side)?.node;
 
   /// Whether going on from the board with [request] would add nothing to the
@@ -58,7 +59,7 @@ final class SearchTrees {
   /// finished from this very board, following as many replies as far. A book
   /// branches from where it was started, so from a position inside it there
   /// is always more to follow.
-  bool doneAtBoard(FillRequest request) {
+  bool doneAtBoard(SearchRequest request) {
     final at = _foundAtBoard(request: request);
     if (at == null) return false;
     if (request.method == SearchMethod.mainline) {
@@ -78,7 +79,7 @@ final class SearchTrees {
   /// mainline book entered part way runs its lines to full length from there
   /// ([withLinesReopened]).
   SearchNode? seedAtBoard(
-    FillRequest request,
+    SearchRequest request,
     Side side,
     Map<String, Set<String>> pins,
   ) {
@@ -97,8 +98,8 @@ final class SearchTrees {
     );
   }
 
-  ({SearchNode node, FillFound found})? _foundAtBoard({
-    FillRequest? request,
+  ({SearchNode node, SearchFound found})? _foundAtBoard({
+    SearchRequest? request,
     Side? side,
   }) {
     final tree = _session.tree;
@@ -110,7 +111,7 @@ final class SearchTrees {
     final searches = [?found, ?mirror, ..._history.reversed];
     // Prefer an exact root, keeping newest-first order within each group.
     // List.sort is not stable, so sorting only by root can show an older run.
-    ({SearchNode node, FillFound found})? subtree;
+    ({SearchNode node, SearchFound found})? subtree;
     for (final found in searches) {
       if (found.side != side ||
           (request != null && !found.request.compatibleWith(request))) {
@@ -129,21 +130,23 @@ final class SearchTrees {
   /// The tree a search of [target], the board's line, for [side] goes on
   /// from: one this window holds, else the newest saved beside the chapter;
   /// or why there is none.
-  Future<Object> seedFor(
-    FillRequest request,
+  Future<SearchSeed> seedFor(
+    SearchRequest request,
     Side side,
-    FillTarget? target,
+    SearchTarget? target,
   ) async {
     final pins = target == null
         ? const <String, Set<String>>{}
         : side == target.side
         ? target.pins
         : target.mirror.pins;
-    if (seedAtBoard(request, side, pins) case final node?) return node;
+    if (seedAtBoard(request, side, pins) case final node?) {
+      return SeedFound(node);
+    }
     final source = _session.source;
     final load = _load;
     return source == null || load == null
-        ? 'No saved search is available for this board.'
+        ? const NoSeed('No saved search is available for this board.')
         : savedSeed(
             load(source, _session.cursor.fen),
             request,

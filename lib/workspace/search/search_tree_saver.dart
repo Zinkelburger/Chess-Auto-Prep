@@ -6,7 +6,7 @@ import '../../storage/chapter_files.dart';
 import '../../storage/generation_trees.dart';
 import '../../storage/operation_id.dart';
 import '../../storage/pending_writes.dart';
-import 'fill_states.dart';
+import 'search_states.dart';
 
 /// Keeps the trees searches build beside their chapters. A write that fails
 /// retains its destination and frozen content until a retry succeeds or it
@@ -52,7 +52,7 @@ final class SearchTreeSaver {
     SearchNode tree,
     SearchConfig config,
     bool complete,
-    FillRequest request,
+    SearchRequest request,
   ) async {
     final runId = newOperationId();
     final bytes = await encodeSearchTree(

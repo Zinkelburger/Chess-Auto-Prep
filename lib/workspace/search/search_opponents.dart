@@ -11,7 +11,7 @@ import '../../engines/move_policy.dart';
 import '../../net/lichess_explorer.dart';
 import '../../storage/master_book.dart';
 import '../../storage/master_games_import.dart' show bookPlies;
-import 'fill_states.dart';
+import 'search_states.dart';
 
 // The opponents a search from the board plays against: the opponent model
 // for the practical search, the masters' games for the mainline book. And
@@ -145,7 +145,7 @@ PlayedAt twicPlayed(MasterBook book) =>
 /// The opponent [request] asks for: its model, or a database with the
 /// model behind it where the request says so.
 OpponentPolicy opponentFor(
-  FillRequest request, {
+  SearchRequest request, {
   required OpponentModels models,
   required LichessExplorer explorer,
   required MasterBook book,

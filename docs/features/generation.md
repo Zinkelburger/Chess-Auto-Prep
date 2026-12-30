@@ -8,11 +8,11 @@ someone preparing a chapter has the lines written into a draft chapter beside
 theirs. Every run also feeds the Positions list (traps, only moves, practical
 choices).
 
-Code: `lib/workspace/search/fill_gaps.dart` (`FillGaps`, the one run at a time),
+Code: `lib/workspace/search/board_search.dart` (`BoardSearch`, the one run at a time),
 `search_pane.dart` (with its `search_run_bar.dart`, `search_sentence.dart`,
 `search_status.dart` and `search_results.dart`), `search_settings.dart`, `search_line.dart`,
 `search_table.dart`,
-`fill_states.dart`, `fill_lines.dart` (a run's draft lines),
+`search_states.dart`, `search_drafts.dart` (a run's draft lines),
 `search_trees.dart` (the trees found, and where the board is in them),
 `search_tree_saver.dart`,
 `search_opponents.dart`, `generated_draft.dart`,

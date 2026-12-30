@@ -17,7 +17,7 @@ import 'explorer/opening_names.dart';
 import 'review/chapter_audit.dart';
 import 'review/game_review.dart';
 import 'review/solitaire.dart';
-import 'search/fill_gaps.dart';
+import 'search/board_search.dart';
 import 'search/finds.dart';
 
 /// The owners of the one workspace every mode shares: the document and its
@@ -47,7 +47,7 @@ final class Workspace {
     required this.shelf,
     required this.books,
     required this.tree,
-    required this.fill,
+    required this.search,
     required this.finds,
     required this.myGamesTree,
     required this.openings,
@@ -85,7 +85,7 @@ final class Workspace {
           shelf: shelf,
           books: books,
           tree: tree,
-          fill: fill,
+          search: search,
           finds: finds,
           myGamesTree: myGamesTree,
           openings: openings,
@@ -111,7 +111,7 @@ final class Workspace {
 
   /// The user's own repertoires, looked up by position: the explorer's Book.
   final RepertoireTree tree;
-  final FillGaps fill;
+  final BoardSearch search;
 
   /// What the searches have pointed out: the Positions list.
   final Finds finds;

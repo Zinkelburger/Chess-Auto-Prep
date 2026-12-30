@@ -26,7 +26,7 @@ void main() {
   var notifications = 0;
   const tick = Duration(milliseconds: 200);
   // Two jobs that take the engines, as the Search tab and the trainer do.
-  final fill = Object();
+  final search = Object();
   final sitting = Object();
 
   setUp(() async {
@@ -221,7 +221,7 @@ void main() {
       running(async);
       engine.current.emit(line());
       async.elapse(tick);
-      analysis.pause(fill, 'Paused while filling gaps');
+      analysis.pause(search, 'Paused while filling gaps');
       async.flushMicrotasks();
       expect(engine.current.stopped, isTrue);
       expect(analysis.snapshot, isNull);
@@ -238,7 +238,7 @@ void main() {
       session.cursor.forward();
       async.flushMicrotasks();
       expect(engine.searches, hasLength(searches), reason: 'not following');
-      analysis.resume(fill);
+      analysis.resume(search);
       async.flushMicrotasks();
       expect(engine.searches, hasLength(searches + 1));
       expect(engine.current.fen, session.cursor.fen);
@@ -252,10 +252,10 @@ void main() {
       running(async);
       analysis
         ..pause(sitting, 'Hidden while training')
-        ..pause(fill, 'Paused while searching');
+        ..pause(search, 'Paused while searching');
       async.flushMicrotasks();
       final searches = engine.searches.length;
-      analysis.resume(fill);
+      analysis.resume(search);
       async.flushMicrotasks();
       expect(
         analysis.state,
@@ -264,18 +264,18 @@ void main() {
           'reason',
           'Hidden while training',
         ),
-        reason: 'a fill ending mid-sitting would give the answers away',
+        reason: 'a search ending mid-sitting would give the answers away',
       );
       expect(engine.searches, hasLength(searches), reason: 'not following');
       analysis
-        ..pause(fill, 'Paused while searching')
+        ..pause(search, 'Paused while searching')
         ..resume(sitting);
       async.flushMicrotasks();
       expect(analysis.pausedFor, 'Paused while searching');
       expect(engine.searches, hasLength(searches));
       analysis.resume(sitting);
       expect(analysis.paused, isTrue, reason: 'a second resume is not held');
-      analysis.resume(fill);
+      analysis.resume(search);
       async.flushMicrotasks();
       expect(analysis.paused, isFalse);
       expect(engine.searches, hasLength(searches + 1));

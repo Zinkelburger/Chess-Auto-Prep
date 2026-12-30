@@ -576,7 +576,7 @@ reaches the board.
 - **Engine cache** — `<support>/eval_cache.db`, SQLite `evals(fen,
   eval_cp_white, depth, created_at)` keyed by the four-field FEN, White's view,
   deeper wins. Read and written by
-  fixed-depth jobs (expectimax search and fill, chapter audit); the engine
+  fixed-depth jobs (the Expectimax search, chapter audit); the engine
   pane neither reads nor writes it.
 - **Lichess explorer** — `explorer.lichess.org` with the saved token (it
   answers 401 without one); 15 s timeout, 100 ms minimum gap, 3 attempts; a

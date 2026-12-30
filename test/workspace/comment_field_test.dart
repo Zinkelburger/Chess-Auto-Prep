@@ -372,7 +372,7 @@ void main() {
       MaterialApp(
         theme: darkTheme(),
         home: Scaffold(
-          body: CommentField(session: fixture.session, fill: true),
+          body: CommentField(session: fixture.session, search: true),
         ),
       ),
     );

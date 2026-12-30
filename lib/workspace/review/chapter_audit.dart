@@ -30,7 +30,7 @@ import '../book/replies.dart';
 import '../book/walked_book.dart';
 import '../document/document_session.dart';
 import '../latest.dart';
-import '../search/fill_states.dart' show fillEvalDepth;
+import '../search/search_states.dart' show searchEvalDepth;
 
 sealed class AuditState {
   const AuditState();
@@ -413,7 +413,7 @@ final class ChapterAudit extends ChangeNotifier {
     final store = _storeOf();
     final kept = store.lines(
       fen.position,
-      depth: fillEvalDepth,
+      depth: searchEvalDepth,
       count: auditLines,
     );
     if (kept != null) return kept;
@@ -424,7 +424,7 @@ final class ChapterAudit extends ChangeNotifier {
       engine,
       position,
       count: auditLines,
-      depth: fillEvalDepth,
+      depth: searchEvalDepth,
     );
     if (lines == null) {
       log.w('audit ${fen.value}', 'the engine could not rank the moves');
@@ -433,7 +433,7 @@ final class ChapterAudit extends ChangeNotifier {
     store.keepLines(
       fen.position,
       lines,
-      depth: fillEvalDepth,
+      depth: searchEvalDepth,
       count: auditLines,
     );
     return lines;
@@ -454,7 +454,7 @@ final class ChapterAudit extends ChangeNotifier {
     final evaluator = CachedEvaluator(
       _EngineWhenAsked(run, _launch),
       _evalCache(),
-      depth: fillEvalDepth,
+      depth: searchEvalDepth,
     );
     for (final move in position.moves) {
       final uci = standardCastling(move.uci, position.fen) ?? move.uci;
@@ -521,7 +521,10 @@ final class _EngineWhenAsked implements PositionEvaluator {
     if (engine == null) {
       return EvaluationUnavailable(run.failure ?? 'no engine');
     }
-    return FixedDepthEvaluator(engine, depth: fillEvalDepth).evaluate(position);
+    return FixedDepthEvaluator(
+      engine,
+      depth: searchEvalDepth,
+    ).evaluate(position);
   }
 }
 

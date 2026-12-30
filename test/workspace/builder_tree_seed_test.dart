@@ -9,7 +9,7 @@ import 'package:chess_auto_prep/chess/generation/search.dart';
 import 'package:chess_auto_prep/chess/generation/search_config.dart';
 import 'package:chess_auto_prep/chess/generation/search_node.dart';
 import 'package:chess_auto_prep/chess/generation/search_result.dart';
-import 'package:chess_auto_prep/chess/generation/tree_wire_v4_reader.dart';
+import 'package:chess_auto_prep/chess/generation/search_seed.dart';
 import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter_test/flutter_test.dart';
 
@@ -22,7 +22,7 @@ String _fixture() => File(
   'test/fixtures/generation/builder_chapter_tree.json',
 ).readAsStringSync();
 
-Future<Object> _seed(int rating, Side side) => readSearchSeed(
+Future<SearchSeed> _seed(int rating, Side side) => readSearchSeed(
   _fixture(),
   opponentRating: rating,
   side: side,
@@ -30,24 +30,25 @@ Future<Object> _seed(int rating, Side side) => readSearchSeed(
   evalDepth: 14,
 );
 
+Future<SearchNode> _tree() async =>
+    (await _seed(2200, Side.black) as SeedFound).tree;
+
 void main() {
   test('Resume accepts a chapter search the builder wrote', () async {
-    final seed = await _seed(2200, Side.black);
-    expect(seed, isA<OpponentNode>());
-    final root = seed as OpponentNode;
+    final root = await _tree() as OpponentNode;
     expect(root.fen.value, _afterD5);
     expect(root.replies, isNotEmpty);
     expect(root.valuation.value, inInclusiveRange(0, 1));
   });
 
   test('Resume still asks for the rating and side it was built with', () async {
-    expect(await _seed(1800, Side.black), isA<String>());
-    expect(await _seed(2200, Side.white), isA<String>());
+    expect(await _seed(1800, Side.black), isA<NoSeed>());
+    expect(await _seed(2200, Side.white), isA<NoSeed>());
   });
 
   test('Resume searches on from a chapter search the builder wrote, though '
       'it never scored its root', () async {
-    final seed = await _seed(2200, Side.black) as SearchNode;
+    final seed = await _tree();
     expect(seed.evaluated, isFalse);
     final evaluator = ScriptedEvaluator();
     final result = await buildSearchTree(
@@ -71,7 +72,7 @@ void main() {
 
   test('an unscored builder node valued where it stands is scored on resume, '
       'and an engine that cannot score it ends the run cleanly', () async {
-    final seed = await _seed(2200, Side.black) as SearchNode;
+    final seed = await _tree();
     const atRoot = SearchConfig(
       side: Side.black,
       horizonPlies: 0,

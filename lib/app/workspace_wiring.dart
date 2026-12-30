@@ -34,10 +34,10 @@ import '../workspace/explorer/whole_games.dart';
 import '../workspace/review/chapter_audit.dart';
 import '../workspace/review/game_review.dart';
 import '../workspace/review/solitaire.dart';
-import '../workspace/search/fill_gaps.dart';
-import '../workspace/search/fill_states.dart';
+import '../workspace/search/board_search.dart';
 import '../workspace/search/finds.dart';
 import '../workspace/search/search_opponents.dart';
+import '../workspace/search/search_states.dart';
 import '../workspace/workspace.dart';
 import 'environment.dart';
 
@@ -87,7 +87,7 @@ final class WorkspaceWiring {
     shelf: _shelf,
     books: _books,
     tree: _tree,
-    fill: _fill,
+    search: _fill,
     finds: _finds,
     myGamesTree: _myGamesTree,
     openings: _openings,
@@ -209,11 +209,11 @@ final class WorkspaceWiring {
     books: _books,
   );
 
-  late final _fill = FillGaps(
+  late final _fill = BoardSearch(
     session: _session,
     jobs: _jobs,
     documents: _env.store,
-    tools: _fillTools,
+    tools: _searchTools,
     keepTree: _env.keepTree,
     loadTree: _env.loadTree,
     pendingWrites: _env.pendingWrites,
@@ -228,13 +228,13 @@ final class WorkspaceWiring {
     pendingWrites: _env.pendingWrites,
   );
 
-  /// A second Stockfish for the fill, with the pane's table and all but the
+  /// A second Stockfish for the search, with the pane's table and all but the
   /// few cores the pane's own engine keeps for the run. Quitting it when the
   /// run ends costs nothing the pane has to rebuild.
-  Future<FillToolsResult> _fillTools(FillRequest request) async {
+  Future<SearchTools> _searchTools(SearchRequest request) async {
     if (request.method == SearchMethod.mainline) return _bookTools();
     final started = await _env.startJobEngine();
-    if (started is StartFailed) return FillUnavailable(started.reason);
+    if (started is StartFailed) return SearchToolsUnavailable(started.reason);
     final engine = (started as Started).engine;
     final local = CachedEvaluator(
       FixedDepthEvaluator(engine, depth: request.evalDepth),
@@ -249,7 +249,7 @@ final class WorkspaceWiring {
             minDepth: request.evalDepth,
             run: _env.lookups.run(),
           );
-    return FillReady(
+    return SearchToolsReady(
       evaluator: remote ?? local,
       candidates: FixedDepthCandidates(engine, depth: request.evalDepth),
       policy: opponentFor(
@@ -269,7 +269,7 @@ final class WorkspaceWiring {
   /// ChessDB through the environment's one client, a run of its own, the
   /// master games on this machine for the opponent's replies, and a
   /// Stockfish that starts only if ChessDB does not know a position.
-  FillToolsResult _bookTools() => BookReady(
+  SearchTools _bookTools() => BookReady(
     chessDb: ChessDbMoves(_env.lookups.run()),
     practiceAt: MastersPlayed(_env.masterBook).at,
     engine: OnDemandEvaluator(

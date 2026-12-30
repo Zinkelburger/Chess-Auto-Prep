@@ -15,7 +15,7 @@ import '../workspace/document/document_session.dart';
 import '../workspace/document/draft_keeper.dart';
 import '../workspace/document/save_copy.dart';
 import '../workspace/document/session_results.dart';
-import '../workspace/search/fill_states.dart';
+import '../workspace/search/search_states.dart';
 import '../workspace/workspace.dart';
 import 'board_memory.dart';
 import 'environment.dart';
@@ -372,23 +372,25 @@ final class AppParts {
   /// the user backs out of costs it nothing. A position that takes longer
   /// than [searchCloseWait] loses the run.
   Future<void> finishForClose() async {
-    final fill = workspace.fill;
-    if (_disposed || fill.state is! FillRunning) return;
+    final search = workspace.search;
+    if (_disposed || search.state is! SearchRunning) return;
     requests.status.say('Saving the search before closing…', problem: false);
     final paused = Completer<void>();
     void changed() {
-      if (fill.state is! FillRunning && !paused.isCompleted) paused.complete();
+      if (search.state is! SearchRunning && !paused.isCompleted) {
+        paused.complete();
+      }
     }
 
-    fill.addListener(changed);
-    fill.finish();
+    search.addListener(changed);
+    search.finish();
     try {
       await paused.future.timeout(searchCloseWait);
       await env.pendingWrites.settle();
     } on TimeoutException {
-      fill.cancel();
+      search.cancel();
     } finally {
-      fill.removeListener(changed);
+      search.removeListener(changed);
     }
   }
 

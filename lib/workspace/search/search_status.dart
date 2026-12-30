@@ -12,11 +12,11 @@ import '../../storage/finds_store.dart' show KeptFind;
 import '../../storage/settings_store.dart';
 import '../../ui/theme.dart';
 import '../document/document_session.dart';
-import 'fill_gaps.dart';
-import 'fill_states.dart';
+import 'board_search.dart';
 import 'finds.dart';
 import 'search_results.dart';
 import 'search_sentence.dart';
+import 'search_states.dart';
 
 /// The Expectimax panel's status: one line of fixed height with how far the
 /// search has got, what it did, what went wrong, or, where there are no
@@ -26,7 +26,7 @@ import 'search_sentence.dart';
 class SearchStatusLine extends StatelessWidget {
   const SearchStatusLine({
     super.key,
-    required this.fill,
+    required this.search,
     required this.session,
     required this.settings,
     this.problem,
@@ -35,7 +35,7 @@ class SearchStatusLine extends StatelessWidget {
     this.onOpenTrap,
   });
 
-  final FillGaps fill;
+  final BoardSearch search;
   final DocumentSession session;
   final SettingsStore settings;
 
@@ -57,16 +57,17 @@ class SearchStatusLine extends StatelessWidget {
   static String _positions(int n) => n == 1 ? '1 position' : '$n positions';
 
   /// Whether the pane has the last search's results for the board.
-  bool get _hasResults => SearchResults.shows(fill, session);
+  bool get _hasResults => SearchResults.shows(search, session);
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     // What became of a search is said over its results; over another file, or
     // a position it did not hold, a new one is what there is to speak of.
-    final state = fill.state is FillDone && (fill.isElsewhere || !_hasResults)
-        ? const FillIdle()
-        : fill.state;
+    final state =
+        search.state is SearchDone && (search.isElsewhere || !_hasResults)
+        ? const SearchIdle()
+        : search.state;
     final (words, brief, error) = _said(state);
     final style = theme.textTheme.bodySmall?.copyWith(
       color: error ? theme.colorScheme.error : null,
@@ -94,7 +95,7 @@ class SearchStatusLine extends StatelessWidget {
                     constraints: half,
                     child: SearchSideButton(
                       session: session,
-                      enabled: !fill.running,
+                      enabled: !search.running,
                     ),
                   ),
                   const SizedBox(width: Space.s),
@@ -126,15 +127,15 @@ class SearchStatusLine extends StatelessWidget {
 
   /// What is said, what is said when that does not fit, and whether it is a
   /// problem. The short wording of a run cut short is the reason alone.
-  (String, String, bool) _said(FillState state) => switch (state) {
+  (String, String, bool) _said(SearchState state) => switch (state) {
     _ when problem != null => (problem!, problem!, true),
-    FillIdle() => _idle(),
-    FillRunning(:final lastPly?, :final nodes, stopping: false) => (
+    SearchIdle() => _idle(),
+    SearchRunning(:final lastPly?, :final nodes, stopping: false) => (
       'Pausing after depth $lastPly · ${_positions(nodes)}',
       'Pausing after depth $lastPly',
       false,
     ),
-    FillRunning(
+    SearchRunning(
       :final depth,
       :final of,
       :final nodes,
@@ -156,7 +157,7 @@ class SearchStatusLine extends StatelessWidget {
         }
         return ('$progress · ${_positions(nodes)}', progress, false);
       }(),
-    FillDone(:final depth, :final nodes) => () {
+    SearchDone(:final depth, :final nodes) => () {
       // A book's lines end where the games do, not all at one depth, and one
       // gone on from has a depth only once it has looked.
       final outcome = _ofBook && (state.complete || depth == 0)
@@ -170,12 +171,12 @@ class SearchStatusLine extends StatelessWidget {
         false,
       );
     }(),
-    FillFailed(:final reason) => (reason, reason, true),
+    SearchFailed(:final reason) => (reason, reason, true),
   };
 
   /// How a run that is over ended: at its depth, by the player's Pause, or
   /// cut short by something else.
-  static String _ended(FillDone done) {
+  static String _ended(SearchDone done) {
     if (done.complete) return 'Finished';
     final paused =
         !done.budgetReached && !done.sourceLost && done.stoppedBy == null;
@@ -184,17 +185,17 @@ class SearchStatusLine extends StatelessWidget {
 
   /// What cut a run short, whole and in the few words a narrow line holds;
   /// null when nothing did.
-  (String?, String?) _why(FillDone done) => switch (done) {
-    FillDone(sourceLost: true) => ('ChessDB stopped answering', null),
-    FillDone(budgetReached: true) => (_budgetWords(), 'Stopped at its limit'),
-    FillDone(:final stoppedBy?) => (
+  (String?, String?) _why(SearchDone done) => switch (done) {
+    SearchDone(sourceLost: true) => ('ChessDB stopped answering', null),
+    SearchDone(budgetReached: true) => (_budgetWords(), 'Stopped at its limit'),
+    SearchDone(:final stoppedBy?) => (
       stoppedBy,
       '${stoppedBy[0].toUpperCase()}${stoppedBy.substring(1)}',
     ),
     _ => (null, null),
   };
 
-  bool get _ofBook => fill.found?.request.method == SearchMethod.mainline;
+  bool get _ofBook => search.found?.request.method == SearchMethod.mainline;
 
   /// What one run may ask for was used up. Resume starts another.
   String _budgetWords() => _ofBook
@@ -224,7 +225,7 @@ class SearchStatusLine extends StatelessWidget {
   /// would tell.
   (String, String, bool) _idle() {
     if (_hasResults) return ('', '', false);
-    if (fill.found == null) {
+    if (search.found == null) {
       return _options.method == SearchMethod.mainline
           ? (
               'Writes down ChessDB\'s best play from here',
@@ -260,15 +261,15 @@ class SearchStatusLine extends StatelessWidget {
 
   /// Whether a search made with other settings covers the board: its values
   /// are not shown beside these settings'.
-  bool get _otherSettings => fill.nodeAtBoard() != null;
+  bool get _otherSettings => search.nodeAtBoard() != null;
 
   /// The side the last search was for, where it covers the board and only the
   /// side at the bottom keeps its results from being shown.
   Side? get _otherSide {
-    final found = fill.found;
+    final found = search.found;
     return found != null &&
             found.side != session.orientation &&
-            fill.nodeAtBoard(request: found.request, side: found.side) != null
+            search.nodeAtBoard(request: found.request, side: found.side) != null
         ? found.side
         : null;
   }
@@ -276,15 +277,15 @@ class SearchStatusLine extends StatelessWidget {
   /// The way back to the last search, offered where the board has left it.
   VoidCallback? get _back => _hasResults || _otherSettings || _otherSide != null
       ? null
-      : SearchResults.wayBack(fill, session);
+      : SearchResults.wayBack(search, session);
 
   /// What resting on the line adds to its [words].
-  String _hover(FillState state, String words) {
-    final found = fill.found;
-    if (state is FillDone && found != null) {
+  String _hover(SearchState state, String words) {
+    final found = search.found;
+    if (state is SearchDone && found != null) {
       return '$words\n${searchPlan(found.request)}';
     }
-    if (state is! FillIdle || words.isEmpty) return words;
+    if (state is! SearchIdle || words.isEmpty) return words;
     if (found != null) {
       return '$words. ${_ofMainline ? 'Build' : 'Expectimax'} goes on from '
           'this board\'s last search with these settings, or starts one.';
@@ -309,8 +310,8 @@ class SearchStatusLine extends StatelessWidget {
   /// The status line's end: `Finish depth N` while a search with no depth
   /// runs, `Next trap` after a run that found one, `N found` after one that
   /// found only other positions, else a gap.
-  Widget _statusEnd(FillState state) {
-    if (state case FillRunning(
+  Widget _statusEnd(SearchState state) {
+    if (state case SearchRunning(
       of: null,
       lastPly: null,
       stopping: false,
@@ -322,7 +323,7 @@ class SearchStatusLine extends StatelessWidget {
             'keep the tree',
         child: TextButton(
           style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
-          onPressed: fill.finishLevel,
+          onPressed: search.finishLevel,
           child: _oneLine('Finish depth ${depth < 1 ? 1 : depth}'),
         ),
       );
@@ -351,7 +352,7 @@ class SearchStatusLine extends StatelessWidget {
         );
       }
     }
-    if (state is FillIdle && problem == null) {
+    if (state is SearchIdle && problem == null) {
       if (_back case final back?) {
         return Tooltip(
           message: 'Go to where the last search started',
@@ -367,7 +368,7 @@ class SearchStatusLine extends StatelessWidget {
   }
 
   /// What went wrong keeping what the run pointed out.
-  String _findsWords() => switch (fill.finds?.recorded) {
+  String _findsWords() => switch (search.finds?.recorded) {
     FindsUnsaved() => ' · search positions not saved',
     _ => '',
   };
@@ -375,20 +376,21 @@ class SearchStatusLine extends StatelessWidget {
   /// The last run and what it pointed out, once kept, while its results are
   /// the board's: on what was searched, or on a line of it another board
   /// shows.
-  ({FillFound from, FindsKept finds})? get _outcome {
-    final from = fill.found;
-    final finds = fill.finds?.recorded;
-    if (from == null || finds is! FindsKept || fill.state is! FillDone) {
+  ({SearchFound from, FindsKept finds})? get _outcome {
+    final from = search.found;
+    final finds = search.finds?.recorded;
+    if (from == null || finds is! FindsKept || search.state is! SearchDone) {
       return null;
     }
-    return !fill.isElsewhere || fill.nodeAtBoard(request: from.request) != null
+    return !search.isElsewhere ||
+            search.nodeAtBoard(request: from.request) != null
         ? (from: from, finds: finds)
         : null;
   }
 
   /// Whether [trap] is one in [from]'s own results, which its table marks:
   /// deeper or older searches found others on the same lines.
-  static bool _holds(FillFound from, KeptFind trap) {
+  static bool _holds(SearchFound from, KeptFind trap) {
     if (trap.side != from.side) return false;
     final KeptFind(:rootFen, find: Find(:sans, :keyPly)) = trap;
     final node = from.at(rootFen, sans.take(keyPly).toList());
@@ -396,8 +398,8 @@ class SearchStatusLine extends StatelessWidget {
         trapRepliesAt(node).any((reply) => reply.$1.move.san == sans[keyPly]);
   }
 
-  void _nextTrap(FillFound from) {
-    final trap = fill.finds?.nextTrap((kept) => _holds(from, kept));
+  void _nextTrap(SearchFound from) {
+    final trap = search.finds?.nextTrap((kept) => _holds(from, kept));
     // Every one of them taken off the list since: the list says so.
     trap == null ? onShowPositions?.call() : onOpenTrap?.call(trap);
   }
@@ -406,7 +408,7 @@ class SearchStatusLine extends StatelessWidget {
 /// What a search was made with, for the hover over its outcome.
 ///
 /// Example: `Compared the best 4 moves against Maia 2200.`
-String searchPlan(FillRequest request) {
+String searchPlan(SearchRequest request) {
   if (request.method == SearchMethod.mainline) {
     return 'Played ChessDB\'s best moves against the replies masters play.';
   }

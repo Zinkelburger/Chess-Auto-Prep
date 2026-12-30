@@ -11,6 +11,7 @@ import '../../chess/generation/search.dart';
 import '../../chess/generation/search_config.dart';
 import '../../chess/generation/search_node.dart';
 import '../../chess/generation/search_result.dart';
+import '../../chess/generation/search_seed.dart';
 import '../../chess/pgn/chapter.dart' show Chapter;
 import '../../chess/pgn/game_tree.dart' show GameTree;
 import '../../chess/pgn/tree_edit.dart' show positionOf;
@@ -24,10 +25,10 @@ import '../document/document_session.dart';
 import '../document/generated_draft.dart';
 import '../explorer/opening_names.dart';
 import '../latest.dart';
-import 'fill_lines.dart';
-import 'fill_states.dart';
 import 'finds.dart';
+import 'search_drafts.dart';
 import 'search_opponents.dart';
+import 'search_states.dart';
 import 'search_tree_saver.dart';
 import 'search_trees.dart';
 
@@ -46,8 +47,8 @@ import 'search_trees.dart';
 /// On a repertoire chapter the values can then be turned into lines: a
 /// draft chapter written through the store as a new file beside it. The
 /// chapter itself is never touched.
-final class FillGaps extends ChangeNotifier {
-  FillGaps({
+final class BoardSearch extends ChangeNotifier {
+  BoardSearch({
     required this._session,
     required this._jobs,
     required store.PgnDocumentStore documents,
@@ -68,7 +69,7 @@ final class FillGaps extends ChangeNotifier {
   final DocumentSession _session;
   final EngineJobs _jobs;
   final store.PgnDocumentStore _store;
-  final FillToolsFactory _tools;
+  final SearchToolsFactory _tools;
   final TreeKeeper? _keepTree;
   final TreeLoader? _loadTree;
   final DateTime Function() _clock;
@@ -84,10 +85,10 @@ final class FillGaps extends ChangeNotifier {
   /// Names a draft's lines after their openings; unnamed without it.
   final OpeningNames? openings;
 
-  FillState _state = const FillIdle();
+  SearchState _state = const SearchIdle();
   late final _trees = SearchTrees(session: _session, load: _loadTree);
   LinesState? _lines;
-  late final _drafts = FillLines(
+  late final _drafts = SearchDrafts(
     owner: this,
     jobs: _jobs,
     store: _store,
@@ -123,18 +124,18 @@ final class FillGaps extends ChangeNotifier {
 
   /// The run under way, from its start until its tools are handed back and
   /// what it found is saved; null between runs. It searches while the
-  /// [state] is [FillRunning]; after that it only saves and lets go.
+  /// [state] is [SearchRunning]; after that it only saves and lets go.
   _Run? _underway;
   bool _disposed = false;
 
-  FillState get state => _state;
+  SearchState get state => _state;
 
   /// Whether the run under way was asked to stop, either kind, or the
   /// owner has gone.
   bool get _stopping =>
       _disposed ||
       switch (_state) {
-        FillRunning(:final stopping) => stopping,
+        SearchRunning(:final stopping) => stopping,
         _ => false,
       };
 
@@ -143,18 +144,18 @@ final class FillGaps extends ChangeNotifier {
   bool get _discarded =>
       _disposed ||
       switch (_state) {
-        FillRunning(:final cancelling) => cancelling,
+        SearchRunning(:final cancelling) => cancelling,
         _ => false,
       };
 
   /// The tree of the last run, as far as it has got: filled in while the
   /// run goes and kept until the next one starts.
-  FillFound? get found => _trees.found;
+  SearchFound? get found => _trees.found;
 
   /// What became of turning the last run into lines, once asked.
   LinesState? get lines => _lines;
 
-  bool get running => _state is FillRunning;
+  bool get running => _state is SearchRunning;
 
   final _engineDepths = <String, int>{};
 
@@ -186,12 +187,12 @@ final class FillGaps extends ChangeNotifier {
 
   /// The board's position in the newest tree searched for [side], the
   /// bottom of the board unless another is asked for.
-  SearchNode? nodeAtBoard({FillRequest? request, Side? side}) =>
+  SearchNode? nodeAtBoard({SearchRequest? request, Side? side}) =>
       _trees.nodeAtBoard(request: request, side: side);
 
   /// Whether a search that covers the board has done all [request] asks
   /// there, so going on would add nothing.
-  bool doneAtBoard(FillRequest request) => _trees.doneAtBoard(request);
+  bool doneAtBoard(SearchRequest request) => _trees.doneAtBoard(request);
 
   /// A running search stays where it was started while the board moves
   /// within its document; it stops, keeping what it has, when the document
@@ -225,7 +226,7 @@ final class FillGaps extends ChangeNotifier {
   /// is a chapter to draft them beside ([_draftsBeside]).
   bool get canMakeLines =>
       !_disposed &&
-      _state is FillDone &&
+      _state is SearchDone &&
       _draftsBeside != null &&
       _lines is! LinesWriting &&
       _lines is! LinesWritten &&
@@ -291,7 +292,7 @@ final class FillGaps extends ChangeNotifier {
   /// Starts a run, or answers why it did not: the one sentence the screen
   /// shows. Null when it started.
   Future<String?> start(
-    FillRequest request, {
+    SearchRequest request, {
     SearchNode? seed,
     SearchNode? mirrorSeed,
   }) async {
@@ -325,14 +326,14 @@ final class FillGaps extends ChangeNotifier {
     _underway = _Run();
     _trees.found = seed == null
         ? null
-        : FillFound(target: target, request: request, tree: seed);
+        : SearchFound(target: target, request: request, tree: seed);
     _trees.mirror = mirror == null || mirrorSeed == null
         ? null
-        : FillFound(target: mirror, request: request, tree: mirrorSeed);
+        : SearchFound(target: mirror, request: request, tree: mirrorSeed);
     _lines = null;
     _drafts.forget();
     _set(
-      FillRunning(
+      SearchRunning(
         nodes: _held(seed, request) ?? 1,
         depth: _reached(seed, request),
         of: request.linePlies,
@@ -344,7 +345,9 @@ final class FillGaps extends ChangeNotifier {
     } on Object catch (error) {
       log.w('search ${target.label}', error);
       _set(
-        const FillFailed('The search could not finish. Try starting it again.'),
+        const SearchFailed(
+          'The search could not finish. Try starting it again.',
+        ),
       );
     } finally {
       await _finishRun();
@@ -355,7 +358,7 @@ final class FillGaps extends ChangeNotifier {
   /// How deep a search that goes on from [seed] already is, no deeper than
   /// it is asked to go. A mainline book may go on from its first moves,
   /// however long its lines are, and says where once it has looked.
-  static int _reached(SearchNode? seed, FillRequest request) {
+  static int _reached(SearchNode? seed, SearchRequest request) {
     if (request.method == SearchMethod.mainline) return 0;
     final plies = seed == null ? 0 : pliesIn(seed);
     final asked = _within(request);
@@ -363,11 +366,11 @@ final class FillGaps extends ChangeNotifier {
   }
 
   /// How many of [seed]'s positions a search for [request] keeps.
-  static int? _held(SearchNode? seed, FillRequest request) =>
+  static int? _held(SearchNode? seed, SearchRequest request) =>
       seed == null ? null : nodesIn(seed, plies: _within(request));
 
   /// The half-moves [request] goes no deeper than.
-  static int? _within(FillRequest request) => request.linePlies;
+  static int? _within(SearchRequest request) => request.linePlies;
 
   /// Why a search cannot start now, whatever is on the board; null when
   /// nothing stands in its way.
@@ -385,12 +388,12 @@ final class FillGaps extends ChangeNotifier {
   /// The line on the board as a search's target, with its chapter when the
   /// search may draft lines into it: a repertoire the user may write, for
   /// the side it is played from.
-  FillTarget _boardTarget(Chapter chapter, GameTree tree) {
+  SearchTarget _boardTarget(Chapter chapter, GameTree tree) {
     final side = _session.orientation;
     final source = _session.source;
     final repertoire =
         source != null && chapter.game == null && chapter.side == side;
-    return FillTarget(
+    return SearchTarget(
       rootFen: tree.rootFen,
       cursor: _session.cursor.value,
       sans: [for (final move in tree.lineTo(_session.cursor.value)) move.san],
@@ -408,7 +411,7 @@ final class FillGaps extends ChangeNotifier {
   /// after restart: values of different settings are never mixed. With
   /// [orAfresh], the Expectimax button, a board with nothing to continue is
   /// searched from nothing.
-  Future<String?> resume(FillRequest request, {bool orAfresh = false}) async {
+  Future<String?> resume(SearchRequest request, {bool orAfresh = false}) async {
     if (!canStart) return 'Finish the current search or save first.';
     final ticket = _starts.begin();
     final board = _boardNow;
@@ -427,18 +430,23 @@ final class FillGaps extends ChangeNotifier {
         ? await _trees.seedFor(request, side.opposite, target)
         : null;
     if (moved()) return changed();
-    final mirrorSeed = mirror is SearchNode ? mirror : null;
-    if (seed is SearchNode) {
-      return start(request, seed: seed, mirrorSeed: mirrorSeed);
+    final mirrorSeed = switch (mirror) {
+      SeedFound(:final tree) => tree,
+      NoSeed() || null => null,
+    };
+    switch (seed) {
+      case SeedFound(:final tree):
+        return start(request, seed: tree, mirrorSeed: mirrorSeed);
+      case NoSeed(:final reason):
+        if (!orAfresh) return reason;
+        log.i('search afresh: $reason');
+        return start(request, mirrorSeed: mirrorSeed);
     }
-    if (!orAfresh) return seed as String;
-    log.i('search afresh: $seed');
-    return start(request, mirrorSeed: mirrorSeed);
   }
 
   Future<void> _run(
-    FillRequest request,
-    FillTarget target,
+    SearchRequest request,
+    SearchTarget target,
     Position root,
     SearchNode? seed,
     SearchNode? mirrorSeed,
@@ -450,7 +458,7 @@ final class FillGaps extends ChangeNotifier {
     // Asked for, the other side is searched beside this one, on the same
     // engine, and stops with it unless this one ran its whole depth.
     SearchResult? ended;
-    final mirroring = tools is! FillReady || !request.mirrored
+    final mirroring = tools is! SearchToolsReady || !request.mirrored
         ? null
         : _buildMirror(
             tools,
@@ -467,7 +475,7 @@ final class FillGaps extends ChangeNotifier {
     if (_disposed) return;
     if (_discarded) {
       _trees.found = _trees.mirror = null;
-      _set(const FillIdle());
+      _set(const SearchIdle());
       return;
     }
     final (tree, stoppedBy, why) = _treeOf(
@@ -490,12 +498,14 @@ final class FillGaps extends ChangeNotifier {
     } else {
       _show(target.mirror, request, other, mirror: true);
     }
-    final reached = _state is FillRunning ? (_state as FillRunning).depth : 0;
+    final reached = _state is SearchRunning
+        ? (_state as SearchRunning).depth
+        : 0;
     if (why != null) log.w('search ${target.label}', why);
     log.i(
       'search ${target.label}: ${nodesIn(tree)} positions${_askedOf(tools)}',
     );
-    final done = FillDone(
+    final done = SearchDone(
       nodes: nodesIn(tree),
       depth: result is SearchComplete ? request.linePlies ?? reached : reached,
       complete: result is SearchComplete,
@@ -516,21 +526,21 @@ final class FillGaps extends ChangeNotifier {
   /// not failed.
   void _endEmpty(
     SearchResult result,
-    FillRequest request,
-    FillTarget target,
+    SearchRequest request,
+    SearchTarget target,
     String why,
   ) {
     if (_stopping) {
-      _set(const FillIdle());
+      _set(const SearchIdle());
       return;
     }
     log.w('search ${target.label}', why);
-    _set(FillFailed(_notBegun(result, request.method)));
+    _set(SearchFailed(_notBegun(result, request.method)));
   }
 
   /// What a mainline book cost in questions, for the log; nothing to say of
   /// a search.
-  static String _askedOf(FillToolsResult tools) => switch (tools) {
+  static String _askedOf(SearchTools tools) => switch (tools) {
     BookReady(:final chessDb, :final engine) =>
       ', ${chessDb.requests} questions to ChessDB, ${engine.asked} to Stockfish',
     _ => '',
@@ -538,17 +548,17 @@ final class FillGaps extends ChangeNotifier {
 
   /// The run's engine or book, kept to be released; null when there is
   /// none, or the run was given up while it started.
-  Future<FillToolsResult?> _toolsFor(
-    FillRequest request,
-    FillTarget target,
+  Future<SearchTools?> _toolsFor(
+    SearchRequest request,
+    SearchTarget target,
   ) async {
     final tools = await _tools(request);
     final Future<void> Function() release;
     switch (tools) {
-      case FillUnavailable(:final reason):
+      case SearchToolsUnavailable(:final reason):
         if (!_disposed) _failed('search ${target.label}', reason);
         return null;
-      case FillReady(release: final done):
+      case SearchToolsReady(release: final done):
         release = done;
       case BookReady(:final engine):
         release = tools.release;
@@ -560,7 +570,7 @@ final class FillGaps extends ChangeNotifier {
     _underway!.release = release;
     if (_discarded) {
       await _released();
-      _set(const FillIdle());
+      _set(const SearchIdle());
       return null;
     }
     return tools;
@@ -569,9 +579,9 @@ final class FillGaps extends ChangeNotifier {
   /// The same search for the other side, or null when it could not be made:
   /// its values are an extra, so its failure is logged and never the run's.
   Future<(SearchConfig, SearchResult)?> _buildMirror(
-    FillReady tools,
-    FillRequest request,
-    FillTarget target,
+    SearchToolsReady tools,
+    SearchRequest request,
+    SearchTarget target,
     Position root,
     SearchNode? seed, {
     required CancelSignal stopped,
@@ -584,7 +594,7 @@ final class FillGaps extends ChangeNotifier {
         root,
         seed,
         mirror: true,
-        stopped: () => _stopping || _state is! FillRunning || stopped(),
+        stopped: () => _stopping || _state is! SearchRunning || stopped(),
       );
     } on Object catch (error) {
       log.w('search ${target.label} for ${target.side.name}', error);
@@ -595,16 +605,16 @@ final class FillGaps extends ChangeNotifier {
   /// The tree [tools] build from [root], or from [seed]: the expectimax
   /// search, or the mainline book; and the settings it is saved under.
   Future<(SearchConfig, SearchResult)> _build(
-    FillToolsResult tools,
-    FillRequest request,
-    FillTarget target,
+    SearchTools tools,
+    SearchRequest request,
+    SearchTarget target,
     Position root,
     SearchNode? seed, {
     bool mirror = false,
     CancelSignal? stopped,
   }) async {
     int? lastPly() => switch (_state) {
-      FillRunning(:final lastPly) => lastPly,
+      SearchRunning(:final lastPly) => lastPly,
       _ => null,
     };
     if (tools case BookReady(:final chessDb)) {
@@ -640,7 +650,7 @@ final class FillGaps extends ChangeNotifier {
         ),
       );
     }
-    final engine = tools as FillReady;
+    final engine = tools as SearchToolsReady;
     final config = request.expectimaxFor(
       target.side,
       seeded: _held(seed, request) ?? 0,
@@ -674,12 +684,12 @@ final class FillGaps extends ChangeNotifier {
   /// Shows the run as done at once, then keeps its tree beside the chapter
   /// and its positions in the Positions list in the background.
   Future<void> _publish(
-    FillTarget target,
-    FillRequest request,
+    SearchTarget target,
+    SearchRequest request,
     SearchNode tree,
     SearchConfig config,
     SearchResult result,
-    FillDone done,
+    SearchDone done,
     List<(SearchNode, SearchConfig, bool)> mirrors,
   ) async {
     _set(done);
@@ -713,14 +723,14 @@ final class FillGaps extends ChangeNotifier {
   }
 
   void _show(
-    FillTarget target,
-    FillRequest request,
+    SearchTarget target,
+    SearchRequest request,
     SearchNode tree, {
     bool mirror = false,
     bool complete = false,
   }) {
     if (_discarded) return;
-    final found = FillFound(
+    final found = SearchFound(
       target: target,
       request: request,
       tree: tree,
@@ -800,10 +810,6 @@ final class FillGaps extends ChangeNotifier {
     _pending.watch(this, work);
     final (result, lines) = await work;
     if (_disposed) return;
-    if (!identical(_trees.found, found)) {
-      log.i('lines from ${source.path}: written for a search since replaced');
-      return;
-    }
     switch (result) {
       case DraftWritten(:final ref):
         log.i('lines from ${source.path}: $lines in ${ref.path}');
@@ -820,7 +826,7 @@ final class FillGaps extends ChangeNotifier {
   /// waited for.
   void cancel() {
     _starts.cancel();
-    if (_state case final FillRunning running) {
+    if (_state case final SearchRunning running) {
       _set(running.copyWith(cancelling: true));
       _releaseSoon();
     }
@@ -831,7 +837,7 @@ final class FillGaps extends ChangeNotifier {
   /// to the depth it reached. Nothing to do once a stop is asked for.
   void finish() {
     _starts.cancel();
-    if (_state case final FillRunning running when !running.stopping) {
+    if (_state case final SearchRunning running when !running.stopping) {
       _set(running.copyWith(finishing: true));
       if (_underway?.interrupt case final interrupt?) unawaited(interrupt());
     }
@@ -842,7 +848,7 @@ final class FillGaps extends ChangeNotifier {
   /// it changes nothing: the level it named is the one it stops after.
   void finishLevel() {
     _starts.cancel();
-    if (_state case final FillRunning running
+    if (_state case final SearchRunning running
         when !running.stopping && running.lastPly == null) {
       // Before the first expansion is done there is no level to finish but
       // the first.
@@ -870,12 +876,11 @@ final class FillGaps extends ChangeNotifier {
     } on Object catch (error) {
       log.w('release search tools', error);
       _set(
-        const FillFailed(
+        const SearchFailed(
           'The search tools could not close cleanly. Try starting the search again.',
         ),
       );
     } finally {
-      _underway?.ended.complete();
       _underway = null;
       _jobs.release(this);
       if (!_disposed) notifyListeners();
@@ -883,29 +888,29 @@ final class FillGaps extends ChangeNotifier {
   }
 
   void _progress(SearchProgress progress) {
-    if (_state case final FillRunning running) {
+    if (_state case final SearchRunning running) {
       _set(running.copyWith(nodes: progress.nodes, depth: progress.depth));
     }
   }
 
   void _thinking(bool thinking) {
-    if (_state case final FillRunning running) {
+    if (_state case final SearchRunning running) {
       _set(running.copyWith(thinking: thinking));
     }
   }
 
   void _levelProgress(int done, int of) {
-    if (_state case final FillRunning running when of > 0) {
+    if (_state case final SearchRunning running when of > 0) {
       _set(running.copyWith(levelShare: done / of));
     }
   }
 
   void _failed(String action, String reason) {
     log.w(action, reason);
-    _set(FillFailed(reason));
+    _set(SearchFailed(reason));
   }
 
-  void _set(FillState state) {
+  void _set(SearchState state) {
     if (_disposed) return;
     _state = state;
     notifyListeners();
@@ -931,10 +936,6 @@ final class FillGaps extends ChangeNotifier {
 /// One run, from its start until its tools are handed back and what it
 /// found is saved.
 final class _Run {
-  /// Completes when the run is over: what a search following the board
-  /// waits for before it starts again.
-  final ended = Completer<void>();
-
   /// Hands the run's engine or book back; null until the tools have
   /// started.
   Future<void> Function()? release;

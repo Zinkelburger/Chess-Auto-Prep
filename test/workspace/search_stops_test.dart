@@ -7,9 +7,9 @@ import 'package:chess_auto_prep/engines/engine_supervisor.dart';
 import 'package:chess_auto_prep/storage/finds_store.dart';
 import 'package:chess_auto_prep/workspace/analysis/engine_analysis.dart';
 import 'package:chess_auto_prep/workspace/analysis/engine_jobs.dart';
-import 'package:chess_auto_prep/workspace/search/fill_gaps.dart';
-import 'package:chess_auto_prep/workspace/search/fill_states.dart';
+import 'package:chess_auto_prep/workspace/search/board_search.dart';
 import 'package:chess_auto_prep/workspace/search/finds.dart';
+import 'package:chess_auto_prep/workspace/search/search_states.dart';
 import 'package:dartchess/dartchess.dart' show Position;
 import 'package:flutter_test/flutter_test.dart';
 
@@ -41,7 +41,7 @@ void main() {
   late List<String> trees;
   late Finds finds;
 
-  const request = FillRequest(elo: 2200, depthPlies: 3);
+  const request = SearchRequest(elo: 2200, depthPlies: 3);
   final root = positionOf(kingAndPawn);
 
   /// White's e4 scored a pawn better than anything else, so the search
@@ -70,16 +70,16 @@ void main() {
     fixture.dispose();
   });
 
-  Future<FillGaps> run(
+  Future<BoardSearch> run(
     PositionEvaluator evaluator, {
     OpponentPolicy policy = const ScriptedPolicy({'e8d8': 1}),
-    FillRequest asked = request,
+    SearchRequest asked = request,
   }) async {
-    final fill = FillGaps(
+    final search = BoardSearch(
       session: fixture.session,
       jobs: EngineJobs(analysis),
       documents: fixture.store,
-      tools: (_) async => FillReady(
+      tools: (_) async => SearchToolsReady(
         evaluator: evaluator,
         policy: policy,
         release: () async => releases++,
@@ -88,58 +88,58 @@ void main() {
       finds: finds,
       clock: () => DateTime(2026, 9, 22, 12),
     );
-    addTearDown(fill.dispose);
-    await fill.start(asked);
-    return fill;
+    addTearDown(search.dispose);
+    await search.start(asked);
+    return search;
   }
 
-  void expectKept(FillGaps fill, String reason) {
-    final done = fill.state as FillDone;
+  void expectKept(BoardSearch search, String reason) {
+    final done = search.state as SearchDone;
     expect(done.complete, isFalse);
     expect(done.nodes, greaterThan(1));
     expect(done.stoppedBy, contains(reason));
     expect((jsonDecode(trees.single) as Map)['build_complete'], isFalse);
     expect(finds.recorded, isA<FindsKept>());
-    expect(fill.found!.tree, isA<OurNode>());
-    expect(fill.canMakeLines, isTrue);
+    expect(search.found!.tree, isA<OurNode>());
+    expect(search.canMakeLines, isTrue);
     expect(releases, 1);
   }
 
   test('a model that cannot answer stops the run with the reason and keeps '
       'what it had', () async {
-    final fill = await run(ScriptedEvaluator(), policy: const AbsentPolicy());
-    expectKept(fill, 'opponent model');
+    final search = await run(ScriptedEvaluator(), policy: const AbsentPolicy());
+    expectKept(search, 'opponent model');
   });
 
   test('a model that fails deeper down keeps the tree above it', () async {
-    final fill = await run(
+    final search = await run(
       ScriptedEvaluator(scores: e4Best),
       policy: const _FirstMovePolicy(),
-      asked: const FillRequest(elo: 2200, depthPlies: 5),
+      asked: const SearchRequest(elo: 2200, depthPlies: 5),
     );
-    expectKept(fill, 'opponent model');
+    expectKept(search, 'opponent model');
     expect(
-      fill.found!.at(const Fen(kingAndPawn), const ['e4', 'Kd8']),
+      search.found!.at(const Fen(kingAndPawn), const ['e4', 'Kd8']),
       isA<OurNode>(),
     );
   });
 
   test('an engine that gives up mid-run stops it with the reason and keeps '
       'what it had', () async {
-    final fill = await run(
+    final search = await run(
       ScriptedEvaluator(
         scores: e4Best,
         failAt: afterUci(afterUci(root, 'e2e4'), 'e8d8').fen,
       ),
     );
-    expectKept(fill, 'could not score');
+    expectKept(search, 'could not score');
   });
 
   test('an engine that cannot score the board fails the run', () async {
-    final fill = await run(ScriptedEvaluator(failAt: root.fen));
+    final search = await run(ScriptedEvaluator(failAt: root.fen));
     expect(
-      fill.state,
-      isA<FillFailed>().having(
+      search.state,
+      isA<SearchFailed>().having(
         (f) => f.reason,
         'reason',
         contains('could not score'),
@@ -147,7 +147,7 @@ void main() {
     );
     expect(trees, isEmpty);
     expect(finds.recorded, isNull);
-    expect(fill.canMakeLines, isFalse);
+    expect(search.canMakeLines, isFalse);
   });
 }
 

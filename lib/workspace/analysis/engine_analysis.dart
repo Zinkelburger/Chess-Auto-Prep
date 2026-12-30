@@ -119,7 +119,7 @@ final class EngineAnalysis extends ChangeNotifier {
 
   /// Asks for [lines] from now on: the search under way is started again
   /// with the new count, so the pane never shows rows a search will not
-  /// fill.
+  /// have.
   void setLines(int lines) {
     if (lines == _multiPv) return;
     _multiPv = lines;
@@ -188,7 +188,7 @@ final class EngineAnalysis extends ChangeNotifier {
   };
 
   /// Who is keeping the analysis off the board, and why, oldest first. One
-  /// entry per holder, so a fill that ends during a training sitting does
+  /// entry per holder, so a search that ends during a training sitting does
   /// not bring back the lines the sitting hides.
   final _pauses = Map<Object, String>.identity();
 

@@ -12,13 +12,13 @@ import '../../ui/theme.dart';
 import '../board/line_preview.dart';
 import '../board/move_hover.dart';
 import '../document/document_session.dart';
-import 'fill_gaps.dart';
-import 'fill_states.dart';
+import 'board_search.dart';
 import 'search_line.dart';
 import 'search_results.dart';
 import 'search_run_bar.dart';
 import 'search_sentence.dart';
 import 'search_settings.dart';
+import 'search_states.dart';
 import 'search_status.dart';
 
 /// The Expectimax panel: the expectimax search from the
@@ -51,7 +51,7 @@ import 'search_status.dart';
 class SearchPane extends StatefulWidget {
   const SearchPane({
     super.key,
-    required this.fill,
+    required this.search,
     required this.session,
     required this.settings,
     this.onOpenChapter,
@@ -62,7 +62,7 @@ class SearchPane extends StatefulWidget {
     this.onTogglePositions,
   });
 
-  final FillGaps fill;
+  final BoardSearch search;
   final DocumentSession session;
 
   /// Where the search's settings are kept: the bar, the gear and
@@ -111,10 +111,10 @@ class _SearchPaneState extends State<SearchPane>
   String? _refusal;
 
   /// The run and the position the rows are for.
-  (FillTarget?, Fen)? _rowsFor;
+  (SearchTarget?, Fen)? _rowsFor;
 
-  (FillTarget?, Fen) get _rowsNow =>
-      (widget.fill.found?.target, widget.session.cursor.fen);
+  (SearchTarget?, Fen) get _rowsNow =>
+      (widget.search.found?.target, widget.session.cursor.fen);
 
   @override
   void initState() {
@@ -126,7 +126,7 @@ class _SearchPaneState extends State<SearchPane>
   /// runs once more then; it compares, so that costs nothing.
   @override
   Listenable listenableOf(SearchPane widget) =>
-      Listenable.merge([widget.fill, widget.session.anyChange]);
+      Listenable.merge([widget.search, widget.session.anyChange]);
 
   /// A row that goes takes the pointer's exit with it, so what it showed
   /// goes with the rows: at another position, or when another run starts.
@@ -145,7 +145,7 @@ class _SearchPaneState extends State<SearchPane>
     super.dispose();
   }
 
-  FillRequest get _request => FillRequest.of(widget.settings.value);
+  SearchRequest get _request => SearchRequest.of(widget.settings.value);
 
   void _problem(String? invalid) {
     if (!mounted || invalid == _invalid) return;
@@ -175,7 +175,7 @@ class _SearchPaneState extends State<SearchPane>
       _refusal = null;
       _settingsOpen = false;
     });
-    final refusal = await widget.fill.resume(_request, orAfresh: true);
+    final refusal = await widget.search.resume(_request, orAfresh: true);
     if (!mounted || refusal == null) return;
     setState(() => _refusal = refusal);
   }
@@ -199,10 +199,10 @@ class _SearchPaneState extends State<SearchPane>
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([
-      widget.fill,
+      widget.search,
       widget.session.anyChange,
       widget.settings,
-      ?widget.fill.finds,
+      ?widget.search.finds,
     ]),
     builder: (context, _) => LinePreviewOverlay(
       preview: _hover.preview,
@@ -212,7 +212,7 @@ class _SearchPaneState extends State<SearchPane>
           child: SizedBox(
             height: math.max(
               size.maxHeight,
-              widget.fill.treeSaveProblem == null
+              widget.search.treeSaveProblem == null
                   ? searchPaneMinHeight
                   : searchRecoveryMinHeight,
             ),
@@ -226,7 +226,7 @@ class _SearchPaneState extends State<SearchPane>
   /// The bar, the status line, the results or what the next search will be,
   /// and under them whatever a failed save or a finished run offers.
   Widget _panel() {
-    final hasResults = SearchResults.shows(widget.fill, widget.session);
+    final hasResults = SearchResults.shows(widget.search, widget.session);
     final results = hasResults && !_settingsOpen;
     // What was typed in a box went with it, as when the wheel steps the
     // board on to results: it must not hold the button.
@@ -235,7 +235,7 @@ class _SearchPaneState extends State<SearchPane>
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SearchRunBar(
-          fill: widget.fill,
+          search: widget.search,
           settings: widget.settings,
           settingsOpen: _settingsOpen,
           onToggleSettings: _toggleSettings,
@@ -245,7 +245,7 @@ class _SearchPaneState extends State<SearchPane>
           onShowPositions: widget.onTogglePositions ?? widget.onShowPositions,
         ),
         SearchStatusLine(
-          fill: widget.fill,
+          search: widget.search,
           session: widget.session,
           settings: widget.settings,
           problem: _invalid ?? _refusal,
@@ -261,7 +261,7 @@ class _SearchPaneState extends State<SearchPane>
   }
 
   Widget _results() => SearchResults(
-    fill: widget.fill,
+    search: widget.search,
     session: widget.session,
     book: _book,
     onHover: (steps, anchor) =>
@@ -275,7 +275,7 @@ class _SearchPaneState extends State<SearchPane>
   Widget _settings() => ListView(
     padding: const EdgeInsets.symmetric(horizontal: Space.m),
     children: [
-      if (widget.fill.running)
+      if (widget.search.running)
         Text(
           'Pause the search to change these.',
           style: Theme.of(context).textTheme.bodySmall,
@@ -283,7 +283,7 @@ class _SearchPaneState extends State<SearchPane>
       SearchSentence(
         settings: widget.settings,
         session: widget.session,
-        locked: widget.fill.running,
+        locked: widget.search.running,
         onProblem: _problem,
       ),
       if (_settingsOpen) ...[
@@ -292,7 +292,7 @@ class _SearchPaneState extends State<SearchPane>
         const SizedBox(height: Space.s),
         SearchSettingsRows(
           settings: widget.settings,
-          locked: widget.fill.running,
+          locked: widget.search.running,
           onProblem: _problem,
         ),
         const SizedBox(height: Space.m),
@@ -301,19 +301,19 @@ class _SearchPaneState extends State<SearchPane>
   );
 
   List<Widget> _foot() => [
-    if (widget.fill.treeSaveProblem case final problem?) _treeSave(problem),
+    if (widget.search.treeSaveProblem case final problem?) _treeSave(problem),
     if (widget.draftOffer?.call() case final offer?)
-      SearchLinesRow(fill: widget.fill, offer: offer)
-    else if (!widget.fill.isElsewhere &&
-        SearchLinesRow.shows(widget.fill, savesBoard: _saveBoard != null))
+      SearchLinesRow(search: widget.search, offer: offer)
+    else if (!widget.search.isElsewhere &&
+        SearchLinesRow.shows(widget.search, savesBoard: _saveBoard != null))
       SearchLinesRow(
-        fill: widget.fill,
+        search: widget.search,
         onOpenChapter: widget.onOpenChapter,
         onSaveBoard: _saveBoard,
       ),
-    if (widget.fill.canDiscardDraft)
+    if (widget.search.canDiscardDraft)
       TextButton(
-        onPressed: widget.fill.discardDraftSave,
+        onPressed: widget.search.discardDraftSave,
         child: const Text('Discard draft save'),
       ),
   ];
@@ -329,11 +329,11 @@ class _SearchPaneState extends State<SearchPane>
           spacing: Space.s,
           children: [
             OutlinedButton(
-              onPressed: () => unawaited(widget.fill.retryTree()),
+              onPressed: () => unawaited(widget.search.retryTree()),
               child: const Text('Retry save'),
             ),
             TextButton(
-              onPressed: widget.fill.discardTreeSave,
+              onPressed: widget.search.discardTreeSave,
               child: const Text('Discard tree save'),
             ),
           ],

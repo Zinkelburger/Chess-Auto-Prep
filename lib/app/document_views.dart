@@ -64,7 +64,7 @@ abstract base class DocumentModeView extends ModeView {
     workspace.saver,
     workspace.analysis,
     workspace.gaps,
-    workspace.fill,
+    workspace.search,
   ]);
 
   /// What the mode's list makes or brings in, as its buttons do: first in

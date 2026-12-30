@@ -190,9 +190,9 @@ comes back to the level it was left on, and Back and Forward keep the id.
   selected derived data.
 - Generation owns search trees and draft publication; Replies/gaps and Audit
   use the current workspace and chapter revision. A practical search from the
-  board (`workspace/search/fill_gaps.dart`) builds the board's side's tree,
+  board (`workspace/search/board_search.dart`) builds the board's side's tree,
   with the chapter's own moves as pins (`chapterPins`), and, when asked, the
-  other side's beside it; `FillGaps.nodeAtBoard(side:)` reads either, and
+  other side's beside it; `BoardSearch.nodeAtBoard(side:)` reads either, and
   `workspace/search/search_table.dart` turns them into the Expectimax table's
   value and Engine columns, each row with the traps below it
   (`chess/generation/trap_scent.dart`, kept by subtree); over the table
@@ -206,7 +206,7 @@ comes back to the level it was left on, and Back and Forward keep the id.
   invalidates earlier pending starts, including an away-and-back navigation.
   Exact-root results take precedence while preserving newest-first order. Engine depths and continuation lines share the same source/depth scope.
   Turning a finished run into a draft chapter, and retrying that draft's save,
-  is `workspace/search/fill_lines.dart`'s.
+  is `workspace/search/search_drafts.dart`'s.
 - `workspace/explorer/index_build.dart` owns each opening-index build. Incremental work
   and isolate messages use the same guarded completion: success, failure and
   cancellation close the timer, receive port and worker. Progress-consumer failures
@@ -336,7 +336,7 @@ comes back to the level it was left on, and Back and Forward keep the id.
   one that is gone or does not start gives way to Stockfish with a
   `Started.notice` the status ends with. A long job's engine
   (`AppEnvironment.startJobEngine`) leaves the board's the cores
-  `Settings.boardCoresBesideJob` gives it. Fills, reviews and audits keep
+  `Settings.boardCoresBesideJob` gives it. Searches, reviews and audits keep
   Stockfish. Stockfish install failures give the player one plain sentence;
   the file, checksum or `tools/fetch_assets.py` hint goes to the log. The
   Expectimax tab's gear does the
@@ -344,7 +344,7 @@ comes back to the level it was left on, and Back and Forward keep the id.
   sentence over them (`search_sentence.dart`) and
   Settings ▸ Expectimax write `Settings.expectimax`
   (`chess/generation/expectimax_options.dart`), and every way of starting a
-  search reads `FillRequest.of(settings)`. `opponentFor` in
+  search reads `SearchRequest.of(settings)`. `opponentFor` in
   `workspace/search/search_opponents.dart` turns the request's reply source into the
   search's opponent: the request's opponent model (Maia or DSC,
   `Settings.opponentModel`), or a games database (Lichess explorer, local master

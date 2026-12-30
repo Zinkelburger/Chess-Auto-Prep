@@ -69,7 +69,7 @@ final class SearchConfig {
   /// The moves we have already decided on, by the position they are played
   /// from ([Fen.position], the four fields) to the moves in standard or
   /// dartchess UCI. At a pinned position only those moves are enumerated,
-  /// so a fill continues the chapter the user has rather than second-guessing
+  /// so a search continues the chapter the user has rather than second-guessing
   /// it; the loss window still ranks the pinned moves among themselves, and
   /// the shortlist never drops one. The first move of a shortlisted search
   /// is the exception: there the pins are searched beside the engine's

@@ -11,9 +11,9 @@ import 'package:chess_auto_prep/storage/settings_store.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:chess_auto_prep/workspace/analysis/engine_analysis.dart';
 import 'package:chess_auto_prep/workspace/analysis/engine_jobs.dart';
-import 'package:chess_auto_prep/workspace/search/fill_gaps.dart';
-import 'package:chess_auto_prep/workspace/search/fill_states.dart';
+import 'package:chess_auto_prep/workspace/search/board_search.dart';
 import 'package:chess_auto_prep/workspace/search/search_pane.dart';
+import 'package:chess_auto_prep/workspace/search/search_states.dart';
 import 'package:dartchess/dartchess.dart' show Position, Role, Side;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -60,7 +60,7 @@ void main() {
   late SessionFixture fixture;
   late EngineAnalysis analysis;
   late SettingsStore settings;
-  late FillGaps fill;
+  late BoardSearch search;
   late int asked;
   late int limit;
 
@@ -122,7 +122,7 @@ void main() {
     await fixture.session.showAnalysisBoard(
       analysisBoard(side: Side.white, root: const Fen(kingAndPawn)),
     );
-    fill = FillGaps(
+    search = BoardSearch(
       session: fixture.session,
       jobs: EngineJobs(analysis),
       documents: fixture.store,
@@ -147,7 +147,7 @@ void main() {
   });
 
   tearDown(() {
-    fill.dispose();
+    search.dispose();
     settings.dispose();
     analysis.dispose();
     fixture.dispose();
@@ -162,7 +162,7 @@ void main() {
               width: width,
               height: 480,
               child: SearchPane(
-                fill: fill,
+                search: search,
                 session: fixture.session,
                 settings: settings,
               ),
@@ -176,12 +176,12 @@ void main() {
   /// Presses [label] and waits for the run it starts to end.
   Future<void> run(WidgetTester tester, String label) async {
     await tester.runAsync(() async {
-      final paused = fill.running;
+      final paused = search.running;
       await tester.tap(button(label));
-      while (!paused && !fill.running) {
+      while (!paused && !search.running) {
         await Future<void>.delayed(Duration.zero);
       }
-      while (fill.running) {
+      while (search.running) {
         await Future<void>.delayed(Duration.zero);
       }
     });
@@ -196,19 +196,19 @@ void main() {
     String? running;
     onAsked = (asked) {
       if (asked != 20) return;
-      final state = fill.state as FillRunning;
+      final state = search.state as SearchRunning;
       running = '${state.depth} of ${state.of}';
-      fill.finish();
+      search.finish();
     };
     await run(tester, 'Build');
     expect(running, matches(r'^\d+ of 40$'));
-    expect((fill.state as FillDone).depth, greaterThan(2));
+    expect((search.state as SearchDone).depth, greaterThan(2));
     expect(find.textContaining('Paused at depth'), findsOneWidget);
     expect(button('Deeper'), findsNothing);
 
     onAsked = (_) {};
     await run(tester, 'Resume');
-    expect((fill.state as FillDone).complete, isTrue);
+    expect((search.state as SearchDone).complete, isTrue);
     expect(find.textContaining('Finished · '), findsOneWidget);
     expect(find.text('ChessDB'), findsOneWidget, reason: 'who scored it');
     expect(find.text('Engine'), findsNothing);
@@ -277,14 +277,14 @@ void main() {
     await fixture.session.showAnalysisBoard(analysisBoard(side: Side.white));
     await pump(tester);
     await run(tester, 'Build');
-    final line = _longest(fill.found!.tree);
+    final line = _longest(search.found!.tree);
     expect(line, hasLength(MainlineConfig.fullLinePlies));
     line.take(6).forEach(fixture.session.playMove);
     await tester.pumpAndSettle();
     await run(tester, 'Resume');
-    expect((fill.state as FillDone).complete, isTrue);
+    expect((search.state as SearchDone).complete, isTrue);
     // ChessDB knows every position here, so only its length ends a line.
-    final short = _endsBefore(MainlineConfig.fullLinePlies, fill.found!.tree);
+    final short = _endsBefore(MainlineConfig.fullLinePlies, search.found!.tree);
     expect(short, isEmpty);
   });
 
@@ -333,7 +333,7 @@ void main() {
     await tester.pump();
     expect(find.textContaining('asking Stockfish'), findsOneWidget);
     await run(tester, 'Pause');
-    expect(fill.running, isFalse);
+    expect(search.running, isFalse);
     expect(engine.quitCalled, isTrue);
     expect(find.textContaining('Stockfish'), findsNothing);
   });
@@ -353,7 +353,7 @@ void main() {
     await run(tester, 'Resume');
     expect(find.text('ChessDB stopped answering'), findsOneWidget);
     expect(find.byTooltip(RegExp('^Stopped · ')), findsOneWidget);
-    expect(fill.canMakeLines, isFalse, reason: 'no chapter to draft beside');
+    expect(search.canMakeLines, isFalse, reason: 'no chapter to draft beside');
     expect(button('Resume'), findsOneWidget);
   });
 

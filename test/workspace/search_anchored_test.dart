@@ -6,8 +6,8 @@ import 'package:chess_auto_prep/engines/engine_supervisor.dart';
 import 'package:chess_auto_prep/storage/generation_trees.dart';
 import 'package:chess_auto_prep/workspace/analysis/engine_analysis.dart';
 import 'package:chess_auto_prep/workspace/analysis/engine_jobs.dart';
-import 'package:chess_auto_prep/workspace/search/fill_gaps.dart';
-import 'package:chess_auto_prep/workspace/search/fill_states.dart';
+import 'package:chess_auto_prep/workspace/search/board_search.dart';
+import 'package:chess_auto_prep/workspace/search/search_states.dart';
 import 'package:dartchess/dartchess.dart' show Position;
 import 'package:flutter_test/flutter_test.dart';
 
@@ -68,7 +68,7 @@ void main() {
   /// Every run's engine, in the order the runs asked for one.
   late List<PositionEvaluator> engines;
 
-  const request = FillRequest(elo: 2200, depthPlies: 2);
+  const request = SearchRequest(elo: 2200, depthPlies: 2);
 
   setUp(() async {
     fixture = await openSession(chapter);
@@ -87,18 +87,18 @@ void main() {
     fixture.dispose();
   });
 
-  FillGaps fillWith(
+  BoardSearch searchWith(
     PositionEvaluator Function() engine, {
     TreeKeeper? keepTree,
-    FillToolsFactory? tools,
+    SearchToolsFactory? tools,
   }) {
-    final fill = FillGaps(
+    final search = BoardSearch(
       session: fixture.session,
       jobs: jobs,
       documents: fixture.store,
       tools:
           tools ??
-          (_) async => FillReady(
+          (_) async => SearchToolsReady(
             evaluator: (engines..add(engine())).last,
             policy: const ScriptedPolicy({'e8d8': 1}),
             release: () async => releases++,
@@ -106,8 +106,8 @@ void main() {
       keepTree: keepTree,
       clock: () => DateTime(2026, 10, 29, 12),
     );
-    addTearDown(fill.dispose);
-    return fill;
+    addTearDown(search.dispose);
+    return search;
   }
 
   Future<void> until(bool Function() done) async {
@@ -119,17 +119,17 @@ void main() {
   test('a finished search still saving its tree stays put while the board '
       'moves, and starts again only when asked', () async {
     final gate = Completer<void>();
-    final fill = fillWith(
+    final search = searchWith(
       ScriptedEvaluator.new,
       keepTree: (_, _, {required runId}) => gate.future,
     );
-    final run = fill.start(const FillRequest(elo: 2200, depthPlies: 1));
-    await until(() => fill.state is FillDone);
-    final found = fill.found;
-    expect(fill.running, isFalse);
-    expect(fill.canStart, isFalse, reason: 'its tree is still being saved');
+    final run = search.start(const SearchRequest(elo: 2200, depthPlies: 1));
+    await until(() => search.state is SearchDone);
+    final found = search.found;
+    expect(search.running, isFalse);
+    expect(search.canStart, isFalse, reason: 'its tree is still being saved');
     expect(
-      await fill.start(request),
+      await search.start(request),
       'A search is already running.',
       reason: 'the run is not over until its tree is saved',
     );
@@ -137,12 +137,12 @@ void main() {
     fixture.session.playMove('e2e4');
     await pumpEventQueue();
     expect(engines, hasLength(1));
-    expect(fill.state, isA<FillDone>());
-    expect(fill.found, same(found));
+    expect(search.state, isA<SearchDone>());
+    expect(search.found, same(found));
 
     gate.complete();
     await run;
-    expect(fill.canStart, isTrue);
+    expect(search.canStart, isTrue);
     fixture.session.cursor.back();
     await pumpEventQueue();
     expect(engines, hasLength(1), reason: 'browsing never starts a search');
@@ -151,16 +151,19 @@ void main() {
 
   test('cancelled while the engine starts, the engine is handed back once '
       'it is up and the search is idle', () async {
-    final starting = Completer<FillToolsResult>();
-    final fill = fillWith(ScriptedEvaluator.new, tools: (_) => starting.future);
-    final run = fill.start(request);
+    final starting = Completer<SearchTools>();
+    final search = searchWith(
+      ScriptedEvaluator.new,
+      tools: (_) => starting.future,
+    );
+    final run = search.start(request);
     await pumpEventQueue();
     expect(analysis.sharing, isTrue);
-    fill.cancel();
-    expect((fill.state as FillRunning).cancelling, isTrue);
+    search.cancel();
+    expect((search.state as SearchRunning).cancelling, isTrue);
     expect(releases, 0, reason: 'there is no engine to hand back yet');
     starting.complete(
-      FillReady(
+      SearchToolsReady(
         evaluator: ScriptedEvaluator(),
         policy: const ScriptedPolicy({'e8d8': 1}),
         release: () async => releases++,
@@ -168,26 +171,26 @@ void main() {
     );
     await run;
     expect(releases, 1);
-    expect(fill.state, isA<FillIdle>());
-    expect(fill.canStart, isTrue);
+    expect(search.state, isA<SearchIdle>());
+    expect(search.canStart, isTrue);
     expect(analysis.sharing, isFalse);
   });
 
   test('disposed while the engine starts, the engine is handed back once '
       'and the machine is free', () async {
-    final starting = Completer<FillToolsResult>();
-    final fill = FillGaps(
+    final starting = Completer<SearchTools>();
+    final search = BoardSearch(
       session: fixture.session,
       jobs: jobs,
       documents: fixture.store,
       tools: (_) => starting.future,
     );
-    final run = fill.start(request);
+    final run = search.start(request);
     await pumpEventQueue();
-    fill.dispose();
+    search.dispose();
     expect(releases, 0);
     starting.complete(
-      FillReady(
+      SearchToolsReady(
         evaluator: ScriptedEvaluator(),
         policy: const ScriptedPolicy({'e8d8': 1}),
         release: () async => releases++,
@@ -201,27 +204,27 @@ void main() {
 
   test('a running search stays where it was started while the board moves, '
       'and its tree is read at the board', () async {
-    final fill = fillWith(_Gated.new);
-    final run = fill.start(request);
+    final search = searchWith(_Gated.new);
+    final run = search.start(request);
     await pumpEventQueue();
-    expect(fill.running, isTrue);
+    expect(search.running, isTrue);
 
     fixture.session.playMove('e2e4');
     await pumpEventQueue();
-    expect(fill.running, isTrue, reason: 'a move on the board stops nothing');
-    expect((fill.state as FillRunning).stopping, isFalse);
+    expect(search.running, isTrue, reason: 'a move on the board stops nothing');
+    expect((search.state as SearchRunning).stopping, isFalse);
     expect(engines, hasLength(1), reason: 'and starts no second search');
 
     (engines.single as _Gated).open();
     await run;
-    expect(fill.state, isA<FillDone>());
+    expect(search.state, isA<SearchDone>());
     expect(
-      fill.found!.target.sans,
+      search.found!.target.sans,
       isEmpty,
       reason: 'the run is still the one started at the first board',
     );
     expect(
-      fill.nodeAtBoard()?.fen.value,
+      search.nodeAtBoard()?.fen.value,
       afterUci(positionOf(kingAndPawn), 'e2e4').fen,
       reason: 'the table reads the tree at the position browsed to',
     );
@@ -230,49 +233,49 @@ void main() {
 
   test('a running search stops and keeps what it has when the board is '
       'turned to the other side', () async {
-    final fill = fillWith(_Gated.new);
-    final run = fill.start(request);
+    final search = searchWith(_Gated.new);
+    final run = search.start(request);
     await pumpEventQueue();
     fixture.session.flip();
-    expect((fill.state as FillRunning).finishing, isTrue);
+    expect((search.state as SearchRunning).finishing, isTrue);
     (engines.single as _Gated).open();
     await run;
-    expect(fill.state, isA<FillDone>());
-    expect(fill.found, isNotNull);
+    expect(search.state, isA<SearchDone>());
+    expect(search.found, isNotNull);
     expect(engines, hasLength(1));
   });
 
   test('a board turned while the engine still scores it ends the search, and '
       'is no failure of the engine\'s', () async {
     final engine = _Quit();
-    final fill = fillWith(
+    final search = searchWith(
       _Gated.new,
-      tools: (_) async => FillReady(
+      tools: (_) async => SearchToolsReady(
         evaluator: engine,
         policy: const ScriptedPolicy({'e8d8': 1}),
         release: engine.quit,
       ),
     );
-    final run = fill.start(request);
+    final run = search.start(request);
     await pumpEventQueue();
     fixture.session.flip();
     await run;
-    expect(fill.state, isA<FillIdle>());
-    expect(fill.found, isNull);
-    expect(fill.canStart, isTrue);
+    expect(search.state, isA<SearchIdle>());
+    expect(search.found, isNull);
+    expect(search.canStart, isTrue);
   });
 
   test('after a cancel the board moves freely and nothing starts', () async {
-    final fill = fillWith(_Gated.new);
-    final first = fill.start(request);
+    final search = searchWith(_Gated.new);
+    final first = search.start(request);
     await pumpEventQueue();
-    fill.cancel();
+    search.cancel();
     fixture.session.playMove('e2e4');
     fixture.session.cursor.back();
     (engines.single as _Gated).open();
     await first;
     await pumpEventQueue();
-    expect(fill.state, isA<FillIdle>());
+    expect(search.state, isA<SearchIdle>());
     expect(engines, hasLength(1));
     expect(releases, 1);
   });

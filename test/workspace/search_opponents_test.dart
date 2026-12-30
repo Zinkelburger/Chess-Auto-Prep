@@ -12,9 +12,9 @@ import 'package:chess_auto_prep/engines/move_policy.dart';
 import 'package:chess_auto_prep/storage/master_book.dart';
 import 'package:chess_auto_prep/workspace/analysis/engine_analysis.dart';
 import 'package:chess_auto_prep/workspace/analysis/engine_jobs.dart';
-import 'package:chess_auto_prep/workspace/search/fill_gaps.dart';
-import 'package:chess_auto_prep/workspace/search/fill_states.dart';
+import 'package:chess_auto_prep/workspace/search/board_search.dart';
 import 'package:chess_auto_prep/workspace/search/search_opponents.dart';
+import 'package:chess_auto_prep/workspace/search/search_states.dart';
 import 'package:dartchess/dartchess.dart' show Position, Side;
 import 'package:flutter_test/flutter_test.dart';
 
@@ -220,11 +220,11 @@ void main() {
       analysisBoard(side: Side.white, root: const Fen(kingAndPawn)),
     );
     final model = _Model({'e8d8': 2.0, 'e8f7': 1.0, 'e8e7': 0.5});
-    final fill = FillGaps(
+    final search = BoardSearch(
       session: fixture.session,
       jobs: EngineJobs(analysis),
       documents: fixture.store,
-      tools: (_) async => FillReady(
+      tools: (_) async => SearchToolsReady(
         evaluator: ScriptedEvaluator(),
         policy: DatabaseOpponent(
           name: 'Lichess masters',
@@ -239,10 +239,12 @@ void main() {
         release: () async {},
       ),
     );
-    addTearDown(fill.dispose);
-    await fill.start(const FillRequest(elo: 2200, depthPlies: 4, rootMoves: 6));
-    expect(fill.state, isA<FillDone>());
-    final nodes = _replyShares(fill.found!.tree).toList();
+    addTearDown(search.dispose);
+    await search.start(
+      const SearchRequest(elo: 2200, depthPlies: 4, rootMoves: 6),
+    );
+    expect(search.state, isA<SearchDone>());
+    final nodes = _replyShares(search.found!.tree).toList();
     expect(nodes.length, greaterThan(2));
     expect(model.asked, isNotEmpty, reason: 'some positions fell to Maia');
     for (final shares in nodes) {
@@ -263,11 +265,11 @@ void main() {
     await fixture.session.showAnalysisBoard(
       analysisBoard(side: Side.white, root: const Fen(kingAndPawn)),
     );
-    final fill = FillGaps(
+    final search = BoardSearch(
       session: fixture.session,
       jobs: EngineJobs(analysis),
       documents: fixture.store,
-      tools: (_) async => FillReady(
+      tools: (_) async => SearchToolsReady(
         evaluator: ScriptedEvaluator(),
         policy: DatabaseOpponent(
           name: 'Lichess masters',
@@ -277,30 +279,34 @@ void main() {
         release: () async {},
       ),
     );
-    addTearDown(fill.dispose);
-    await fill.start(
-      const FillRequest(elo: 2200, depthPlies: 3, replies: ReplySource.masters),
+    addTearDown(search.dispose);
+    await search.start(
+      const SearchRequest(
+        elo: 2200,
+        depthPlies: 3,
+        replies: ReplySource.masters,
+      ),
     );
-    final done = fill.state as FillDone;
+    final done = search.state as SearchDone;
     expect(done.complete, isFalse);
     expect(done.stoppedBy, 'Lichess is rate-limiting requests.');
-    expect(fill.found?.tree, isA<OurNode>(), reason: 'the first moves kept');
+    expect(search.found?.tree, isA<OurNode>(), reason: 'the first moves kept');
   });
 
   test('a request names its opponent so a saved search is never continued '
       'from another', () {
-    const maia = FillRequest(elo: 2200);
-    const masters = FillRequest(
+    const maia = SearchRequest(elo: 2200);
+    const masters = SearchRequest(
       elo: 2200,
       replies: ReplySource.masters,
       fallbackUnder: 10,
     );
-    const strict = FillRequest(elo: 2200, replies: ReplySource.masters);
+    const strict = SearchRequest(elo: 2200, replies: ReplySource.masters);
     expect(maia.replyKey, 'maia');
     expect(masters.replyKey, 'masters+maia<10');
     expect(strict.replyKey, 'masters');
-    const dsc = FillRequest(elo: 2200, model: OpponentModel.dsc);
-    const mastersDsc = FillRequest(
+    const dsc = SearchRequest(elo: 2200, model: OpponentModel.dsc);
+    const mastersDsc = SearchRequest(
       elo: 2200,
       model: OpponentModel.dsc,
       replies: ReplySource.masters,
@@ -311,7 +317,7 @@ void main() {
     expect(dsc.compatibleWith(maia), isFalse);
     expect(mastersDsc.compatibleWith(masters), isFalse);
     expect(
-      const FillRequest(
+      const SearchRequest(
         elo: 2200,
         model: OpponentModel.dsc,
         replies: ReplySource.masters,
@@ -320,13 +326,13 @@ void main() {
       reason: 'with no fallback the model is never asked',
     );
     expect(
-      const FillRequest(elo: 2200, replies: ReplySource.lichess).replyKey,
+      const SearchRequest(elo: 2200, replies: ReplySource.lichess).replyKey,
       startsWith('lichess:Blitz,Rapid,Classical:'),
     );
     expect(maia.compatibleWith(masters), isFalse);
     expect(masters.compatibleWith(strict), isFalse);
     expect(
-      const FillRequest(elo: 2200, fallbackUnder: 10).compatibleWith(maia),
+      const SearchRequest(elo: 2200, fallbackUnder: 10).compatibleWith(maia),
       isTrue,
       reason: 'Maia has nothing to fall back to',
     );
@@ -350,7 +356,7 @@ void main() {
     });
 
     OpponentPolicy twicWith(int? fallbackUnder) => opponentFor(
-      FillRequest(
+      SearchRequest(
         elo: 1500,
         replies: ReplySource.twic,
         fallbackUnder: fallbackUnder,
@@ -375,7 +381,7 @@ void main() {
           maia: _Maia({'g1f3': 1}),
           dsc: _Maia({'c2c4': 1}),
         );
-        Future<Iterable<String>> replies(FillRequest request) async {
+        Future<Iterable<String>> replies(SearchRequest request) async {
           final found =
               await opponentFor(
                     request,
@@ -387,14 +393,16 @@ void main() {
           return found.policy.weights.keys;
         }
 
-        expect(await replies(const FillRequest(elo: 1500)), ['g1f3']);
+        expect(await replies(const SearchRequest(elo: 1500)), ['g1f3']);
         expect(
-          await replies(const FillRequest(elo: 1500, model: OpponentModel.dsc)),
+          await replies(
+            const SearchRequest(elo: 1500, model: OpponentModel.dsc),
+          ),
           ['c2c4'],
         );
         expect(
           await replies(
-            const FillRequest(
+            const SearchRequest(
               elo: 1500,
               model: OpponentModel.dsc,
               replies: ReplySource.twic,

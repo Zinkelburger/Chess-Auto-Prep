@@ -420,7 +420,7 @@ final class AppEnvironment {
   final ProgressFiles progressFiles;
 
   /// The human-move models, asked by name: the Replies tab, the gaps,
-  /// the fill and Players ask the one the settings choose.
+  /// the search and Players ask the one the settings choose.
   final OpponentModels models;
   final EngineLauncher launchEngine;
 
@@ -438,7 +438,7 @@ final class AppEnvironment {
   /// Quits every engine; the way out waits for it.
   final Future<void> Function() stopEngines;
 
-  /// The engine's stored verdicts, opened the first time a fill asks.
+  /// The engine's stored verdicts, opened the first time a search asks.
   final EvalCache Function() evalCache;
 
   /// What the searches point out, kept between runs, opened the first time
@@ -468,7 +468,7 @@ final class AppEnvironment {
   /// asks nobody.
   final Stream<PlayersFound> Function(String typed)? findPlayers;
 
-  /// Keeps a fill's search tree beside its chapter.
+  /// Keeps a search's tree beside its chapter.
   final TreeKeeper keepTree;
   final TreeLoader? loadTree;
   final BackupHistory? backupHistory;

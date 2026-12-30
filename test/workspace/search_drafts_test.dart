@@ -18,8 +18,8 @@ import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/workspace/analysis/engine_analysis.dart';
 import 'package:chess_auto_prep/workspace/analysis/engine_jobs.dart';
 import 'package:chess_auto_prep/workspace/explorer/opening_names.dart';
-import 'package:chess_auto_prep/workspace/search/fill_gaps.dart';
-import 'package:chess_auto_prep/workspace/search/fill_states.dart';
+import 'package:chess_auto_prep/workspace/search/board_search.dart';
+import 'package:chess_auto_prep/workspace/search/search_states.dart';
 import 'package:dartchess/dartchess.dart' show Position;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -76,11 +76,11 @@ void main() {
     final scores = {afterUci(positionOf(kingAndPawn), 'e2e4').fen: -100};
     final continuations = _FirstLegalLine();
     var releases = 0;
-    final fill = FillGaps(
+    final search = BoardSearch(
       session: fixture.session,
       jobs: EngineJobs(analysis),
       documents: fixture.store,
-      tools: (_) async => FillReady(
+      tools: (_) async => SearchToolsReady(
         evaluator: ScriptedEvaluator(scores: scores),
         policy: const ScriptedPolicy({'e8d8': 1}),
         continuations: continuations,
@@ -88,10 +88,10 @@ void main() {
       ),
       clock: () => DateTime(2026, 9, 22, 12),
     );
-    addTearDown(fill.dispose);
-    await fill.start(const FillRequest(elo: 2200, depthPlies: 3));
-    await fill.makeLines();
-    final written = fill.lines as LinesWritten;
+    addTearDown(search.dispose);
+    await search.start(const SearchRequest(elo: 2200, depthPlies: 3));
+    await search.makeLines();
+    final written = search.lines as LinesWritten;
     expect(continuations.asked, isNotEmpty);
     expect(releases, 2, reason: 'the engine is let go again after the ends');
     final text = switch (fixture.store.documents[written.draft]) {
@@ -114,15 +114,15 @@ void main() {
   });
 
   for (final (label, next, reusable) in const [
-    ('same evaluation settings', FillRequest(elo: 2200, depthPlies: 3), true),
+    ('same evaluation settings', SearchRequest(elo: 2200, depthPlies: 3), true),
     (
       'changed depth',
-      FillRequest(elo: 2200, depthPlies: 3, evalDepth: 20),
+      SearchRequest(elo: 2200, depthPlies: 3, evalDepth: 20),
       false,
     ),
     (
       'changed source',
-      FillRequest(elo: 2200, depthPlies: 3, source: EvaluationSource.lichess),
+      SearchRequest(elo: 2200, depthPlies: 3, source: EvaluationSource.lichess),
       false,
     ),
   ]) {
@@ -130,24 +130,24 @@ void main() {
       final first = _FirstLegalLine();
       final continuations = _FirstLegalLine();
       var useFirst = true;
-      final fill = FillGaps(
+      final search = BoardSearch(
         session: fixture.session,
         jobs: EngineJobs(analysis),
         documents: fixture.store,
-        tools: (_) async => FillReady(
+        tools: (_) async => SearchToolsReady(
           evaluator: useFirst ? first : ScriptedEvaluator(),
           policy: const ScriptedPolicy({'e8d8': 1}),
           continuations: continuations,
           release: () async {},
         ),
       );
-      addTearDown(fill.dispose);
-      await fill.start(const FillRequest(elo: 2200, depthPlies: 3));
+      addTearDown(search.dispose);
+      await search.start(const SearchRequest(elo: 2200, depthPlies: 3));
       expect(first.asked, isNotEmpty);
       useFirst = false;
-      await fill.start(next);
-      await fill.makeLines();
-      expect(fill.lines, isA<LinesWritten>());
+      await search.start(next);
+      await search.makeLines();
+      expect(search.lines, isA<LinesWritten>());
       expect(continuations.asked, reusable ? isEmpty : isNotEmpty);
     });
   }
@@ -164,11 +164,11 @@ void main() {
       'e1d2',
       'd8c8',
     ]).last.after;
-    final fill = FillGaps(
+    final search = BoardSearch(
       session: fixture.session,
       jobs: EngineJobs(analysis),
       documents: fixture.store,
-      tools: (_) async => FillReady(
+      tools: (_) async => SearchToolsReady(
         evaluator: ScriptedEvaluator(scores: {trap.value: 200}),
         policy: const ScriptedPolicy({
           'e8d8': 0.5,
@@ -181,10 +181,10 @@ void main() {
         release: () async {},
       ),
     );
-    addTearDown(fill.dispose);
-    await fill.start(const FillRequest(elo: 2200, depthPlies: 4));
-    await fill.makeLines();
-    final written = fill.lines as LinesWritten;
+    addTearDown(search.dispose);
+    await search.start(const SearchRequest(elo: 2200, depthPlies: 4));
+    await search.makeLines();
+    final written = search.lines as LinesWritten;
     final text = switch (fixture.store.documents[written.draft]) {
       Opened(:final text) => text,
       _ => fail('the draft was not written'),
@@ -196,13 +196,13 @@ void main() {
 
   group('lines are not written for a chapter that has moved since the '
       'search', () {
-    Future<FillGaps> searched({OpeningNames? openings}) async {
-      final fill = FillGaps(
+    Future<BoardSearch> searched({OpeningNames? openings}) async {
+      final search = BoardSearch(
         session: fixture.session,
         jobs: EngineJobs(analysis),
         documents: fixture.store,
         openings: openings,
-        tools: (_) async => FillReady(
+        tools: (_) async => SearchToolsReady(
           evaluator: ScriptedEvaluator(
             scores: {afterUci(positionOf(kingAndPawn), 'e2e4').fen: -100},
           ),
@@ -211,10 +211,10 @@ void main() {
         ),
         clock: () => DateTime(2026, 9, 22, 12),
       );
-      addTearDown(fill.dispose);
-      await fill.start(const FillRequest(elo: 2200, depthPlies: 3));
-      expect(fill.canMakeLines, isTrue);
-      return fill;
+      addTearDown(search.dispose);
+      await search.start(const SearchRequest(elo: 2200, depthPlies: 3));
+      expect(search.canMakeLines, isTrue);
+      return search;
     }
 
     void expectNoDraft() {
@@ -242,9 +242,9 @@ void main() {
         return const [];
       });
       addTearDown(names.dispose);
-      final fill = await searched(openings: names);
-      await fill.makeLines();
-      expect(fill.lines, isA<LinesFailed>());
+      final search = await searched(openings: names);
+      await search.makeLines();
+      expect(search.lines, isA<LinesFailed>());
       expect(
         fixture.store.documents.keys.where((ref) => p.isWithin(from, ref.path)),
         isEmpty,
@@ -254,11 +254,11 @@ void main() {
     });
 
     test('its folder renamed', () async {
-      final fill = await searched();
+      final search = await searched();
       final from = p.dirname(fixture.ref.path);
       await renameFolder();
-      await fill.makeLines();
-      expect(fill.lines, isA<LinesFailed>());
+      await search.makeLines();
+      expect(search.lines, isA<LinesFailed>());
       expect(
         fixture.store.documents.keys.where((ref) => p.isWithin(from, ref.path)),
         isEmpty,
@@ -268,7 +268,7 @@ void main() {
     });
 
     test('it moved to another folder', () async {
-      final fill = await searched();
+      final search = await searched();
       final to = ChapterRef.at('/repertoires/Other/Main.pgn');
       expect(
         await fixture.store.move(
@@ -279,8 +279,8 @@ void main() {
         isA<Moved>(),
       );
       fixture.session.relocated(to);
-      await fill.makeLines();
-      expect(fill.lines, isA<LinesFailed>());
+      await search.makeLines();
+      expect(search.lines, isA<LinesFailed>());
       expectNoDraft();
     });
   });
@@ -302,7 +302,7 @@ void main() {
       at(['e2e3', 'e8d7']): [(uci: 'e1d2', cp: 90)],
     };
     var built = 0;
-    final fill = FillGaps(
+    final search = BoardSearch(
       session: fixture.session,
       jobs: EngineJobs(analysis),
       documents: fixture.store,
@@ -313,17 +313,17 @@ void main() {
       },
       clock: () => DateTime(2026, 9, 22, 12),
     );
-    addTearDown(fill.dispose);
+    addTearDown(search.dispose);
     expect(
-      await fill.start(
-        const FillRequest(elo: 2200, method: SearchMethod.mainline),
+      await search.start(
+        const SearchRequest(elo: 2200, method: SearchMethod.mainline),
       ),
       isNull,
     );
-    expect(fill.state, isA<FillDone>());
-    expect((fill.state as FillDone).complete, isTrue);
-    await fill.makeLines();
-    final written = fill.lines as LinesWritten;
+    expect(search.state, isA<SearchDone>());
+    expect((search.state as SearchDone).complete, isTrue);
+    await search.makeLines();
+    final written = search.lines as LinesWritten;
     final text = switch (fixture.store.documents[written.draft]) {
       Opened(:final text) => text,
       _ => fail('the draft was not written'),
@@ -338,7 +338,7 @@ void main() {
       'finished', () async {
     await openBookChapter();
     var asked = 0;
-    final fill = FillGaps(
+    final search = BoardSearch(
       session: fixture.session,
       jobs: EngineJobs(analysis),
       documents: fixture.store,
@@ -346,21 +346,21 @@ void main() {
         (fen) => ++asked == 1 ? const [(uci: 'e2e3', cp: 100)] : null,
       ),
     );
-    addTearDown(fill.dispose);
-    await fill.start(
-      const FillRequest(elo: 2200, method: SearchMethod.mainline),
+    addTearDown(search.dispose);
+    await search.start(
+      const SearchRequest(elo: 2200, method: SearchMethod.mainline),
     );
-    final done = fill.state as FillDone;
+    final done = search.state as SearchDone;
     expect(done.sourceLost, isTrue);
     expect(done.budgetReached, isFalse);
     expect(done.complete, isFalse);
-    expect(fill.found!.tree, isA<OurNode>(), reason: 'what it had is kept');
+    expect(search.found!.tree, isA<OurNode>(), reason: 'what it had is kept');
   });
 
   test('what Stockfish said in a search before is not the book\'s', () async {
     await openBookChapter();
     final after = pvMoves(const Fen(kingAndPawn), ['e2e3']).single.after;
-    final fill = FillGaps(
+    final search = BoardSearch(
       session: fixture.session,
       jobs: EngineJobs(analysis),
       documents: fixture.store,
@@ -370,26 +370,26 @@ void main() {
                   ? const [(uci: 'e2e3', cp: 100)]
                   : const [],
             )
-          : FillReady(
+          : SearchToolsReady(
               evaluator: _FirstLegalLine(),
               policy: const ScriptedPolicy({'e8d8': 1}),
               release: () async {},
             ),
     );
-    addTearDown(fill.dispose);
-    await fill.start(const FillRequest(elo: 2200, depthPlies: 1));
-    expect(fill.engineDepthAt(after), isNotNull);
-    await fill.start(
-      const FillRequest(elo: 2200, method: SearchMethod.mainline),
+    addTearDown(search.dispose);
+    await search.start(const SearchRequest(elo: 2200, depthPlies: 1));
+    expect(search.engineDepthAt(after), isNotNull);
+    await search.start(
+      const SearchRequest(elo: 2200, method: SearchMethod.mainline),
     );
-    expect(fill.state, isA<FillDone>());
-    expect(fill.engineDepthAt(after), isNull);
+    expect(search.state, isA<SearchDone>());
+    expect(search.engineDepthAt(after), isNull);
   });
 
   test('one position ChessDB does not answer leaves the book to resume, '
       'not stopped as an outage', () async {
     await openBookChapter();
-    final fill = FillGaps(
+    final search = BoardSearch(
       session: fixture.session,
       jobs: EngineJobs(analysis),
       documents: fixture.store,
@@ -400,21 +400,21 @@ void main() {
         },
       ),
     );
-    addTearDown(fill.dispose);
-    await fill.start(
-      const FillRequest(elo: 2200, method: SearchMethod.mainline),
+    addTearDown(search.dispose);
+    await search.start(
+      const SearchRequest(elo: 2200, method: SearchMethod.mainline),
     );
-    final done = fill.state as FillDone;
+    final done = search.state as SearchDone;
     expect(done.complete, isFalse, reason: 'the missed position is to do');
     expect(done.sourceLost, isFalse, reason: 'one miss is not an outage');
     expect(done.budgetReached, isFalse);
-    final after = (fill.found!.tree as OurNode).chosen.child;
+    final after = (search.found!.tree as OurNode).chosen.child;
     expect(after, isA<FrontierNode>());
   });
 
   test('a mainline book plays the move the chapter has, not ChessDB\'s, so '
       'its lines can be added to the chapter', () async {
-    final fill = FillGaps(
+    final search = BoardSearch(
       session: fixture.session,
       jobs: EngineJobs(analysis),
       documents: fixture.store,
@@ -424,11 +424,11 @@ void main() {
             : const [],
       ),
     );
-    addTearDown(fill.dispose);
-    await fill.start(
-      const FillRequest(elo: 2200, method: SearchMethod.mainline),
+    addTearDown(search.dispose);
+    await search.start(
+      const SearchRequest(elo: 2200, method: SearchMethod.mainline),
     );
-    final tree = fill.found!.tree as OurNode;
+    final tree = search.found!.tree as OurNode;
     expect(tree.candidates.map((c) => c.move.san), ['e4']);
     expect(tree.chosen.child.evalForUs.cp, 60);
   });
@@ -438,23 +438,23 @@ void main() {
 
     // The board's own position is the one it does not know, the shortest
     // such book.
-    Future<FillGaps> asking(Future<EngineStart> Function() engine) async {
-      final fill = FillGaps(
+    Future<BoardSearch> asking(Future<EngineStart> Function() engine) async {
+      final search = BoardSearch(
         session: fixture.session,
         jobs: EngineJobs(analysis),
         documents: fixture.store,
         tools: (_) async => _bookOver((_) => const [], engine: engine),
       );
-      addTearDown(fill.dispose);
-      return fill;
+      addTearDown(search.dispose);
+      return search;
     }
 
-    const request = FillRequest(elo: 2200, method: SearchMethod.mainline);
+    const request = SearchRequest(elo: 2200, method: SearchMethod.mainline);
 
     test('is answered by Stockfish, which goes when the run is over', () async {
       final engine = ScriptedEngine();
-      final fill = await asking(() async => Started(engine));
-      final run = fill.start(request);
+      final search = await asking(() async => Started(engine));
+      final run = search.start(request);
       await pumpEventQueue();
       expect(engine.current.depth, 30);
       engine.current
@@ -468,8 +468,8 @@ void main() {
         )
         ..end();
       await run;
-      expect((fill.state as FillDone).complete, isTrue);
-      final tree = fill.found!.tree as OurNode;
+      expect((search.state as SearchDone).complete, isTrue);
+      final tree = search.found!.tree as OurNode;
       expect(tree.chosen.move.san, 'e3');
       expect(tree.evalForUs.cp, 120);
       expect(engine.quitCalled, isTrue);
@@ -480,8 +480,8 @@ void main() {
       fixture.externalEdit(chapter.replaceFirst('1. e4 Kd8 ', ''));
       await fixture.session.open(fixture.ref);
       final engine = ScriptedEngine();
-      final fill = await asking(() async => Started(engine));
-      final run = fill.start(request);
+      final search = await asking(() async => Started(engine));
+      final run = search.start(request);
       await pumpEventQueue();
       engine.current
         ..emit(
@@ -494,8 +494,8 @@ void main() {
         )
         ..end();
       await run;
-      await fill.makeLines();
-      final written = fill.lines as LinesWritten;
+      await search.makeLines();
+      final written = search.lines as LinesWritten;
       final text = (fixture.store.documents[written.draft]! as Opened).text;
       expect(
         text,
@@ -505,19 +505,23 @@ void main() {
 
     test('does not hold up a pause while Stockfish thinks', () async {
       final engine = ScriptedEngine();
-      final fill = await asking(() async => Started(engine));
-      final run = fill.start(request);
+      final search = await asking(() async => Started(engine));
+      final run = search.start(request);
       await pumpEventQueue();
       expect(engine.searches, hasLength(1));
-      fill.finish();
+      search.finish();
       await run;
-      expect(fill.state, isA<FillIdle>(), reason: 'nothing found, no failure');
+      expect(
+        search.state,
+        isA<SearchIdle>(),
+        reason: 'nothing found, no failure',
+      );
       expect(engine.quitCalled, isTrue);
     });
 
     test('is left to do, and the status says why, when Stockfish cannot '
         'answer it', () async {
-      final fill = FillGaps(
+      final search = BoardSearch(
         session: fixture.session,
         jobs: EngineJobs(analysis),
         documents: fixture.store,
@@ -530,9 +534,9 @@ void main() {
           engine: () async => const StartFailed('not here'),
         ),
       );
-      addTearDown(fill.dispose);
-      await fill.start(request);
-      final done = fill.state as FillDone;
+      addTearDown(search.dispose);
+      await search.start(request);
+      final done = search.state as SearchDone;
       expect(done.complete, isFalse);
       expect(
         done.stoppedBy,
@@ -541,10 +545,10 @@ void main() {
     });
 
     test('says so when Stockfish does not start', () async {
-      final fill = await asking(() async => const StartFailed('not here'));
-      await fill.start(request);
+      final search = await asking(() async => const StartFailed('not here'));
+      await search.start(request);
       expect(
-        (fill.state as FillFailed).reason,
+        (search.state as SearchFailed).reason,
         contains('ChessDB does not know it and Stockfish gave no answer.'),
       );
     });
@@ -553,25 +557,25 @@ void main() {
   test('a book run out of requests ends as the position budget, not as '
       'ChessDB going quiet', () async {
     await openBookChapter();
-    final fill = FillGaps(
+    final search = BoardSearch(
       session: fixture.session,
       jobs: EngineJobs(analysis),
       documents: fixture.store,
       tools: (_) async =>
           _bookOver((fen) => const [(uci: 'e2e3', cp: 100)], limit: 1),
     );
-    addTearDown(fill.dispose);
-    await fill.start(
-      const FillRequest(elo: 2200, method: SearchMethod.mainline),
+    addTearDown(search.dispose);
+    await search.start(
+      const SearchRequest(elo: 2200, method: SearchMethod.mainline),
     );
-    final done = fill.state as FillDone;
+    final done = search.state as SearchDone;
     expect(done.budgetReached, isTrue);
     expect(done.sourceLost, isFalse);
     expect(done.complete, isFalse);
   });
 
   group('making lines', () {
-    late FillGaps fill;
+    late BoardSearch search;
     late EngineJobs jobs;
     late _FirstLegalLine continuations;
     var toolsAsked = 0;
@@ -580,13 +584,13 @@ void main() {
       toolsAsked = 0;
       continuations = _FirstLegalLine();
       jobs = EngineJobs(analysis);
-      fill = FillGaps(
+      search = BoardSearch(
         session: fixture.session,
         jobs: jobs,
         documents: fixture.store,
         tools: (_) async {
           toolsAsked++;
-          return FillReady(
+          return SearchToolsReady(
             evaluator: ScriptedEvaluator(
               scores: {afterUci(positionOf(kingAndPawn), 'e2e4').fen: -100},
             ),
@@ -597,46 +601,46 @@ void main() {
         },
         clock: () => DateTime(2026, 9, 22, 12),
       );
-      addTearDown(fill.dispose);
+      addTearDown(search.dispose);
     });
 
     test('while another job holds the machine writes the lines as they are, '
         'without the engine', () async {
-      await fill.start(const FillRequest(elo: 2200, depthPlies: 3));
+      await search.start(const SearchRequest(elo: 2200, depthPlies: 3));
       final asked = toolsAsked;
       final other = Object();
       expect(
         jobs.take(other, 'reviewing a game', kind: EngineJobKind.review),
         isTrue,
       );
-      await fill.makeLines();
-      expect(fill.lines, isA<LinesWritten>());
+      await search.makeLines();
+      expect(search.lines, isA<LinesWritten>());
       expect(toolsAsked, asked, reason: 'the machine was not this job\'s');
       expect(continuations.asked, isEmpty);
-      expect(jobs.heldByOther(fill), isTrue);
+      expect(jobs.heldByOther(search), isTrue);
     });
 
     test('a draft whose save failed can be given up, once; a written one '
         'cannot', () async {
-      await fill.start(const FillRequest(elo: 2200, depthPlies: 3));
+      await search.start(const SearchRequest(elo: 2200, depthPlies: 3));
       fixture.store.creates.add(const IoFailure('disk full'));
-      await fill.makeLines();
-      expect(fill.lines, isA<LinesFailed>());
-      expect(fill.canDiscardDraft, isTrue);
-      fill.discardDraftSave();
-      expect(fill.canDiscardDraft, isFalse);
+      await search.makeLines();
+      expect(search.lines, isA<LinesFailed>());
+      expect(search.canDiscardDraft, isTrue);
+      search.discardDraftSave();
+      expect(search.canDiscardDraft, isFalse);
       expect(
-        (fill.lines as LinesFailed).reason,
+        (search.lines as LinesFailed).reason,
         startsWith('Draft save abandoned'),
       );
-      expect(fill.canStart, isTrue);
+      expect(search.canStart, isTrue);
 
-      await fill.start(const FillRequest(elo: 2200, depthPlies: 3));
-      await fill.makeLines();
-      final written = fill.lines;
+      await search.start(const SearchRequest(elo: 2200, depthPlies: 3));
+      await search.makeLines();
+      final written = search.lines;
       expect(written, isA<LinesWritten>());
-      fill.discardDraftSave();
-      expect(fill.lines, same(written));
+      search.discardDraftSave();
+      expect(search.lines, same(written));
     });
   });
 
@@ -650,18 +654,18 @@ void main() {
       () async => Started(ScriptedEngine()),
     );
     await analysis.enable();
-    final own = FillGaps(
+    final own = BoardSearch(
       session: fixture.session,
       jobs: EngineJobs(analysis),
       documents: fixture.store,
-      tools: (_) async => FillReady(
+      tools: (_) async => SearchToolsReady(
         evaluator: ScriptedEvaluator(),
         policy: const ScriptedPolicy({'e8d8': 1}),
         release: () async {},
       ),
     );
     addTearDown(own.dispose);
-    await own.start(const FillRequest(elo: 2200, depthPlies: 3));
+    await own.start(const SearchRequest(elo: 2200, depthPlies: 3));
     await own.makeLines();
     final written = own.lines as LinesWritten;
     final text = switch (fixture.store.documents[written.draft]) {

@@ -140,7 +140,7 @@ top bar's menus; a panel takes the one or two owners it reads.
 | `FileFilter` | The game filter's rules for the open file and which games pass; cleared when another file opens | The games |
 | `FileTree` / `MyGamesTree` | The explorer's `This file` and `My games` indexes (`IndexBuild`), kept with the game list they number | The document, the cursor |
 | `ParsedFiles` (in `DocumentSession`) | Parses of recently read files keyed by path and identical text, bounded by characters; large files open from headers (`readChapterShowing`) and read other games' moves on an isolate, up to `readEveryGameUpTo` characters | Revisions, drafts |
-| A panel's owner (`FillGaps`, `Lesson`, `PuzzleTrainer`, `ChapterAudit`, …) | That tool's state, keyed to a document revision | A second copy of the tree or cursor |
+| A panel's owner (`BoardSearch`, `Lesson`, `PuzzleTrainer`, `ChapterAudit`, …) | That tool's state, keyed to a document revision | A second copy of the tree or cursor |
 
 An owner notifies only for what its listeners show. `DocumentSession`
 notifies its own listeners when the document changes and `session.cursor`

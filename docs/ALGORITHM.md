@@ -164,7 +164,7 @@ and the shares against what that encoder gets from the bundled file, to five
 decimals.
 
 Every caller names its model: a search keeps the one it started with
-(`FillRequest.model`), the Replies cache keeps each model's answers apart, and
+(`SearchRequest.model`), the Replies cache keeps each model's answers apart, and
 a saved tree records it (`v2_reply_source`: `dsc`, or `masters+dsc<10`), so a
 tree is never continued under the other model.
 
@@ -258,7 +258,7 @@ chess benchmark or a wall-clock claim.
   `search_node.dart` (backup, bounds, `compareCandidates`), `terminal.dart`,
   `eval.dart`, `sources.dart` (`likeliestReplies`), `tree_wire_v4.dart` and
   `tree_wire_v4_reader.dart`. The Search tab drives it from
-  `lib/workspace/search/fill_gaps.dart`, `fill_states.dart` and
+  `lib/workspace/search/board_search.dart`, `search_states.dart` and
   `search_opponents.dart`; Maia inference is `lib/engines/maia/`, DSC's
   `lib/engines/dsc/`.
 - C: `tree_builder/src/pure_search.c` (Pure and Fast); chesslib adapter in
@@ -282,7 +282,7 @@ chess benchmark or a wall-clock claim.
   the colours, stopping, saving and going on from any position change nothing.
   `mainline_book_laws_test.dart` does the same for the book,
   `search_products_laws_test.dart` for drafted lines, traps, finds and the
-  table, and `test/workspace/fill_commands_test.dart` for the Expectimax tab
+  table, and `test/workspace/search_commands_test.dart` for the Expectimax tab
   under random commands. Soak them with `CAP_PROP_RUNS` and `CAP_PROP_SEED`.
 - C: `make test-pure` in `tree_builder/` runs the Pure oracle, the Fast oracle,
   the real builder against a deterministic UCI process, and the parallel-pool
@@ -348,9 +348,9 @@ search and are shown but locked during a run.
 
 A practical search is for the side at the bottom of the board. With `Other
 side too` it is run twice from the same board at once, on the one engine
-(`FillGaps._buildMirror`): for that side, and for the other with the roles
+(`BoardSearch._buildMirror`): for that side, and for the other with the roles
 swapped, so the same position is our choice in one tree and Maia's reply in
-the other. Each tree has its own 25,000-node budget (`fillNodeBudget`) and is
+the other. Each tree has its own 25,000-node budget (`searchNodeBudget`) and is
 saved as its own run. The second exists for its values: the table sets a
 move's expected score when White is the prepared side beside its score when
 Black is, and beside the engine's. The gap between the engine and the other
@@ -423,7 +423,7 @@ tree saved before sources were kept show neither marker nor tooltip.
 
 Opponent nodes keep the likeliest replies until they cover 90% of the
 distribution, at most five, and renormalize the kept shares to sum to one
-(`fillReplyMass`, `fillMaxReplies`). Maia's softmax gives every legal move some
+(`searchReplyMass`, `searchMaxReplies`). Maia's softmax gives every legal move some
 weight, so without the cut each opponent position cost 30–40 engine
 evaluations, most of them for replies under 2%. Kept paths whose reach falls
 below one in N games (default 1%, `SearchConfig.replyFloor`) stop at their

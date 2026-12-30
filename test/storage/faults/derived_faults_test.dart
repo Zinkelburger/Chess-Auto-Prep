@@ -1,6 +1,6 @@
 // Derived data written under a fault at every effect: a search tree kept
 // beside its chapter in `.cap-generation/` (GenerationTrees), and a search
-// run by its owner (FillGaps), which keeps that tree and its finds
+// run by its owner (BoardSearch), which keeps that tree and its finds
 // (`finds.db`, whose atomicity is SQLite's). For contract O10: a failed
 // write of derived data never fails the command, the search shows its
 // result whatever the disk does, and the retry the owner offers writes it
@@ -23,9 +23,9 @@ import 'package:chess_auto_prep/storage/generation_trees.dart';
 import 'package:chess_auto_prep/storage/pending_writes.dart';
 import 'package:chess_auto_prep/workspace/analysis/engine_analysis.dart';
 import 'package:chess_auto_prep/workspace/analysis/engine_jobs.dart';
-import 'package:chess_auto_prep/workspace/search/fill_gaps.dart';
-import 'package:chess_auto_prep/workspace/search/fill_states.dart';
+import 'package:chess_auto_prep/workspace/search/board_search.dart';
 import 'package:chess_auto_prep/workspace/search/finds.dart';
+import 'package:chess_auto_prep/workspace/search/search_states.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
@@ -91,7 +91,7 @@ final class _Search {
   late final SessionFixture session;
   late final EngineAnalysis analysis;
   late final Finds finds;
-  late final FillGaps fill;
+  late final BoardSearch search;
 }
 
 const _chapter =
@@ -122,11 +122,11 @@ Future<void> _prepareSearch(_Search s) async {
     pendingWrites: s.pending,
     clock: () => DateTime.utc(2026, 9, 29, 8),
   );
-  s.fill = FillGaps(
+  s.search = BoardSearch(
     session: s.session.session,
     jobs: EngineJobs(s.analysis),
     documents: s.session.store,
-    tools: (_) async => FillReady(
+    tools: (_) async => SearchToolsReady(
       evaluator: _onlyE4(),
       policy: const ScriptedPolicy({'e8d8': 1}),
       release: () async {},
@@ -149,15 +149,15 @@ ScriptedEvaluator _onlyE4() => ScriptedEvaluator(
 
 /// A one-ply search from the board; what the Search tab then shows.
 Future<String> _search(_Search s) async {
-  final refused = await s.fill.start(
-    const FillRequest(elo: 2200, depthPlies: 1),
+  final refused = await s.search.start(
+    const SearchRequest(elo: 2200, depthPlies: 1),
   );
-  return refused ?? '${s.fill.state.runtimeType}';
+  return refused ?? '${s.search.state.runtimeType}';
 }
 
 /// The Search tab's retry of the tree and of the positions.
 Future<void> _retrySearch(_Search s) async {
-  await s.fill.retryTree();
+  await s.search.retryTree();
   await s.finds.retry();
 }
 

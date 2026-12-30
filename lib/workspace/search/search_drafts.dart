@@ -15,8 +15,8 @@ import '../../storage/pgn_document_store.dart' as store;
 import '../analysis/engine_jobs.dart';
 import '../document/generated_draft.dart';
 import '../explorer/opening_names.dart';
-import 'fill_states.dart';
 import 'search_opponents.dart';
+import 'search_states.dart';
 
 /// Turns a finished search into lines: a draft chapter written through the
 /// store as a new file beside the chapter the search was started on, which
@@ -26,8 +26,8 @@ import 'search_opponents.dart';
 /// line from where it stops, scored now when the search did not keep one.
 /// The draft is an accepted write: one that fails keeps its destination and
 /// text until a retry lands it or the user gives it up ([discard]).
-final class FillLines {
-  FillLines({
+final class SearchDrafts {
+  SearchDrafts({
     required this._owner,
     required this._jobs,
     required this._store,
@@ -45,7 +45,7 @@ final class FillLines {
   final Object _owner;
   final EngineJobs _jobs;
   final store.PgnDocumentStore _store;
-  final FillToolsFactory _tools;
+  final SearchToolsFactory _tools;
   final PendingWrites _pending;
 
   /// The search's engine depths and best lines by four-field position,
@@ -83,7 +83,7 @@ final class FillLines {
   /// what it already plays is left out. A draft whose save failed is saved
   /// again as it was, not worked out again. Answers how many lines it holds.
   Future<(DraftPublication, int)> write(
-    FillFound found,
+    SearchFound found,
     Chapter chapter,
     ChapterRef source,
   ) async {
@@ -159,7 +159,7 @@ final class FillLines {
   /// engine cannot read is written as it is. A mainline book ends where
   /// ChessDB knows no more, and is written so, with what the engine expected
   /// where the last move is the engine's.
-  Future<void> _scoreLineEnds(FillRequest request, Set<Fen> ends) async {
+  Future<void> _scoreLineEnds(SearchRequest request, Set<Fen> ends) async {
     if (request.method == SearchMethod.mainline) return;
     final missing = [
       for (final end in ends)
@@ -173,7 +173,7 @@ final class FillLines {
     }
     try {
       final tools = await _tools(request);
-      if (tools is! FillReady) return;
+      if (tools is! SearchToolsReady) return;
       try {
         final engine = tools.continuations;
         for (final end in missing) {

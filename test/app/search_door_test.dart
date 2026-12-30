@@ -6,7 +6,7 @@ import 'package:chess_auto_prep/app/search_door.dart';
 import 'package:chess_auto_prep/ui/pane_tabs.dart';
 import 'package:chess_auto_prep/workspace/action_layout.dart';
 import 'package:chess_auto_prep/workspace/analysis/engine_jobs.dart';
-import 'package:chess_auto_prep/workspace/search/fill_states.dart';
+import 'package:chess_auto_prep/workspace/search/search_states.dart';
 import 'package:chess_auto_prep/workspace/workspace_tabs.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -19,7 +19,7 @@ void main() {
   setUp(() async {
     w = WindowFixture();
     door = SearchDoor(
-      fill: w.parts.workspace.fill,
+      search: w.parts.workspace.search,
       settings: w.settings,
       requests: w.requests,
     );
@@ -27,7 +27,7 @@ void main() {
     w.requests.status.say('Earlier');
   });
   tearDown(() {
-    w.parts.workspace.fill.cancel();
+    w.parts.workspace.search.cancel();
     w.dispose();
   });
 
@@ -43,17 +43,17 @@ void main() {
 
   test('brings the Search tab up and starts afresh, saying nothing', () async {
     final builder = layout(newWorkspaceTabs());
-    await door.search(builder);
+    await door.open(builder);
     expect(builder.pane(0).selected, WorkspaceTab.search);
-    expect(w.parts.workspace.fill.state, isNot(isA<FillIdle>()));
+    expect(w.parts.workspace.search.state, isNot(isA<SearchIdle>()));
     expect(w.requests.status.text, 'Earlier');
   });
 
   test('starts nothing in a mode without a Search tab', () async {
     final reading = layout(readingTabs());
-    await door.search(reading);
+    await door.open(reading);
     expect(reading.pane(0).selected, WorkspaceTab.moves);
-    expect(w.parts.workspace.fill.state, isA<FillIdle>());
+    expect(w.parts.workspace.search.state, isA<SearchIdle>());
     expect(w.requests.status.text, 'Earlier');
   });
 
@@ -63,14 +63,14 @@ void main() {
     jobs.take(review, 'Reviewing', kind: EngineJobKind.review);
     addTearDown(() => jobs.release(review));
     final builder = layout(newWorkspaceTabs());
-    await door.search(builder);
+    await door.open(builder);
     expect(builder.pane(0).selected, WorkspaceTab.moves);
-    expect(w.parts.workspace.fill.state, isA<FillIdle>());
+    expect(w.parts.workspace.search.state, isA<SearchIdle>());
     expect(w.requests.status.text, 'Earlier');
   });
 
   test('says why when the board moves while the search is read', () async {
-    final searching = door.search(layout(newWorkspaceTabs()));
+    final searching = door.open(layout(newWorkspaceTabs()));
     w.session.cursor.forward();
     await searching;
     expect(
