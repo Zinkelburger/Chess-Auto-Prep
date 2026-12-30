@@ -54,4 +54,25 @@ void main() {
       expect(fixture.files.listings, listings);
     },
   );
+
+  test('opening a file that is no repertoire reads nothing again', () async {
+    fixture = await openLibrary([kid]);
+    final listings = fixture.files.listings;
+    var told = 0;
+    fixture.library.catalog.addListener(() => told++);
+    const text = '// Main\n// Color: White\n\n';
+    for (final path in [
+      '/studies/Endgames.pgn',
+      '/games/Tata Steel.pgn',
+      '/tactics/tactics.pgn',
+    ]) {
+      final elsewhere = ChapterRef.at(path);
+      fixture.store.documents[elsewhere] = Opened(text, scriptedRevision(text));
+      await fixture.session.open(elsewhere);
+      await pumpEventQueue();
+      expect(fixture.session.source, elsewhere);
+    }
+    expect(fixture.files.listings, listings);
+    expect(told, 0);
+  });
 }

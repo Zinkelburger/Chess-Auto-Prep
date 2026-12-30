@@ -599,15 +599,17 @@ final class Library extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// The workspace opened a chapter this list does not have, so the list is
-  /// out of date: saving a copy of a document that can take no more words
-  /// hands the session to the copy, and that file was written a moment ago.
-  /// Reading the folders again is what puts it in the list and selects it.
+  /// The workspace opened a chapter of this library the list does not have,
+  /// so the list is out of date: saving a copy of a document that can take no
+  /// more words hands the session to the copy, and that file was written a
+  /// moment ago. Reading the folders again is what puts it in the list and
+  /// selects it. A study, a game file or the puzzles are never in it.
   void _followTheSession() {
     final open = _session.source;
     if (open == _showing) return;
     _showing = open;
-    if (open == null || listsChapter(_state, open.path)) return;
+    if (open == null || !p.isWithin(_root, open.path)) return;
+    if (listsChapter(_state, open.path)) return;
     unawaited(refresh());
   }
 
