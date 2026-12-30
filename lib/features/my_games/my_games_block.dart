@@ -14,6 +14,7 @@ import '../../ui/list_sizes.dart';
 import '../../ui/longest_fit.dart';
 import '../../ui/pane_header.dart';
 import '../../ui/problem_line.dart';
+import '../../ui/status_bar.dart';
 import '../../ui/theme.dart';
 import '../../ui/toggle_chip.dart';
 import '../../ui/tool_button.dart';
@@ -308,6 +309,7 @@ Widget _action({
 
 /// Opens the usernames and keeps what was typed. Nothing downloads.
 Future<void> editAccounts(BuildContext context, MyGames games) async {
+  final say = StatusScope.of(context);
   final files = await games.files?.paths() ?? const [];
   if (!context.mounted) return;
   final chosen = await showDialog<_Chosen>(
@@ -321,7 +323,12 @@ Future<void> editAccounts(BuildContext context, MyGames games) async {
     chesscom: chosen.chesscom,
     names: chosen.names,
   );
-  await games.removeFiles(chosen.removed);
+  if (!await games.removeFiles(chosen.removed)) {
+    say(
+      'Could not remove ${chosen.removed.map(p.basename).join(', ')}. '
+      'Try again.',
+    );
+  }
 }
 
 /// What to keep: a blank username for none, and the files to take away.

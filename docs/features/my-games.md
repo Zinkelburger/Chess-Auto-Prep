@@ -189,7 +189,8 @@ FIDE ID in the file decides. A game corrected in its file (a name, the date,
 the last moves added) stays the same game with its puzzles and their history,
 and is reviewed again only when its moves changed; one taken out of the file
 goes, as do the games of a file taken away, unless another file has them. `No
-games in {file}.`; `Could not read {file}: {detail}`.
+games in {file}.`; `Could not read {file}: {detail}`. A file whose removal
+could not be saved stays with its games: `Could not remove {file}. Try again.`
 
 **Time-control chips** — at least one stays on; locked while a review runs →
 saved in settings (`myGameSpeeds`), drops the paused queue. They decide both

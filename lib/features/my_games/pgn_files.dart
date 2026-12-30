@@ -61,12 +61,14 @@ final class PgnFiles implements RecentGames {
       ) !=
       null;
 
-  /// Takes the files at [paths] off the list. Answers the ids of the games
-  /// that came from no other: none when that was not kept, as the files are
-  /// then still on the list.
-  Future<Set<String>> remove(Set<String> paths) async {
+  /// Takes the files at [paths] off the list, and the games that came from
+  /// no other out of the user's. Answers the ids of those games; null when
+  /// that could not be saved, and the files are then still on the list.
+  Future<Set<String>?> remove(Set<String> paths) async {
     var gone = const <String>{};
+    var taken = const <String, Set<String>>{};
     final kept = await _notes.update((notes) {
+      taken = {for (final path in paths) path: ?notes.files[path]};
       final kept = {
         for (final MapEntry(:key, :value) in notes.files.entries)
           if (!paths.contains(key)) key: value,
@@ -76,7 +78,14 @@ final class PgnFiles implements RecentGames {
       }.difference({for (final ids in kept.values) ...ids});
       return notes.copyWith(files: kept);
     });
-    return kept == null ? const {} : gone;
+    if (kept == null) return null;
+    if (await _cache.revise(site, '', gone: gone)) return gone;
+    // Their games are still there, and only a file on the list can take
+    // them away the next time.
+    await _notes.update(
+      (notes) => notes.copyWith(files: {...notes.files, ...taken}),
+    );
+    return null;
   }
 
   /// The games [username], the names the user goes by, played in the files.

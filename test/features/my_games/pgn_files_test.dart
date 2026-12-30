@@ -1,12 +1,16 @@
 // The user's own PGN files beside their accounts: whose games they are, what
 // is new in them, and taking one away again.
+import 'dart:async';
+
 import 'package:chess_auto_prep/chess/tactics/game_ids.dart';
 import 'package:chess_auto_prep/features/my_games/add_pgn.dart';
 import 'package:chess_auto_prep/features/my_games/my_games.dart';
 import 'package:chess_auto_prep/features/my_games/my_games_block.dart';
 import 'package:chess_auto_prep/storage/my_games_files.dart';
 import 'package:chess_auto_prep/storage/my_games_notes.dart';
+import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/storage/pgn_file_import.dart';
+import 'package:chess_auto_prep/ui/status_bar.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -151,17 +155,86 @@ void main() {
     hold(file, [_game(me, 'Dimov, Hana', 1)]);
     await full.games.addFile(file, names: me);
     notes.full = true;
-    await full.games.removeFiles({file});
+    expect(await full.games.removeFiles({file}), isFalse);
     expect((await notes.read()).files.keys, [file]);
     expect(await full.cache.all(GameSite.pgn, me), hasLength(1));
     // Asked again once there is room, both go.
     notes.full = false;
-    await full.games.removeFiles({file});
+    expect(await full.games.removeFiles({file}), isTrue);
     expect((await notes.read()).files, isEmpty);
     expect(
       await full.cache.snapshotAll(GameSite.pgn, me),
       isA<CachedGamesSnapshot>().having((s) => s.games, 'games', isEmpty),
     );
+  });
+
+  test('a file whose games could not be taken out stays on the list, and '
+      'goes with them when asked again', () async {
+    hold(file, [_game(me, 'Dimov, Hana', 1), _game(me, 'Dimov, Hana', 2)]);
+    await r.games.addFile(file, names: me);
+    final ids = (await r.cache.notes.read()).files[file];
+    r.store.deletes.add(const IoFailure('The disk is full.'));
+    expect(await r.games.removeFiles({file}), isFalse);
+    expect((await r.cache.notes.read()).files, {file: ids});
+    expect(await saved(), ['1', '2']);
+    expect(await r.games.removeFiles({file}), isTrue);
+    expect((await r.cache.notes.read()).files, isEmpty);
+    expect(
+      await r.cache.snapshotAll(GameSite.pgn, me),
+      isA<CachedGamesSnapshot>().having((s) => s.games, 'games', isEmpty),
+    );
+  });
+
+  testWidgets('taking a file away in My accounts that cannot be saved is said '
+      'by its name', (tester) async {
+    final notes = _FullNotes();
+    final full = ReviewRig(
+      accounts: {},
+      files: disk,
+      picker: ScriptedPicker(file),
+      notes: notes,
+    );
+    addTearDown(full.dispose);
+    hold(file, [_game(me, 'Dimov, Hana', 1)]);
+    await tester.runAsync(() => full.games.addFile(file, names: me));
+    final said = <String>[];
+    late BuildContext context;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: darkTheme(),
+        home: Scaffold(
+          body: StatusScope(
+            say: (sentence, {action, problem = true}) => said.add(sentence),
+            child: Builder(
+              builder: (inner) {
+                context = inner;
+                return const SizedBox();
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+    Future<void> takeAway() async {
+      unawaited(editAccounts(context, full.games));
+      await tester.pumpAndSettle();
+      final chip = tester.widget<InputChip>(find.byType(InputChip));
+      chip.onDeleted!();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save'));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    notes.full = true;
+    await takeAway();
+    expect(said, ['Could not remove weekend.pgn. Try again.']);
+    notes.full = false;
+    await takeAway();
+    expect(said, hasLength(1));
+    expect((await notes.read()).files, isEmpty);
   });
 
   test('a known username in the file needs no asking', () async {

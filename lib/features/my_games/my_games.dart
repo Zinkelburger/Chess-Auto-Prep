@@ -285,17 +285,21 @@ final class MyGames extends ChangeNotifier {
       });
 
   /// Takes the PGN files at [paths] off the list, and the games out of the
-  /// user's that came from no other.
-  Future<void> removeFiles(Set<String> paths) => _claim(null, () async {
-    if (files == null || paths.isEmpty) return;
-    final gone = await files!.remove(paths);
-    if (gone.isEmpty) return;
-    await _cache.revise(GameSite.pgn, accounts.fileNames, gone: gone);
-    if (_disposed) return;
-    _queue = const [];
-    _gamesRevision++;
-    notifyListeners();
-  });
+  /// user's that came from no other. False when that was not kept, and the
+  /// files and their games are as they were.
+  Future<bool> removeFiles(Set<String> paths) async {
+    final files = this.files;
+    if (files == null || paths.isEmpty) return true;
+    return _claim(false, () async {
+      final gone = await files.remove(paths);
+      if (gone == null) return false;
+      if (gone.isEmpty || _disposed) return true;
+      _queue = const [];
+      _gamesRevision++;
+      notifyListeners();
+      return true;
+    });
+  }
 
   /// Keeps both usernames; a blank one forgets that account. [names], when
   /// given, are the user's in PGN files. Nothing is downloaded, and games a
