@@ -9,6 +9,8 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
 import '../diagnostics/log.dart';
+import 'arriving_file.dart';
+import 'disk_problems.dart';
 
 /// One of Hivemind's NVIDIA (TensorRT) bundles as its release publishes
 /// it: where it is, its SHA-256 and size, the folder the zip holds and the
@@ -267,27 +269,23 @@ final class HivemindGpu extends ChangeNotifier {
   /// [response]'s body onto the part from byte [from]: appended, or the
   /// part written afresh when [from] is 0.
   Future<void> _write(HttpClientResponse response, int from) async {
-    final sink = _part.openWrite(
-      mode: from > 0 ? FileMode.append : FileMode.write,
-    );
     var received = from;
     final told = Stopwatch()..start();
-    try {
-      await for (final chunk in response) {
+    await writeArriving(
+      _part,
+      response.map((chunk) {
         received += chunk.length;
         if (received > bundle.bytes) {
           throw const _Failure('The download is larger than published.');
         }
-        sink.add(chunk);
         if (told.elapsed >= progressEvery) {
           told.reset();
           _set(GpuDownloading(received, bundle.bytes));
         }
-      }
-    } finally {
-      await sink.flush();
-      await sink.close();
-    }
+        return chunk;
+      }),
+      mode: from > 0 ? FileMode.append : FileMode.write,
+    );
     if (_cancelled) return;
     _set(GpuDownloading(received, bundle.bytes));
     if (received < bundle.bytes) {
@@ -374,8 +372,10 @@ final class HivemindGpu extends ChangeNotifier {
     SocketException() ||
     HttpException() ||
     TlsException() => 'The download was interrupted. Resume to carry on.',
-    FileSystemException(:final message, :final path) =>
-      'Could not write ${path ?? 'the download'}: $message.',
+    FileSystemException() => failedBecause(
+      'Could not write the download.',
+      error,
+    ),
     _ => 'The download failed: $error',
   };
 

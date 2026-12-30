@@ -6,6 +6,8 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
+import '../support/full_disk.dart';
+
 const bytes = [1, 2, 3, 4, 5];
 final ExpectedPayload expected = (
   tag: 'v1.17.0',
@@ -119,6 +121,32 @@ void main() {
       stop: never,
     );
     expect(received, isA<ReceiveFailed>());
+    expect(files(), isEmpty);
+  });
+
+  test('a disk that fills up stops the transfer there, not at its end, and '
+      'leaves nothing', () async {
+    final disk = FullDisk(3);
+    final many = List.filled(100, [7, 7]);
+    var sent = 0;
+    Stream<List<int>> chunks() async* {
+      for (final chunk in many) {
+        sent++;
+        yield chunk;
+      }
+    }
+
+    final received = await disk.run(
+      () => folder.receive(
+        (tag: 'v1.17.0', name: expected.name, size: 200, sha256: 'a' * 64),
+        chunks(),
+        progress: (_) {},
+        stop: never,
+      ),
+    );
+    expect(received, isA<ReceiveFailed>());
+    expect(sent, lessThan(5));
+    expect(disk.open, 0, reason: 'the file is closed');
     expect(files(), isEmpty);
   });
 

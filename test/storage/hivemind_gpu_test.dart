@@ -13,6 +13,8 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
+import '../support/full_disk.dart';
+
 const _folder = 'hivemind-test-tensorrt';
 
 /// A zip shaped like the release's: one top folder with the launcher, a
@@ -333,6 +335,35 @@ void main() {
       (path: '/bundle.zip', from: 60000),
     ]);
     expect(await File(launcher()).exists(), isTrue);
+  });
+
+  test('a disk that fills up stops the download and says so, and a try with '
+      'room again resumes from what is there', () async {
+    // The rest is still to come when the disk fills up.
+    server.holdAfter = 120000;
+    final disk = FullDisk(50000);
+    final owner = gpu();
+    final done = disk.run(owner.download);
+    await server.holding.future;
+    while (disk.room > 0 || disk.open > 0) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    server.release();
+    await done.timeout(
+      const Duration(seconds: 10),
+      onTimeout: () => fail('still ${owner.state}'),
+    );
+    final failed = owner.state as GpuFailed;
+    expect(failed.reason, contains('full'));
+    expect(failed.partial, 50000);
+    expect(await part().length(), 50000);
+    expect(disk.open, 0, reason: 'the file is closed');
+    expect(owner.busy, isFalse);
+
+    disk.room = 1 << 30;
+    await disk.run(owner.download);
+    expect(owner.state, isA<GpuInstalled>());
+    expect(server.seen.last, (path: '/bundle.zip', from: 50000));
   });
 
   test('a server that answers a resume with the whole file starts the file '

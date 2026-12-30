@@ -161,7 +161,8 @@ void main() {
     expect(find.byType(AlertDialog), findsOneWidget);
 
     bytes.add(releaseBytes.sublist(3));
-    await tester.runAsync(bytes.close);
+    // Closed once the last chunk is in the file, which [work] lets happen.
+    unawaited(bytes.close());
     await work(tester);
     expect(find.byType(AlertDialog), findsNothing);
     expect(updates.status, isA<UpdateArmed>());

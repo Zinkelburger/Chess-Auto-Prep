@@ -6,6 +6,7 @@ import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
 import '../diagnostics/log.dart';
+import 'arriving_file.dart';
 
 /// Downloaded updates, under `updates/` in the app's cache folder.
 ///
@@ -203,36 +204,19 @@ final class UpdateFolder {
     void Function(int received) progress,
     Future<void> stop,
   ) async {
-    final sink = part.openWrite();
-    final done = Completer<Received?>();
     var received = 0;
-    late final StreamSubscription<List<int>> subscription;
-    void end(Received? outcome) {
-      if (done.isCompleted) return;
-      unawaited(subscription.cancel());
-      done.complete(outcome);
+    final arriving = bytes.map((chunk) {
+      received += chunk.length;
+      if (received > expected.size) throw const _TooLarge();
+      progress(received);
+      return chunk;
+    });
+    try {
+      final whole = await writeArriving(part, arriving, stop: stop);
+      if (!whole) return const ReceiveCancelled();
+    } on _TooLarge {
+      return const Refused(Refusal.tooLarge);
     }
-
-    subscription = bytes.listen(
-      (chunk) {
-        received += chunk.length;
-        if (received > expected.size) {
-          return end(const Refused(Refusal.tooLarge));
-        }
-        sink.add(chunk);
-        progress(received);
-      },
-      onError: (Object error) {
-        log.w('download the update', error);
-        end(const ReceiveFailed());
-      },
-      onDone: () => end(null),
-      cancelOnError: true,
-    );
-    unawaited(stop.then((_) => end(const ReceiveCancelled())));
-    final outcome = await done.future;
-    await sink.close();
-    if (outcome != null) return outcome;
     if (received != expected.size) return const Refused(Refusal.sizeMismatch);
     return await _sha256Of(part.path) == expected.sha256
         ? null
@@ -285,4 +269,9 @@ final class UpdateFolder {
       log.w('remove an update download', error);
     }
   }
+}
+
+/// More bytes came than the release promised.
+final class _TooLarge implements Exception {
+  const _TooLarge();
 }
