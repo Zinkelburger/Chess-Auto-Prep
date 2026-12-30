@@ -85,6 +85,32 @@ void main() {
     expect(study.session.source, study.ref, reason: 'the open study stays');
   });
 
+  test('a rename asked for while the file is being changed says so, and so '
+      'does its retry', () async {
+    final study = await openStudy(twoChapterStudy);
+    addTearDown(study.dispose);
+    const running = 'Another change is still running.';
+    Future<StudyResult> during(
+      String path,
+      Future<StudyResult> Function() command,
+    ) => study.session.access.changing(path, command);
+
+    for (final path in [study.ref.path, studyRef('Old').path]) {
+      final renamed = await during(
+        path,
+        () => study.studies.rename(study.ref, 'Old'),
+      );
+      expect((renamed as StudyProblem).sentence, running);
+    }
+
+    study.store.moves.add(const IoFailure('interrupted'));
+    await study.studies.rename(study.ref, 'Old');
+    final retried = await during(study.ref.path, study.studies.retryRename);
+    expect((retried as StudyProblem).sentence, running);
+    expect(await study.studies.retryRename(), isA<StudyDone>());
+    expect(study.store.documents.containsKey(studyRef('Old')), isTrue);
+  });
+
   group('restoring', () {
     const inRecovery = '$studiesRoot/$recoveryFolder/Old.pgn';
 

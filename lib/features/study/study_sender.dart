@@ -93,16 +93,21 @@ final class StudySender extends ChangeNotifier {
             'Lichess keeps at most $maxChapters chapters in a study. Split '
             'this one first.',
           )
-        : !await _writer.signedIn
-        ? SendFailed.of(LichessWriteProblem.signedOut)
         : null;
     if (problem != null) {
       _set(problem);
       return;
     }
+    // Before anything is waited for: a second press meanwhile would make a
+    // second study.
     _set(Sending(0, chapter!.lines.length));
     final String? study;
     try {
+      if (!await _writer.signedIn) {
+        _set(SendFailed.of(LichessWriteProblem.signedOut));
+        return;
+      }
+      if (_disposed) return;
       study = into ?? await _created(chapter);
     } on Object catch (error) {
       // Only the kind of failure: the error may carry the credential.
@@ -290,8 +295,11 @@ final class StudySender extends ChangeNotifier {
     }
 
     if (_session.source == source) {
-      _session.apply(linked, writes: true);
-      return placed;
+      final refused = _session.apply(linked, writes: true);
+      if (refused != null) {
+        log.w('keep the Lichess links of ${source.path}', refused);
+      }
+      return refused == null && placed;
     }
     final written = await writeAway?.call(source, linked) ?? false;
     return written && placed;

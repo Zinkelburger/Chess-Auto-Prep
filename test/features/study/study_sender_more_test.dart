@@ -14,10 +14,12 @@ import 'package:chess_auto_prep/chess/pgn/study_lichess.dart';
 import 'package:chess_auto_prep/features/study/study_import_source.dart';
 import 'package:chess_auto_prep/features/study/study_sender.dart';
 import 'package:chess_auto_prep/net/lichess_studies.dart';
+import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/workspace/document/study_choice.dart';
 import 'package:chess_auto_prep/workspace/document/study_drafts.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/scripted_store.dart';
 import '../../support/scripted_study_writer.dart';
 import '../../support/study_fixture.dart';
 
@@ -303,5 +305,30 @@ void main() {
     final sending = own.send();
     own.dispose();
     await expectLater(sending, completes);
+  });
+
+  test('links the open study refuses are said to be missing', () async {
+    final (fixture, sender) = await open(_chapter('Round 1'));
+    final text = fixture.onDisk;
+    fixture.store.documents[fixture.ref] = Opened(
+      text,
+      scriptedRevision(text),
+      readOnly: 'Another program holds this file.',
+    );
+    await fixture.session.open(fixture.ref, game: 0);
+    await sender.send();
+    expect(lichess.added, hasLength(1));
+    final failed = sender.state as SendFailed;
+    expect(failed.sentence, contains('sending again adds them again'));
+    expect(failed.study, 'wxyz9876');
+  });
+
+  test('a second send asked for while the first looks up the account makes '
+      'no second study', () async {
+    final (_, sender) = await open(_chapter('Round 1'));
+    await Future.wait([sender.send(), sender.send()]);
+    expect(lichess.created, hasLength(1));
+    expect(lichess.added, hasLength(1));
+    expect(sender.state, isA<SendDone>());
   });
 }

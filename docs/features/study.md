@@ -183,6 +183,8 @@ study. Unconfirmed restores retain the original operation/revision and offer
 **Retry save**, even when the source recovery file has already moved. Restoring
 refreshes the study list without taking the user away from the current
 document.
+A delete that could not finish is finished by recovery; the open
+study is closed then, unless something was typed in it since.
 
 Rename preserves the file's PGN bytes. Players' study links and prep files,
 and group study links, must be updated before a linked study can be renamed

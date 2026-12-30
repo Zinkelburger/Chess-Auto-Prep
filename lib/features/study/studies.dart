@@ -160,7 +160,8 @@ final class Studies extends ChangeNotifier {
 
   /// Reads the folder again. A refresh overtaken by a newer one discards its
   /// answer, and a list already on screen stays there while the new one is
-  /// read.
+  /// read. Listing the folder is an access at which recovery may have finished
+  /// deleting the open study, which is let go then.
   Future<void> refresh() async {
     final ticket = _refreshes.begin();
     if (_state is! StudiesLoaded) _set(const StudiesLoading());
@@ -170,6 +171,7 @@ final class Studies extends ChangeNotifier {
       StudiesListed(:final studies) => StudiesLoaded(studies),
       StudiesUnreadable(:final detail) => _loadFailed(detail),
     });
+    await _changes.followPending();
   }
 
   /// A study with one empty chapter in it.

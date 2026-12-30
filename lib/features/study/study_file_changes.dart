@@ -19,8 +19,10 @@ import 'studies_state.dart';
 /// Each change reads the revision it acts on when it runs, holding the file
 /// against opening while it does ([changing]). A rename or restore the store
 /// could not confirm keeps its operation id and the revision it read until a
-/// retry settles it ([canRetryRename], [canRetryRestore]). A study that
-/// Players links to is neither renamed nor deleted.
+/// retry settles it ([canRetryRename], [canRetryRestore]). A delete the store
+/// recorded and did not finish needs no retry: recovery carries it out at a
+/// later access, and the open study is let go then ([followPending]). A study
+/// that Players links to is neither renamed nor deleted.
 final class StudyFileChanges {
   StudyFileChanges({
     required this._store,
@@ -47,7 +49,7 @@ final class StudyFileChanges {
 
   /// A rename changes the file's name, preserving all PGN bytes and tags.
   /// The original revision and operation id survive an uncertain result.
-  _StudyRename? _rename;
+  _StudyMove? _rename;
   bool get canRetryRename => _rename != null;
 
   /// Whether the rename waiting for a retry is of [from] to [to].
@@ -58,41 +60,58 @@ final class StudyFileChanges {
   Future<StudyResult> rename(ChapterRef study, ChapterRef to) async {
     final linkProblem = await _linked(study, doing: 'renaming');
     if (linkProblem != null) return StudyProblem(linkProblem);
-    return _session.access.changing(
+    await followPending();
+    return _changingBoth(
       study.path,
-      () => _session.access.changing(
-        to.path,
-        () => _withRevision(study, (revision) async {
-          final id = newOperationId();
-          final token = Object();
-          if (_session.source == study &&
-              !_saver.beginExternal(token, revision)) {
-            return studyChangedOnDisk;
-          }
-          final pending = pendingWrites ?? PendingWrites();
-          Future<store.MoveResult> work() =>
-              _store.move(study, to, expected: revision, operationId: id);
-          final obligation = pending.accept<store.MoveResult>(
-            resource: _resource,
-            label: 'Rename study',
-            work: work,
-            // One the store recorded is finished by recovery, so exit
-            // does not ask about it.
-            problem: (result) =>
-                result is store.IoFailure && result is! store.Unfinished
-                ? result.detail
-                : null,
-          );
-          _rename = _StudyRename(
-            study,
-            to,
-            token,
-            obligation,
-            () => pending.track(_resource, work(), label: 'Rename study'),
-          );
-          return _finishRename();
-        }),
-      ),
+      to.path,
+      () => _withRevision(study, (revision) async {
+        final token = Object();
+        if (_session.source == study &&
+            !_saver.beginExternal(token, revision)) {
+          return studyChangedOnDisk;
+        }
+        _rename = _accepted(
+          'Rename study',
+          study,
+          to,
+          token: token,
+          expected: revision,
+        );
+        return _finishRename();
+      }),
+    );
+  }
+
+  /// The move of [from] to [to] under one operation id, accepted as owed
+  /// until it is known what became of it.
+  _StudyMove _accepted(
+    String label,
+    ChapterRef from,
+    ChapterRef to, {
+    required Object token,
+    required Revision expected,
+  }) {
+    final id = newOperationId();
+    final pending = pendingWrites ?? PendingWrites();
+    Future<store.MoveResult> work() =>
+        _store.move(from, to, expected: expected, operationId: id);
+    final obligation = pending.accept<store.MoveResult>(
+      resource: _resource,
+      label: label,
+      work: work,
+      // One the store recorded is finished by recovery, so exit does not ask
+      // about it.
+      problem: (result) =>
+          result is store.IoFailure && result is! store.Unfinished
+          ? result.detail
+          : null,
+    );
+    return _StudyMove(
+      from,
+      to,
+      token,
+      obligation,
+      () => pending.track(_resource, work(), label: label),
     );
   }
 
@@ -127,29 +146,22 @@ final class StudyFileChanges {
   Future<StudyResult> retryRename() async {
     final move = _rename;
     if (move == null) return const StudyDone();
-    return _session.access.changing(
+    return _changingBoth(
       move.from.path,
-      () => _session.access.changing(
-        move.to.path,
-        () async => _session.source == move.from
-            ? await _saver.holdStill(
-                    (_) => _finishRename(),
-                    continuing: move.token,
-                  ) ??
-                  studyChangedOnDisk
-            : _finishRename(),
-      ),
+      move.to.path,
+      () async => _session.source == move.from
+          ? await _saver.holdStill(
+                  (_) => _finishRename(),
+                  continuing: move.token,
+                ) ??
+                studyChangedOnDisk
+          : _finishRename(),
     );
   }
 
   Future<StudyResult> _finishRename() async {
     final move = _rename!;
-    // A recorded rename left the obligations when the store answered
-    // Unfinished; asking again under its id follows it to where recovery
-    // carried it, and a refusal while it is still owed stays unasked at exit.
-    final result = move.pending.committed
-        ? await move.again()
-        : await move.pending.run();
+    final result = await move.run();
     if (result is! store.IoFailure) _rename = null;
     switch (result) {
       case store.Moved():
@@ -177,7 +189,7 @@ final class StudyFileChanges {
     }
   }
 
-  _StudyRename? _restore;
+  _StudyMove? _restore;
   bool get canRetryRestore => _restore != null;
   Future<StudyResult> restore(DeletedChapter deleted, {String? name}) async {
     final wanted = name ?? deleted.name;
@@ -196,54 +208,34 @@ final class StudyFileChanges {
       }
       return retryRestore();
     }
-    return changing(
-      from.path,
-      () => changing(to.path, () async {
-        final read = await _store.open(from);
-        if (read is! store.Opened) {
-          return const StudyProblem(
-            'That deleted study could not be read. Refresh and try again.',
-          );
-        }
-        if (read.readOnly case final reason?) return StudyProblem(reason);
-        final id = newOperationId();
-        final pending = pendingWrites ?? PendingWrites();
-        Future<store.MoveResult> work() =>
-            _store.move(from, to, expected: read.revision, operationId: id);
-        _restore = _StudyRename(
-          from,
-          to,
-          Object(),
-          pending.accept<store.MoveResult>(
-            resource: _resource,
-            label: 'Restore study',
-            work: work,
-            problem: (result) =>
-                result is store.IoFailure && result is! store.Unfinished
-                ? result.detail
-                : null,
-          ),
-          () => pending.track(_resource, work(), label: 'Restore study'),
+    return _changingBoth(from.path, to.path, () async {
+      final read = await _store.open(from);
+      if (read is! store.Opened) {
+        return const StudyProblem(
+          'That deleted study could not be read. Refresh and try again.',
         );
-        return _finishRestore();
-      }),
-    );
+      }
+      if (read.readOnly case final reason?) return StudyProblem(reason);
+      _restore = _accepted(
+        'Restore study',
+        from,
+        to,
+        token: Object(),
+        expected: read.revision,
+      );
+      return _finishRestore();
+    });
   }
 
   Future<StudyResult> retryRestore() async {
     final move = _restore;
     if (move == null) return const StudyDone();
-    return changing(
-      move.from.path,
-      () => changing(move.to.path, _finishRestore),
-    );
+    return _changingBoth(move.from.path, move.to.path, _finishRestore);
   }
 
   Future<StudyResult> _finishRestore() async {
     final move = _restore!;
-    final result = move.pending.committed
-        ? await move.again()
-        : await move.pending.run();
+    final result = await move.run();
     if (result is! store.IoFailure) _restore = null;
     return switch (result) {
       store.Moved() => const StudyDone(),
@@ -265,10 +257,17 @@ final class StudyFileChanges {
   Future<StudyResult> delete(ChapterRef study) async {
     final linkProblem = await _linked(study, doing: 'deleting');
     if (linkProblem != null) return StudyProblem(linkProblem);
+    await followPending();
     return changing(
       study.path,
       () => _withRevision(study, (revision) async {
-        switch (await _store.delete(study, expected: revision)) {
+        final id = newOperationId();
+        final deleted = await _store.delete(
+          study,
+          expected: revision,
+          operationId: id,
+        );
+        switch (deleted) {
           case store.Deleted():
             if (_session.source == study) _session.closed();
             return const StudyDone();
@@ -278,11 +277,84 @@ final class StudyFileChanges {
               'then try again.',
             );
           case store.IoFailure(:final detail):
+            if (deleted is store.Unfinished && _session.source == study) {
+              _owe((study: study, id: id, expected: revision));
+            }
             return StudyProblem('Could not delete the study: $detail');
         }
       }),
     );
   }
+
+  /// The delete of the open study still to be carried out, and the follow of
+  /// it that is running; see [followPending].
+  _OwedDelete? _owed;
+  Future<bool>? _following;
+
+  void _owe(_OwedDelete owed) {
+    _owed = owed;
+    _saver.owesMove(followPending);
+  }
+
+  void _settle(_OwedDelete owed) {
+    if (_owed != owed) return;
+    _owed = null;
+    _saver.owesMove(null);
+  }
+
+  /// Lets the open study go once recovery has carried out its unfinished
+  /// delete. Whether its file is gone by that delete, so that a save which
+  /// finds it gone has met no conflict; false when none is owed or the file is
+  /// still there, and saves go on going to it. Asked by such a save
+  /// ([DocumentSaver.owesMove]), after the folder is listed and before the
+  /// next rename or delete.
+  ///
+  /// The store is asked again under the delete's own id only once the file is
+  /// gone, which it answers from its receipt: nothing here retries the disk. A
+  /// study with words typed after the delete stays up with them, for Save a
+  /// copy.
+  Future<bool> followPending() {
+    final owed = _owed;
+    if (owed == null) return Future.value(false);
+    return _following ??= _follow(owed)
+        .onError<Object>((error, _) {
+          log.w('follow the unfinished delete of ${owed.study.path}', error);
+          return false;
+        })
+        .whenComplete(() => _following = null);
+  }
+
+  Future<bool> _follow(_OwedDelete owed) async {
+    final study = owed.study;
+    // The user may come back to the study before recovery is done.
+    if (_session.source != study) return false;
+    if (await _store.open(study) is! store.Absent) return false;
+    final deleted = await _store.delete(
+      study,
+      expected: owed.expected,
+      operationId: owed.id,
+    );
+    switch (deleted) {
+      case store.Deleted():
+        _settle(owed);
+        if (_session.source != study || !_saver.settled) return false;
+        _session.closed();
+        return true;
+      case store.Conflict():
+        // Not this delete's doing: somebody else took the file.
+        _settle(owed);
+        return false;
+      case store.IoFailure():
+        // Gone from its name and still recorded: on its way.
+        return _session.source == study;
+    }
+  }
+
+  Future<StudyResult> _changingBoth(
+    String from,
+    String to,
+    Future<StudyResult> Function() work,
+  ) => changing(from, () => changing(to, work));
 
   /// Runs [work] with opening [path] held off until it is over. Another
   /// command already changing that file is a refusal, not a wait.
@@ -332,13 +404,25 @@ final class StudyFileChanges {
   ) async => await _saver.holdStill(write) ?? studyChangedOnDisk;
 }
 
-final class _StudyRename {
-  const _StudyRename(this.from, this.to, this.token, this.pending, this.again);
+/// A delete the store recorded: known to it by [id], and the file by the
+/// version it had.
+typedef _OwedDelete = ({ChapterRef study, String id, Revision expected});
+
+/// A rename or a restore, kept until it is known what became of it.
+final class _StudyMove {
+  const _StudyMove(this.from, this.to, this.token, this._pending, this._again);
   final Object token;
   final ChapterRef from, to;
-  final PendingObligation<store.MoveResult> pending;
+  final PendingObligation<store.MoveResult> _pending;
 
   /// The same move under the same operation id, waited for at exit but not
-  /// asked about: for a rename the store recorded.
-  final Future<store.MoveResult> Function() again;
+  /// asked about.
+  final Future<store.MoveResult> Function() _again;
+
+  /// Asks for the move, or asks again. One the store recorded left the
+  /// obligations when it answered Unfinished; asking again under its id
+  /// follows it to where recovery carried it, and a refusal while it is still
+  /// owed stays unasked at exit.
+  Future<store.MoveResult> run() =>
+      _pending.committed ? _again() : _pending.run();
 }
