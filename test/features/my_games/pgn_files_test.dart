@@ -5,6 +5,7 @@ import 'package:chess_auto_prep/features/my_games/add_pgn.dart';
 import 'package:chess_auto_prep/features/my_games/my_games.dart';
 import 'package:chess_auto_prep/features/my_games/my_games_block.dart';
 import 'package:chess_auto_prep/storage/my_games_files.dart';
+import 'package:chess_auto_prep/storage/my_games_notes.dart';
 import 'package:chess_auto_prep/storage/pgn_file_import.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:flutter/material.dart';
@@ -17,6 +18,22 @@ String _game(String white, String black, int round, {String fide = ''}) =>
     '[Event "Harbour Open"]\n[Site "Here"]\n[Date "2026.12.1$round"]\n'
     '[Round "$round"]\n[White "$white"]\n[Black "$black"]\n[Result "1-0"]\n'
     '$fide\n1. e4 e5 2. Nf3 1-0';
+
+/// Notes on a disk that may be [full]: a change is worked out and not kept.
+final class _FullNotes implements MyGamesNotesStore {
+  final _kept = MemoryMyGamesNotes();
+  bool full = false;
+
+  @override
+  Future<MyGamesNotes> read() => _kept.read();
+
+  @override
+  Future<MyGamesNotes?> update(MyGamesNotes Function(MyGamesNotes) change) {
+    if (!full) return _kept.update(change);
+    change(_kept.notes);
+    return Future.value();
+  }
+}
 
 void main() {
   const me = 'Vexler, Ada';
@@ -97,6 +114,31 @@ void main() {
     await r.games.removeFiles({club});
     expect(
       await r.cache.snapshotAll(GameSite.pgn, me),
+      isA<CachedGamesSnapshot>().having((s) => s.games, 'games', isEmpty),
+    );
+  });
+
+  test('a file whose removal could not be kept keeps its games', () async {
+    final notes = _FullNotes();
+    final full = ReviewRig(
+      accounts: {},
+      files: disk,
+      picker: ScriptedPicker(file),
+      notes: notes,
+    );
+    addTearDown(full.dispose);
+    hold(file, [_game(me, 'Dimov, Hana', 1)]);
+    await full.games.addFile(file, names: me);
+    notes.full = true;
+    await full.games.removeFiles({file});
+    expect((await notes.read()).files.keys, [file]);
+    expect(await full.cache.all(GameSite.pgn, me), hasLength(1));
+    // Asked again once there is room, both go.
+    notes.full = false;
+    await full.games.removeFiles({file});
+    expect((await notes.read()).files, isEmpty);
+    expect(
+      await full.cache.snapshotAll(GameSite.pgn, me),
       isA<CachedGamesSnapshot>().having((s) => s.games, 'games', isEmpty),
     );
   });

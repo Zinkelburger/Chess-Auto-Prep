@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
 
@@ -95,18 +96,15 @@ final class MyGamesNotesFile implements MyGamesNotesStore {
 
   File get _file => File(p.join(folder, 'my_games.json'));
 
+  /// What can be shown now: nothing, while the disk will not read the file.
   @override
   Future<MyGamesNotes> read() async {
-    final file = _file;
     try {
-      if (!await file.exists()) return const MyGamesNotes();
-      return _decoded(await file.readAsString());
-    } on FormatException catch (error) {
-      await quarantine(support, file, error);
+      return await _kept() ?? const MyGamesNotes();
     } on Object catch (error) {
       log.w('read the notes on your games', error);
+      return const MyGamesNotes();
     }
-    return const MyGamesNotes();
   }
 
   @override
@@ -116,7 +114,9 @@ final class MyGamesNotesFile implements MyGamesNotesStore {
     try {
       await Directory(folder).create(recursive: true);
       return await withDirectoryLock(Directory(folder), () async {
-        final next = change(await read());
+        final kept = await _kept();
+        if (kept == null) return null;
+        final next = change(kept);
         await discardLeftoverStage(_file.path);
         await replaceFile(_file.path, utf8.encode(_encoded(next)));
         return next;
@@ -124,6 +124,26 @@ final class MyGamesNotesFile implements MyGamesNotesStore {
     } on Object catch (error) {
       log.w('keep the notes on your games', error);
       return null;
+    }
+  }
+
+  /// The notes in the file: empty when there is none, or once one that is not
+  /// notes is moved aside. Null while that one is still there, and throws when
+  /// the disk will not read the file now: neither may be written over.
+  Future<MyGamesNotes?> _kept() async {
+    final file = _file;
+    final Uint8List bytes;
+    try {
+      bytes = await file.readAsBytes();
+    } on PathNotFoundException {
+      return const MyGamesNotes();
+    }
+    try {
+      return _decoded(utf8.decode(bytes));
+    } on Object catch (error) {
+      // Read whole, so reading it again would say the same.
+      final aside = await quarantine(support, file, error);
+      return aside ? const MyGamesNotes() : null;
     }
   }
 

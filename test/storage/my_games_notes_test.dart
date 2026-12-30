@@ -1,9 +1,14 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:chess_auto_prep/chess/tactics/game_ids.dart';
 import 'package:chess_auto_prep/storage/my_games_notes.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
+
+import '../support/faulty_disk/fault_plan.dart';
+import '../support/faulty_disk/faulty_disk.dart';
+import '../support/faulty_disk/io_trace.dart';
 
 void main() {
   late Directory root;
@@ -65,5 +70,98 @@ void main() {
     expect(kept, contains('{"format": "somebody else'));
     await store.update((notes) => notes.copyWith(fresh: {'a'}));
     expect((await notesIn('Docs').read()).fresh, {'a'});
+  });
+
+  for (final (what, bytes) in [
+    ('text', [0x7b, 0xff, 0xfe]),
+    (
+      'a time there is',
+      utf8.encode('{"complete": {"a.pgn": {"rapid": 9223372036854775807}}}'),
+    ),
+  ]) {
+    test('a file that is not $what is moved aside too, so notes are kept '
+        'again', () async {
+      final file = File(
+        p.join(root.path, 'Docs', 'games_library', 'my_games.json'),
+      )..createSync(recursive: true);
+      file.writeAsBytesSync(bytes);
+      final store = notesIn('Docs');
+      expect((await store.update((n) => n.copyWith(fresh: {'a'})))?.fresh, {
+        'a',
+      });
+      expect((await store.read()).fresh, {'a'});
+      final kept = [
+        for (final entity in support.listSync(recursive: true))
+          if (entity is File) entity.readAsBytesSync(),
+      ];
+      expect(kept, [bytes]);
+    });
+  }
+
+  group('a write that cannot know what is kept', () {
+    late File file;
+    late String before;
+
+    setUp(() async {
+      await notesIn('Docs').update(
+        (notes) => notes.copyWith(
+          files: {
+            '/otb/weekend.pgn': {'a'},
+          },
+        ),
+      );
+      file = File(p.join(root.path, 'Docs', 'games_library', 'my_games.json'));
+      before = file.readAsStringSync();
+    });
+
+    /// Asks for one change while [plan] goes wrong, then for the same again.
+    Future<void> isRefusedOnce(FaultPlan plan, String kept) async {
+      final run = await FaultyDisk(root).run(plan, () async {
+        final store = notesIn('Docs');
+        final changed = await store.update((n) => n.copyWith(fresh: {'b'}));
+        return (changed: changed, left: file.readAsStringSync());
+      });
+      final end = run.end;
+      if (end is! Returned<({MyGamesNotes? changed, String left})>) {
+        fail('the run ended $end');
+      }
+      expect(end.value.changed, isNull);
+      expect(end.value.left, kept);
+      expect(
+        (await notesIn('Docs').update((n) => n.copyWith(fresh: {'b'})))!.fresh,
+        {'b'},
+      );
+    }
+
+    test('because the disk would not read it leaves it as it is', () async {
+      await isRefusedOnce(
+        FaultPlan.where(
+          (op) => op.kind == IoKind.read && op.path == file.path,
+          const FailBefore(IoError.eio),
+        ),
+        before,
+      );
+      expect((await notesIn('Docs').read()).files, {
+        '/otb/weekend.pgn': {'a'},
+      });
+    });
+
+    test('because a file that is not notes would not move aside leaves it '
+        'where it is', () async {
+      const foreign = '{"format": "somebody else';
+      file.writeAsStringSync(foreign);
+      await isRefusedOnce(
+        FaultPlan.where(
+          (op) => op.kind == IoKind.rename && op.path == file.path,
+          const FailBefore(IoError.eacces),
+        ),
+        foreign,
+      );
+      final kept = [
+        for (final entity in support.listSync(recursive: true))
+          if (entity is File) entity.readAsStringSync(),
+      ];
+      expect(kept, contains(foreign));
+    });
   });
 }

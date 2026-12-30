@@ -20,6 +20,7 @@ import 'package:chess_auto_prep/features/my_games/tactics_set.dart';
 import 'package:chess_auto_prep/net/recent_games.dart';
 import 'package:chess_auto_prep/storage/my_accounts.dart';
 import 'package:chess_auto_prep/storage/my_games_files.dart';
+import 'package:chess_auto_prep/storage/my_games_notes.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/storage/pgn_file_import.dart';
 import 'package:chess_auto_prep/storage/pgn_file_picker.dart';
@@ -362,6 +363,7 @@ final class ReviewRig {
     PgnFilePicker? picker,
     Map<GameSite, Account>? accounts,
     Map<String, EngineLine>? lines,
+    this.notes,
     DateTime Function() now = DateTime.now,
   }) : engine = AnsweringEngine(lines) {
     this.lichess = ScriptedSite(GameSite.lichess, [
@@ -419,7 +421,11 @@ final class ReviewRig {
     folder: (Directory(
       p.join(folder.path, 'games_library'),
     )..createSync()).path,
+    notes: notes,
   );
+
+  /// Where the notes on the games are kept; null for in memory.
+  final MyGamesNotesStore? notes;
   final AnsweringEngine engine;
   late final ScriptedSite lichess;
   late final ScriptedSite chesscom;
