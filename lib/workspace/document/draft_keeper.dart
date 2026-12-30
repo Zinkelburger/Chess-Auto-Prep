@@ -375,9 +375,13 @@ final class DraftKeeper {
     final file = await readChapter(name: source.fileName, text: draft.text);
     if (_disposed || _offered != draft) return;
     final base = '${p.basenameWithoutExtension(draft.path)} unsaved edits';
-    var result = await _saver.copyAside(file, beside: source, name: base);
+    var result = await _saver.copies.write(file, beside: source, name: base);
     for (var n = 2; result is CopyNameTaken && n <= 20; n++) {
-      result = await _saver.copyAside(file, beside: source, name: '$base $n');
+      result = await _saver.copies.write(
+        file,
+        beside: source,
+        name: '$base $n',
+      );
     }
     if (_disposed) return;
     switch (result) {

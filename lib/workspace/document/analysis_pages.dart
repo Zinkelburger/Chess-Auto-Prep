@@ -77,23 +77,12 @@ final class _AnalysisPages {
   }
 
   /// Shows [board] in place of whatever is up.
-  void putUp() {
-    final session = _session;
-    session
-      .._ended = session._held == null ? null : HeldEditsEnded.dropped
-      .._held = null
-      .._steps.forget()
-      .._document += 1
-      .._arrangement += 1
-      .._shown = (chapter: board.chapter, view: null)
-      .._file = null
-      .._refused = null
-      .._shownTo = null
-      .._flipped = false
-      .._saver.closed();
-    session.cursor._place(board.cursor);
-    session.notifyListeners();
-  }
+  void putUp() => _session._putUp(
+    (chapter: board.chapter, view: null),
+    file: null,
+    cursor: board.cursor,
+    writer: _session._saver.closed,
+  );
 
   /// An empty board in place of the file up: the one at hand when nothing
   /// was done on it, else a new one.

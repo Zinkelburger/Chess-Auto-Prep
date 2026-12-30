@@ -3,19 +3,21 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
-import '../../chess/pgn/chapter.dart';
 import '../../diagnostics/log.dart';
 import '../../storage/document_ref.dart';
 import '../../storage/edit_scope.dart';
 import '../../storage/pending_writes.dart';
 import '../../storage/pgn_document_store.dart' as store;
 import '../../storage/undo_reach.dart';
-import '../../ui/file_names.dart';
 import '../book/books.dart';
 import '../latest.dart';
+import 'document_copies.dart';
 import 'save_queue.dart';
+import 'save_state.dart';
 import 'session_results.dart';
 import 'undo_history.dart';
+
+export 'save_state.dart';
 
 part 'save_clock.dart';
 
@@ -53,6 +55,9 @@ final class DocumentSaver extends ChangeNotifier {
   final PendingWrites? pendingWrites;
   final Books? books;
 
+  /// Writes the document's words somewhere else; no part of saving it.
+  late final copies = DocumentCopies(_store, pendingWrites: pendingWrites);
+
   // A compound publication cannot absorb another edit after an uncertain
   // acknowledgement. Its exact draft and command id must settle first. One
   // fact, so this saver's own write and a command from outside can never
@@ -80,11 +85,6 @@ final class DocumentSaver extends ChangeNotifier {
   /// only reading the chapter again gives the editor a safe input.
   bool get retryNeedsReload =>
       referencesPending && _pending.isEmpty && _failedStep == null;
-  final _copies =
-      <
-        (DocumentRef, DocumentRef, String),
-        PendingObligation<store.CreateResult>
-      >{};
 
   final store.PgnDocumentStore _store;
 
@@ -767,78 +767,6 @@ final class DocumentSaver extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Writes [chapter] into a new file next to [beside], or in the folder
-  /// [into] when given, under [name].
-  ///
-  /// This is the one way out of a document that can take no more words — a
-  /// save the store stopped, a file this app may not write, a conflict the
-  /// user does not want to lose their draft to. It replaces nothing: the
-  /// name being taken is a result, never permission to overwrite.
-  ///
-  /// [name] is what the user typed, and a chapter's own name suggests it, so
-  /// it can hold anything: what a file cannot be called is replaced
-  /// ([importedName]), and the copy is always one file, never a folder of
-  /// its own. The answer names the file written.
-  Future<CopyResult> copyAside(
-    Chapter chapter, {
-    required DocumentRef beside,
-    required String name,
-    String? into,
-  }) async {
-    final base = p.extension(name) == '.pgn' ? p.withoutExtension(name) : name;
-    final original = p.basenameWithoutExtension(beside.path);
-    final file = '${importedName(base, fallback: '$original copy')}.pgn';
-    final target = DocumentRef(p.join(into ?? p.dirname(beside.path), file));
-    final text = writeChapter(chapter);
-    final pending = pendingWrites;
-    final store.CreateResult result;
-    if (pending == null) {
-      result = await _store.create(target, text);
-    } else {
-      // The name has been accepted: this publication now outlives its dialog
-      // or navigation request. A name dialog still awaiting input registers
-      // nothing. Only retrying this exact source snapshot and destination
-      // may clear its failed outcome; an unrelated successful copy may not.
-      final key = (beside, target, text);
-      final operation = _copies.putIfAbsent(key, () {
-        var uncertain = false;
-        return pending.accept(
-          resource: this,
-          label: 'Copy $file',
-          work: () async {
-            try {
-              final result = await _store.create(target, text);
-              if (result is store.IoFailure) uncertain = true;
-              return result;
-            } on Object {
-              uncertain = true;
-              rethrow;
-            }
-          },
-          problem: (value) => switch (value) {
-            store.Created() => null,
-            // A first collision confirms that this command wrote nothing.
-            // After an uncertain result, existence cannot prove our copy won.
-            store.Collision() when !uncertain => null,
-            store.Collision() =>
-              'A file named $file already exists; the copy was not confirmed.',
-            store.IoFailure(:final detail) => detail,
-          },
-        );
-      });
-      result = await operation.run();
-      if (operation.committed) _copies.remove(key);
-    }
-    return switch (result) {
-      store.Created() => CopySaved(
-        file,
-        of: (beside: beside, chapter: chapter),
-      ),
-      store.Collision() => const CopyNameTaken(),
-      store.IoFailure(:final detail) => CopyFailed(detail),
-    };
-  }
-
   @override
   void dispose() {
     _disposed = true;
@@ -872,97 +800,4 @@ final class _ByCommand extends _Barrier {
   const _ByCommand(this.command);
 
   final Object command;
-}
-
-// What a document's file is doing.
-//
-// The words the workspace reads off the saver: its widgets switch on these
-// and write the sentences, and nothing here knows how a file is written.
-
-/// What the file on disk is doing. Only [Saved] says it holds what the
-/// screen shows.
-sealed class SaveState {
-  const SaveState();
-}
-
-final class Saved extends SaveState {
-  const Saved();
-}
-
-final class Saving extends SaveState {
-  const Saving();
-}
-
-/// Edited and not written yet, either waiting for a save in flight or on its
-/// way out this instant.
-final class Unsaved extends SaveState {
-  const Unsaved();
-}
-
-final class SaveFailed extends SaveState {
-  const SaveFailed(this.detail);
-
-  /// The operating system's words; the widget writes the sentence.
-  final String detail;
-}
-
-/// The store stopped the save because the text would have changed a game
-/// the edit never touched. Nothing is taken away: the words are still on the
-/// screen, where Save a copy can have them, the file is as it was, and
-/// nothing more goes to disk until the user reloads or saves a copy.
-///
-/// A conflict for the user's purposes — reload or save a copy — but it is
-/// the app's mistake, not another writer's, so it says something else. The
-/// store has already put the game it would have changed in the log.
-final class SaveStopped extends SaveState {
-  const SaveStopped();
-}
-
-/// Someone else wrote the file. The draft is kept and nothing more is
-/// written until the user chooses what to do with it.
-final class SaveConflict extends SaveState {
-  const SaveConflict();
-}
-
-/// The file is not one this app may write at all. Nothing was edited and
-/// nothing will be: the document opened to read.
-final class DocumentReadOnly extends SaveState {
-  const DocumentReadOnly(this.detail);
-
-  /// For the log; the widget writes the sentence.
-  final String detail;
-}
-
-/// The file took an edit made elsewhere — a line move the store recorded
-/// and finishes itself, or one the user gave up on — so the chapter on screen
-/// may predate what it holds. Nothing typed is lost and nothing more is
-/// written until it is read again.
-final class DocumentFollowing extends SaveState {
-  const DocumentFollowing(this.detail);
-
-  /// For the log; the widget writes the sentence.
-  final String detail;
-}
-
-/// What a state means for the words still to be written.
-extension WordsIn on SaveState {
-  /// Whether the saver is still writing this document at all. A stopped save
-  /// freezes it: the words stay on the screen, where Save a copy can have
-  /// them, and nothing else goes to disk under a scope that does not name
-  /// their games. A conflicted file and one this app may not write are the
-  /// same to whoever is about to tell the user that waiting will help.
-  bool get takesWords =>
-      this is! SaveConflict &&
-      this is! SaveStopped &&
-      this is! DocumentReadOnly &&
-      this is! DocumentFollowing;
-
-  /// Whether a save could not put the words in the file, and they wait for
-  /// the user to do something about it.
-  bool get refused =>
-      this is SaveFailed || this is SaveStopped || this is SaveConflict;
-
-  /// Whether a write may go out now: a failed file is written again with the
-  /// next edit or the next flush, and [takesWords] covers the rest.
-  bool get writable => takesWords && this is! SaveFailed;
 }

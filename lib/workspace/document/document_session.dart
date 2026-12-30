@@ -304,8 +304,6 @@ final class DocumentSession extends ChangeNotifier {
   int? get game => _chapter?.game;
   GameTree? get tree => _chapter?.tree;
 
-  /// Asks editors to commit their text before saving or leaving the document,
-  /// while their paths still name the moves the text was typed for.
   /// Captures the document after inline editors submit their current text.
   /// Exporters retain this immutable value across file dialogs and navigation.
   Chapter? snapshot() {
@@ -329,6 +327,8 @@ final class DocumentSession extends ChangeNotifier {
   /// screen, and so does the document, rather than going with it.
   bool _handedOver() => _editors.commit();
 
+  /// Asks editors to commit their text before saving or leaving the document,
+  /// while their paths still name the moves the text was typed for.
   Listenable get committingEditors => _editors;
   final _editors = _Editors();
 
@@ -749,25 +749,46 @@ final class DocumentSession extends ChangeNotifier {
     SectionView? view,
   }) {
     _analysis.putAside();
-    _ended = _held == null ? null : HeldEditsEnded.dropped;
-    _held = null;
-    _steps.forget();
-    _document++;
-    _arrangement++;
     // Opening the same file again (another game of a study) keeps its
     // history; the saver refuses it back when the file changed meanwhile.
     final carried = _source == ref ? _saver.setAsideUndo() : null;
     _setAsideUndo = _source != null && _source != ref
         ? _saver.setAsideUndo()
         : null;
-    _shown = (chapter: chapter, view: view);
-    _file = (ref: ref, readOnly: readOnly);
+    _putUp(
+      (chapter: chapter, view: view),
+      file: (ref: ref, readOnly: readOnly),
+      cursor: const NodePath.root(),
+      writer: () {
+        _saver.opened(ref, revision, readOnly: readOnly);
+        if (carried != null) _saver.restoreUndo(carried);
+      },
+    );
+  }
+
+  /// The one way another document takes the board: [shown], read from [file]
+  /// or on the analysis board when that is null. What belonged to the
+  /// document before it goes: held edits, steps, a refusal, how its board was
+  /// turned and how far it was shown. [writer] points the saver at the new
+  /// one, once the session names it and before anyone hears of it.
+  void _putUp(
+    ShownDocument shown, {
+    required ({ChapterRef ref, String? readOnly})? file,
+    required NodePath cursor,
+    required VoidCallback writer,
+  }) {
+    _ended = _held == null ? null : HeldEditsEnded.dropped;
+    _held = null;
+    _steps.forget();
+    _document++;
+    _arrangement++;
+    _shown = shown;
+    _file = file;
     _flipped = false;
     _shownTo = null;
-    _refused = null;
-    _saver.opened(ref, revision, readOnly: readOnly);
-    if (carried != null) _saver.restoreUndo(carried);
-    cursor._place(const NodePath.root());
+    _clearRefusal();
+    writer();
+    this.cursor._place(cursor);
     notifyListeners();
   }
 
@@ -986,7 +1007,7 @@ final class DocumentSession extends ChangeNotifier {
     if (ref == null || chapter == null) {
       return const CopyFailed('there is nothing open to copy');
     }
-    return _saver.copyAside(chapter, beside: ref, name: name, into: into);
+    return _saver.copies.write(chapter, beside: ref, name: name, into: into);
   }
 
   @override
