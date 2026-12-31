@@ -264,10 +264,10 @@ outline and an 8px radius, not a shadow; so are dialogs. Ink splashes and highli
 are off. Resting on a move that can be played from the board draws it there as
 a pale arrow (`engineBestArrow`) and floats nothing. The only surface that floats by itself
 is the 200px preview board, for a move the board's own position does not have:
-deeper in a line, or in a list of other positions. It appears 80ms after the pointer rests on a move, beside the pane the move is in and
-level with it, never over the lines being read; it too is set off by a 4px
-margin and a 1px outline, not a shadow, as suggestion lists and drag labels are
-by an outline.
+deeper in a line, or in a list of other positions. It appears 80ms after the pointer rests on a move, right under that move, where
+the eye is already (over it at the foot of the window), and lets the pointer
+through to the moves it covers. Its squares set it off, with no outline, margin or
+shadow; suggestion lists and drag labels have an outline.
 
 ### Named Rules
 **The No-Shadow Rule.** Separate surfaces with a tonal step or a 1px outline, never a drop shadow or glow.

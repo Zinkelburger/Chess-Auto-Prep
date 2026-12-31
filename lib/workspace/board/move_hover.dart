@@ -16,7 +16,7 @@ typedef LineStep = ({String uci, Fen after});
 /// A move that can be played on the board is drawn on it, as Lichess does:
 /// an arrow at once and nothing floated, since the position is one move
 /// away. Further into a line the arrow is the line's first move, and the
-/// position there floats beside the pane as well. While the board shows
+/// position there floats under the move as well. While the board shows
 /// some other position there is nowhere to draw, and the position floats
 /// for every move.
 final class MoveHover {
@@ -26,7 +26,7 @@ final class MoveHover {
   final PointedMove Function() _pointed;
   final Fen Function() _board;
 
-  /// The position floated beside the pane.
+  /// The position floated under the move.
   final preview = HoverPreview<LinePreview>();
 
   /// Where this put its arrow, to take that one away and no other's.

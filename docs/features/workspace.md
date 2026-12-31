@@ -190,10 +190,9 @@ Top to bottom, left to right:
 - **Floated board** (`board/line_preview.dart`) — resting on a move for 80 ms
   floats the position after it, 200 px, where the arrow above cannot show it:
   moves deeper in a line, the move list and its comments, and `Positions`. It
-  stands beside the pane the move is in, level
-  with it: to the left, over the board's side; to the right where the left has
-  no room; under or over the move only where neither has. It never leaves the
-  window and never covers the line being read. In the move list a move that
+  hangs right under the move, from where the move starts, and over it where the
+  window ends below; it has no outline and never leaves the window. The moves it
+  covers can still be pointed at. In the move list a move that
   scrolls under a still pointer floats nothing, nor does the move on the board.
   The board goes as soon as the move it is of does: another game, an undo.
 - **Move list** (`Moves`) — read like a book: the main line as running text,

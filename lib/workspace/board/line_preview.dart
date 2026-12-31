@@ -12,7 +12,7 @@ import '../../ui/theme.dart';
 
 /// What the small board under a hovered engine move shows: the position
 /// after the move, the move itself for the highlight, and where on the
-/// screen the move is so the board can sit level with it.
+/// screen the move is so the board can hang under it.
 final class LinePreview {
   const LinePreview({
     required this.fen,
@@ -29,7 +29,7 @@ final class LinePreview {
   final Rect anchor;
 }
 
-/// Floats a small board beside [child] while [preview] has one to show, as
+/// Floats a small board over [child] while [preview] has one to show, as
 /// [FloatingPreview] does.
 class LinePreviewOverlay extends StatelessWidget {
   const LinePreviewOverlay({
@@ -96,10 +96,9 @@ final class HoverPreview<T extends Object> extends ValueNotifier<T?> {
 }
 
 /// Floats what [builder] makes of [preview]'s value, [size] big, over
-/// everything while there is one, inside a margin and a 1px outline: beside
-/// [child] and level with the hovered move, so it covers neither the line
-/// being read nor the moves about to be ([previewPlace]). It takes no
-/// pointer. [child] is laid out as if it were not there.
+/// everything while there is one: right under the hovered move, where the eye
+/// is already ([previewPlace]). It takes no pointer, so the moves it covers can
+/// still be pointed at. [child] is laid out as if it were not there.
 class FloatingPreview<T extends Object> extends StatefulWidget {
   const FloatingPreview({
     super.key,
@@ -152,11 +151,9 @@ class _FloatingPreviewState<T extends Object> extends State<FloatingPreview<T>>
   Widget _floating(BuildContext context) {
     final preview = widget.preview.value;
     if (preview == null) return const SizedBox.shrink();
-    final size = widget.size + const Offset(2 * Space.xs, 2 * Space.xs);
-    final pane = this.context.findRenderObject()! as RenderBox;
+    final size = widget.size;
     final at = previewPlace(
       move: widget.anchor(preview),
-      pane: pane.localToGlobal(Offset.zero) & pane.size,
       size: size,
       window: MediaQuery.sizeOf(context),
     );
@@ -165,17 +162,13 @@ class _FloatingPreviewState<T extends Object> extends State<FloatingPreview<T>>
       top: at.dy,
       width: size.width,
       height: size.height,
+      // Its own squares set it off from the page; an outline would only be one
+      // more line over the moves.
       child: IgnorePointer(
-        // Flat, as every surface is: an outline sets it off, not a shadow,
-        // and a margin, as it often floats over another board.
         child: Material(
-          shape: RoundedRectangleBorder(
+          type: MaterialType.transparency,
+          child: ClipRRect(
             borderRadius: BorderRadius.circular(4),
-            side: BorderSide(color: Theme.of(context).colorScheme.outline),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Padding(
-            padding: const EdgeInsets.all(Space.xs),
             child: widget.builder(context, preview),
           ),
         ),
@@ -184,31 +177,19 @@ class _FloatingPreviewState<T extends Object> extends State<FloatingPreview<T>>
   }
 }
 
-/// Where the top left corner of something [size] big goes in [window]: to the
-/// left of [pane], where the board it is about usually is, or to its right
-/// when the left has no room, level with [move] in it. With room on neither
-/// side it goes under the move, or over it at the bottom of the window.
+/// Where the top left corner of something [size] big goes in [window]: right
+/// under the hovered [move], starting where it starts, or over it where the
+/// window has no room below.
 Offset previewPlace({
   required Rect move,
-  required Rect pane,
   required Size size,
   required Size window,
 }) {
-  double within(double at, double extent, double room) =>
-      at.clamp(Space.s, max(Space.s, room - extent - Space.s));
-  final level = within(
-    move.center.dy - size.height / 2,
-    size.height,
-    window.height,
-  );
-  final left = pane.left - previewBoardGap - size.width;
-  if (left >= Space.s) return Offset(left, level);
-  final right = pane.right + previewBoardGap;
-  if (right + size.width <= window.width - Space.s) return Offset(right, level);
   final under = move.bottom + previewBoardGap;
   final fits = under + size.height <= window.height - Space.s;
+  final last = window.width - size.width - Space.s;
   return Offset(
-    within(move.center.dx - size.width / 2, size.width, window.width),
-    fits ? under : max(0, move.top - size.height - previewBoardGap),
+    move.left.clamp(Space.s, max(Space.s, last)),
+    fits ? under : max(Space.s, move.top - size.height - previewBoardGap),
   );
 }
