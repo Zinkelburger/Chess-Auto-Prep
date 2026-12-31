@@ -33,7 +33,7 @@ import 'package:chess_auto_prep/workspace/reading/move_tree_view.dart';
 import 'package:chess_auto_prep/workspace/reading/reading_header.dart';
 import 'package:chess_auto_prep/workspace/search/board_search.dart';
 import 'package:chess_auto_prep/workspace/search/finds.dart';
-import 'package:chess_auto_prep/workspace/search/search_sentence.dart';
+import 'package:chess_auto_prep/workspace/search/search_form.dart';
 import 'package:chess_auto_prep/workspace/search/search_states.dart';
 import 'package:chess_auto_prep/workspace/workspace.dart';
 import 'package:chess_auto_prep/workspace/workspace_hooks.dart';
@@ -335,7 +335,7 @@ void main() {
     layout.pane(0).add(WorkspaceTab.search.tab);
     await tester.pumpAndSettle();
     expect(find.byType(ExplorerPane), findsNWidgets(3));
-    expect(find.byType(SearchSentence), findsOneWidget);
+    expect(find.byType(SearchForm), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

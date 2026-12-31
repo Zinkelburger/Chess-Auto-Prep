@@ -84,14 +84,14 @@ repertoires-expectimax-running
   tap text=Expectimax
   tap tooltip="Start (Home)"
   tap tooltip="Forward (→)"
-  type text=2 tooltip="Half-moves searched"
+  type text=2 field="until paused"
   tap tooltip="Search from the board"
   pause 2
 repertoires-expectimax-result
   wait text=Finished timeout=120000
 repertoires-expectimax-settings
   tap tooltip="Expectimax settings"
-  then tap tooltip="Show results"
+  then tap text="Show moves"
 repertoires-positions-found
   tap tooltip="Positions the searches found"
   pause 1

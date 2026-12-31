@@ -120,7 +120,7 @@ void main() {
   });
 
   group('on a chapter', () {
-    testWidgets('what is typed into the Expectimax sentence is no move', (
+    testWidgets('what is typed into the Expectimax settings is no move', (
       tester,
     ) async {
       await openKid(tester);
@@ -132,7 +132,7 @@ void main() {
         for (final name in ['Moves compared', 'Opponent rating', 'Depth'])
           find.byWidgetPredicate((w) => w is SearchNumberBox && w.name == name):
               name == 'Opponent rating' ? '2000' : '8',
-        // The sentence is built anew at `tw`, under the box being typed in.
+        // The settings are built anew at `tw`, under the box being typed in.
         find.byType(ChoiceField): 'twic',
       };
       for (final MapEntry(key: box, value: text) in boxes.entries) {

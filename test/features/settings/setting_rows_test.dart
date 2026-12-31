@@ -57,7 +57,7 @@ void main() {
     // The Expectimax rows write what the tab's gear shows.
     number('Depth').onChanged(6);
     number('Moves compared later').onChanged(3);
-    number('Search replies met once in').onChanged(0);
+    number('Skip replies rarer than 1 in').onChanged(0);
     expect(store.value.expectimax.depth, 6);
     expect(store.value.expectimax.candidateMoves, 3);
     expect(store.value.expectimax.replyFloor, 0);
@@ -153,11 +153,11 @@ void main() {
     );
     expect(labels(), isNot(contains('Fall back to Maia')));
     final method =
-        rows().firstWhere((row) => row.label == 'Method').control
+        rows().firstWhere((row) => row.label == 'Goal').control
             as ChoiceSetting<SearchMethod>;
     expect(
       [for (final (_, name) in method.options) name],
-      ['Against players', 'ChessDB mainline'],
+      ['Score moves', 'Build lines'],
     );
     final replies =
         rows().firstWhere((row) => row.label == 'Replies from').control

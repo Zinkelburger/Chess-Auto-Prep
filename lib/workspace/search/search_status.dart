@@ -15,7 +15,7 @@ import '../document/document_session.dart';
 import 'board_search.dart';
 import 'finds.dart';
 import 'search_results.dart';
-import 'search_sentence.dart';
+import 'search_side_button.dart';
 import 'search_states.dart';
 
 /// The Expectimax panel's status: one line of fixed height with how far the
@@ -221,23 +221,10 @@ class SearchStatusLine extends StatelessWidget {
   }
 
   /// What there is to say with no search to speak of: nothing over results
-  /// another board's search left, else why there are none here, or what one
-  /// would tell.
+  /// another board's search left or before the first one, whose settings are
+  /// what is on screen; else why there are no results here.
   (String, String, bool) _idle() {
-    if (_hasResults) return ('', '', false);
-    if (search.found == null) {
-      return _options.method == SearchMethod.mainline
-          ? (
-              'Writes down ChessDB\'s best play from here',
-              'ChessDB\'s best play from here',
-              false,
-            )
-          : (
-              'Shows what each move here should score in a game',
-              'What each move should score',
-              false,
-            );
-    }
+    if (_hasResults || search.found == null) return ('', '', false);
     if (_otherSettings) {
       return (
         'This board was searched with other settings',
@@ -286,16 +273,8 @@ class SearchStatusLine extends StatelessWidget {
       return '$words\n${searchPlan(found.request)}';
     }
     if (state is! SearchIdle || words.isEmpty) return words;
-    if (found != null) {
-      return '$words. ${_ofMainline ? 'Build' : 'Expectimax'} goes on from '
-          'this board\'s last search with these settings, or starts one.';
-    }
-    final what = _ofMainline
-        ? 'Plays the chapter\'s move, else ChessDB\'s best, against the '
-              'replies masters play.'
-        : 'The share of the points each move brings when you play your best '
-              'moves and the opponent replies as players do.';
-    return '$what Goes on from a search saved here, if there is one.';
+    return '$words. ${_ofMainline ? 'Build' : 'Expectimax'} goes on from '
+        'this board\'s last search with these settings, or starts one.';
   }
 
   bool get _ofMainline => _options.method == SearchMethod.mainline;

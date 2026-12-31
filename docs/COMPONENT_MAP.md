@@ -264,8 +264,8 @@ comes back to the level it was left on, and Back and Forward keep the id.
   space permits; insufficient space divides proportionally. Panes side by side
   without their tabs' least widths stand one above the other; a tab in a pane
   still narrower than its least scrolls sideways, with its scrollbar in sight.
-  The least is 180px for Moves and 240px for the rest; Expectimax's sentence
-  breaks between its words and values. Repertoires and
+  The least is 180px for Moves and 240px for the rest; in Expectimax's
+  Settings a value too wide for its line goes under its name. Repertoires and
   the viewer open a tab picked from `+` under a lone pane with a single tab or a
   lesson (`ActionLayout.opensBeside`), and as one more tab where it has several; the lesson (`LessonView`) fits half
   the card, its moves taking the height left and scrolling to the latest
@@ -342,8 +342,8 @@ comes back to the level it was left on, and Back and Forward keep the id.
   Stockfish. Stockfish install failures give the player one plain sentence;
   the file, checksum or `tools/fetch_assets.py` hint goes to the log. The
   Expectimax tab's gear does the
-  same for the search (`workspace/search/search_settings.dart`): its rows, the
-  sentence over them (`search_sentence.dart`) and
+  same for the search (`workspace/search/search_settings.dart`): its rows
+  (`search_form.dart`) and
   Settings ▸ Expectimax write `Settings.expectimax`
   (`chess/generation/expectimax_options.dart`), and every way of starting a
   search reads `SearchRequest.of(settings)`. `opponentFor` in

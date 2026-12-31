@@ -263,24 +263,29 @@ const searchBarHeight = 56.0;
 const searchStatusHeight = 32.0;
 const searchRunWidth = 148.0;
 
-/// The boxes in the sentence that says what is searched, each as wide as the
-/// longest value it holds: a count of moves, `until paused`, a model's name
-/// and a database's.
-const searchCountWidth = 48.0;
+/// The tab's Settings: the heading's line, a setting's, the boxes that hold
+/// `until paused` and a database's name, and the widths below which the two
+/// goals stand under each other and a value under its name.
+const searchHeadingHeight = 40.0;
+const searchSettingHeight = 32.0;
 const searchDepthWidth = 124.0;
-const searchModelWidth = 64.0;
-const searchDatabaseWidth = 128.0;
+const searchRepliesWidth = 176.0;
+const searchGoalsBreak = 400.0;
+const searchSettingsBreak = 280.0;
 
 const searchHeaderHeight = 24.0;
 const searchRowHeight = 32.0;
 const searchShareWidth = 48.0;
 const searchValueWidth = 56.0;
 
-/// The likeliest reply, the least the move's column keeps before another is
-/// left out, the same with `2 traps`, and the score before the line.
-const searchReplyWidth = 80.0;
-const searchMoveWidth = 64.0;
-const searchMoveTrapsWidth = 80.0;
+/// The move, the likeliest reply and how often, the button that says how many
+/// traps a move sets with and without its word, how wide the move's column is
+/// before it says whose turn it is, and the score before the line.
+const searchMoveWidth = 56.0;
+const searchReplyWidth = 104.0;
+const searchTrapsWidth = 80.0;
+const searchTrapCountWidth = 40.0;
+const searchTurnWidth = 68.0;
 const searchLineScoreWidth = 52.0;
 
 /// The Replies table: a row per move the model expects, as tall as an
@@ -646,6 +651,18 @@ final _outlined = ButtonStyle(
           : _buttonOutline,
     ),
   ),
+);
+
+/// An outlined button in a table's row: low enough for the row, its words the
+/// size of a detail.
+final rowButtonStyle = _outlined.copyWith(
+  textStyle: WidgetStatePropertyAll(_buttonLabel.copyWith(fontSize: 12)),
+  minimumSize: const WidgetStatePropertyAll(Size(0, Space.l)),
+  padding: const WidgetStatePropertyAll(
+    EdgeInsets.symmetric(horizontal: Space.s),
+  ),
+  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+  visualDensity: VisualDensity.standard,
 );
 
 /// Text buttons: words in ink on a faint fill, which says they can be clicked

@@ -40,7 +40,7 @@ final typedReplies = find.descendant(
 String valueIn(WidgetTester tester, Finder field) =>
     tester.widget<TextField>(field).controller!.text;
 
-/// What is typed into the Expectimax tab's sentence, and what a search is
+/// What is typed into the Expectimax tab's Settings, and what a search is
 /// then started with.
 void main() {
   late SessionFixture fixture;
@@ -206,7 +206,7 @@ void main() {
     expect(find.text('Your move'), findsOneWidget);
   });
 
-  testWidgets('Tab goes through the sentence as it is read, and a screen '
+  testWidgets('Tab goes through the settings as they are read, and a screen '
       'reader has a name for every box', (tester) async {
     final semantics = tester.ensureSemantics();
     await pump(tester, width: 320);
@@ -222,9 +222,9 @@ void main() {
     focusOf(typed('Moves compared')).requestFocus();
     await tester.pump();
     for (final next in [
-      typed('Opponent rating'),
-      typedReplies,
       typed('Depth'),
+      typedReplies,
+      typed('Opponent rating'),
     ]) {
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pump();

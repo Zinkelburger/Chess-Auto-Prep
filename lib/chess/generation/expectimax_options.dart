@@ -4,8 +4,8 @@ import 'evaluation_source.dart';
 /// What a search builds: expectimax against the human model, or ChessDB's
 /// objectively best book (`mainline_book.dart`).
 enum SearchMethod {
-  practical('Against players'),
-  mainline('ChessDB mainline');
+  practical('Score moves'),
+  mainline('Build lines');
 
   const SearchMethod(this.label);
 

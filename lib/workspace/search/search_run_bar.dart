@@ -32,7 +32,7 @@ class SearchRunBar extends StatelessWidget {
   final BoardSearch search;
   final SettingsStore settings;
 
-  /// The settings are shown whole: where the results were, if there are any.
+  /// The settings are shown where the results were.
   final bool settingsOpen;
   final VoidCallback onToggleSettings;
 
@@ -93,16 +93,14 @@ class SearchRunBar extends StatelessWidget {
         tooltip: 'Positions the searches found',
         onPressed: show,
       ),
-    ToolButton(
-      icon: AppIcons.settings,
-      tooltip: !settingsOpen
-          ? 'Expectimax settings'
-          : hasResults
-          ? 'Show results'
-          : 'Fewer settings',
-      selected: settingsOpen,
-      onPressed: onToggleSettings,
-    ),
+    // Without results the settings are what is up already.
+    if (hasResults)
+      ToolButton(
+        icon: AppIcons.settings,
+        tooltip: settingsOpen ? 'Show moves' : 'Expectimax settings',
+        selected: settingsOpen,
+        onPressed: onToggleSettings,
+      ),
   ];
 
   /// Start, Resume or Pause: one button in one place. A [tight] one gives up

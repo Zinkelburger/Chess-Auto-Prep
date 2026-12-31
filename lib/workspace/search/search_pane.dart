@@ -13,11 +13,10 @@ import '../board/line_preview.dart';
 import '../board/move_hover.dart';
 import '../document/document_session.dart';
 import 'board_search.dart';
+import 'search_form.dart';
 import 'search_line.dart';
 import 'search_results.dart';
 import 'search_run_bar.dart';
-import 'search_sentence.dart';
-import 'search_settings.dart';
 import 'search_states.dart';
 import 'search_status.dart';
 
@@ -28,11 +27,10 @@ import 'search_status.dart';
 /// pauses and resumes the search, and the gear. Under it one line says what
 /// the search is doing, or what one would tell.
 ///
-/// Until there are results at the board, the rest is a sentence that says
-/// what the next search will do, its values typed where they stand
-/// ([SearchSentence]); the gear adds the settings that are rarely changed.
-/// While a search runs, and where it has results, the settings give their
-/// room to those and the gear brings them back.
+/// Until there are results at the board, the rest is the settings of the next
+/// search under their own heading ([SearchForm]). While a search runs, and
+/// where it has results, they give their room to those and the gear brings
+/// them back.
 ///
 /// The results are, for the position on the board, the search's line from it, written
 /// as an engine line is and played by a click, and every move the search
@@ -100,8 +98,7 @@ class _SearchPaneState extends State<SearchPane>
     board: () => widget.session.cursor.boardFen,
   );
 
-  /// Whether the settings are shown whole, in the results' place if there
-  /// are any.
+  /// Whether the settings are shown in the results' place.
   bool _settingsOpen = false;
 
   /// What is typed in a box and cannot be taken; gone once it can.
@@ -254,7 +251,7 @@ class _SearchPaneState extends State<SearchPane>
           onOpenTrap: widget.onOpenTrap,
         ),
         if (results) const Divider(height: 1),
-        Expanded(child: results ? _results() : _settings()),
+        Expanded(child: results ? _results() : _settings(hasResults)),
         ..._foot(),
       ],
     );
@@ -268,36 +265,15 @@ class _SearchPaneState extends State<SearchPane>
         _hover.rest(anchor, from: widget.session.cursor.fen, line: steps),
     onLeave: _hover.leave,
     onPlay: _play,
+    onShowTraps: widget.onShowPositions,
   );
 
-  /// What the next search will do, and with the gear the settings that are
-  /// rarely changed.
-  Widget _settings() => ListView(
-    padding: const EdgeInsets.symmetric(horizontal: Space.m),
-    children: [
-      if (widget.search.running)
-        Text(
-          'Pause the search to change these.',
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
-      SearchSentence(
-        settings: widget.settings,
-        session: widget.session,
-        locked: widget.search.running,
-        onProblem: _problem,
-      ),
-      if (_settingsOpen) ...[
-        const SizedBox(height: Space.s),
-        const Divider(height: 1),
-        const SizedBox(height: Space.s),
-        SearchSettingsRows(
-          settings: widget.settings,
-          locked: widget.search.running,
-          onProblem: _problem,
-        ),
-        const SizedBox(height: Space.m),
-      ],
-    ],
+  Widget _settings(bool hasResults) => SearchForm(
+    settings: widget.settings,
+    session: widget.session,
+    locked: widget.search.running,
+    onProblem: _problem,
+    onShowMoves: hasResults ? _toggleSettings : null,
   );
 
   List<Widget> _foot() => [

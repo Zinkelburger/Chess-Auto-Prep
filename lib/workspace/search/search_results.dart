@@ -25,6 +25,7 @@ class SearchResults extends StatelessWidget {
     required this.onHover,
     required this.onLeave,
     required this.onPlay,
+    this.onShowTraps,
   });
 
   final BoardSearch search;
@@ -42,6 +43,9 @@ class SearchResults extends StatelessWidget {
   /// Asked to play moves from the board in order: a row's one, or the line
   /// as far as the move clicked.
   final ValueChanged<List<SearchStep>> onPlay;
+
+  /// Shows the traps the searches found.
+  final VoidCallback? onShowTraps;
 
   String get _run => book ? 'Build' : 'Expectimax';
 
@@ -126,6 +130,10 @@ class SearchResults extends StatelessWidget {
                   onHover([(uci: row.move.uci, after: row.after)], anchor),
               onLeave: onLeave,
               onPlay: (row) => onPlay([(uci: row.move.uci, after: row.after)]),
+              onShowTraps: switch (onShowTraps) {
+                final show? => (_) => show(),
+                null => null,
+              },
             ),
           ),
         ],

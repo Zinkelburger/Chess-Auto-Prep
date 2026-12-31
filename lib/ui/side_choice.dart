@@ -1,6 +1,7 @@
 import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/material.dart';
 
+import 'choice_card.dart';
 import 'dialog_content.dart';
 import 'theme.dart';
 
@@ -23,39 +24,25 @@ class SideChoice extends StatelessWidget {
     ],
   );
 
-  Widget _button(BuildContext context, Side side) {
-    final scheme = Theme.of(context).colorScheme;
-    final chosen = side == value;
-    return Semantics(
-      selected: chosen,
-      child: OutlinedButton(
-        onPressed: () => onChanged(side),
-        style: OutlinedButton.styleFrom(
-          backgroundColor: chosen ? scheme.secondaryContainer : null,
-          side: BorderSide(
-            color: chosen ? scheme.primary : scheme.outline,
-            width: chosen ? 2 : 1,
+  Widget _button(BuildContext context, Side side) => ChoiceCard(
+    chosen: side == value,
+    onPressed: () => onChanged(side),
+    child: Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        SideDisc(side),
+        const SizedBox(width: Space.s),
+        Flexible(
+          child: Text(
+            side == Side.white ? 'White' : 'Black',
+            maxLines: 1,
+            softWrap: false,
+            overflow: TextOverflow.fade,
           ),
-          padding: const EdgeInsets.all(Space.m),
         ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            SideDisc(side),
-            const SizedBox(width: Space.s),
-            Flexible(
-              child: Text(
-                side == Side.white ? 'White' : 'Black',
-                maxLines: 1,
-                softWrap: false,
-                overflow: TextOverflow.fade,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+      ],
+    ),
+  );
 }
 
 /// A disc in the colour of [side]'s pieces, outlined so that it shows on any

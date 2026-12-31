@@ -481,7 +481,16 @@ void main() {
       expect(find.text('Nxe4?'), findsOneWidget);
       expect(find.text('48%'), findsOneWidget);
       expect(find.text('–'), findsOneWidget, reason: 'd3 is not searched');
-      expect(find.text('12 traps'), findsOneWidget);
+      expect(
+        find.text('12'),
+        findsOneWidget,
+        reason: 'the reply is worth more',
+      );
+      expect(
+        find.text('Traps'),
+        findsOneWidget,
+        reason: 'its column says of what',
+      );
       expect(find.text('Played'), findsNothing);
       await at(280);
       expect(find.text('They play'), findsNothing);
@@ -552,7 +561,7 @@ void main() {
 
     testWidgets('one side searched has one score column', (tester) async {
       await pump(tester, width: 480, sides: const [Side.black]);
-      expect(find.text('Score'), findsOneWidget);
+      expect(find.text('Expected'), findsOneWidget);
       expect(find.text('White'), findsNothing);
       expect(find.text('Black'), findsNothing);
     });
@@ -596,7 +605,7 @@ void main() {
           ),
         ),
       );
-      expect(find.text('Score'), findsOneWidget);
+      expect(find.text('Expected'), findsOneWidget);
       expect(find.text('White'), findsNothing);
       expect(
         find.text('Played'),
@@ -611,7 +620,8 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.text('2 traps'), findsOneWidget);
+      expect(find.widgetWithText(OutlinedButton, '2'), findsOneWidget);
+      expect(find.text('Traps'), findsOneWidget);
       expect(
         find.byTooltip(
           '2 traps in the lines after this move. '
