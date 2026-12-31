@@ -5,7 +5,7 @@ move is worth against how real opponents reply. It compares our moves where
 it starts and then goes deep along the lines games take, so someone exploring
 a position sees where opponents go wrong and which move leads there, and
 someone preparing a chapter has the lines written into a draft chapter beside
-theirs. Every run also feeds the Positions list (traps, only moves, practical
+theirs. Every run also feeds the Traps list (traps, only moves, practical
 choices).
 
 Code: `lib/workspace/search/board_search.dart` (`BoardSearch`, the one run at a time),
@@ -16,8 +16,8 @@ Code: `lib/workspace/search/board_search.dart` (`BoardSearch`, the one run at a 
 `search_trees.dart` (the trees found, and where the board is in them),
 `search_tree_saver.dart`,
 `search_opponents.dart`, `generated_draft.dart`,
-`finds.dart`, `finds_panel.dart`, `engine_jobs.dart`; `lib/app/search_door.dart`,
-`lib/app/draft_lines.dart` and `lib/app/trap_training.dart`; the pure core in
+`finds.dart`, `find_tree.dart`, `finds_panel.dart`, `engine_jobs.dart`; `lib/app/search_door.dart`,
+`lib/app/draft_lines.dart`, `lib/app/trap_lines.dart` and `lib/app/trap_training.dart`; the pure core in
 `lib/chess/generation/` (`search.dart`, `mainline_book.dart`, `finds.dart`,
 `traps.dart`, `trap_scent.dart`, `draft_lines.dart`, `draft_chapter.dart`,
 `tree_wire_v4*.dart`);
@@ -39,7 +39,7 @@ the board, the moves have the room and the settings are behind the gear.
 
 - **Bar** (never moves) — one filled button that reads `Expectimax`, `Pause`,
   `Resume` or `Deeper` (`Build` for the mainline book) in the same place, a
-  Positions button and, over results, a gear (`Expectimax settings`; open,
+  `Traps` button, which shows the Traps list and puts it away again, and, over results, a gear (`Expectimax settings`; open,
   `Show moves`). Starting a search shuts the gear.
 - **Settings** — headed `Settings`, with `Show moves` at the heading's end where
   the board has results. Each value is written to its setting as it is typed;
@@ -94,11 +94,7 @@ the board, the moves have the room and the settings are behind the gear.
   is left out (`Finished depth 8`), a run cut short says only why (`ChessDB
   stopped answering`, `Stopped at its limit`), and resting on the line says the
   rest. At
-  its end: `Finish depth N` while a search with no depth runs; after a run that
-  found traps `Next trap`; after one that found only other positions `N found`
-  (opens the Positions list). Both are there while the run's results are the
-  board's: on the document searched, and on a line of the search on another
-  board, where they stand alone.
+  its end: `Finish depth N` while a search with no depth runs.
 - **Line** — one row over the table, written as an engine line is: what the
   side prepared scores from here, then the search's line from the board
   (`52.1%  5.Nbd2 d6 6.c3`): our best move, the reply played most, and so on to
@@ -122,7 +118,7 @@ the board, the moves have the room and the settings are behind the gear.
   a trap's marked `?`; a long move is cut before the number is, and said whole
   on hover); `Played` is how often players make the move, a column only where a
   move has a share (their replies; our moves too with `Other side too`). The
-  button reads `2 traps` and opens the Positions list (on hover `2 traps in the
+  button reads `2 traps` and lists those two in the Traps list (on hover `2 traps in the
   lines after this move. The likeliest comes up in 1 of 12 games from here.`).
   A pane too narrow for all of them says `2` under `Traps`, then leaves out
   `They play`, then `Engine`, never `Played` or `Expected`. A
@@ -145,20 +141,27 @@ the board, the moves have the room and the settings are behind the gear.
   which has no chapter to draft beside, the foot offers `Save to
   repertoire…` instead. Save failures show `Retry save` / `Discard tree save` and
   `Discard draft save`.
-- **Positions list** — replaces the left list column (View ▸ `Positions`, the
-  bar's Positions button, or `N found`). The bar's button pressed again, the
-  arrow before the list's name (`Back to the list`) or View ▸ `Back to the
-  list` restores the list. `Top` | `Often` | `New` ordering, a typeable `Kind`
-  field (`Every kind`, `Trap`, `Only move`, `Their only move`, `Practical`),
-  `This chapter` (shown while the board is a chapter, or the line of a find
-  opened from the list; any other board lists every find; on from the start
-  where the chapter plays to any of the finds, off where it plays to none, as
-  after a first search from its last move). A row reads `4.d4 Bc5?  Trap`
-  (`Trap as White` where the list holds finds for both sides) over `played 29%,
-  loses 1.7 · 1 in 3`. For the find that is open, the line of the count ends
-  with `Train` (traps) and a bin (`Remove this position`); a right click has
-  both on any row. Empty: `What a search from the Expectimax tab finds is
-  listed here.`
+- **Traps list** — takes the left column (View ▸ `Traps`, the bar's `Traps`, or
+  a row's `2 traps`). `Back to the list` (the arrow at its top, the bar's
+  button again, View) restores what was there. `Traps` | `Only moves` |
+  `Practical` picks the kind; `This chapter` (shown while the board is a
+  chapter or a line looked at from it; on from the start where the chapter
+  plays to any of that kind, off where it plays to none, as after a first
+  search from its last move) narrows it. Pressed where there are none, it says
+  `None in this chapter.` over `Show all 12`. From a row's button it has that move's
+  traps alone, headed `After 3…c6`, as many as the button said, also while the
+  search runs; the `✕` there lists every search's again.
+
+  The positions stand under the moves their lines share: `1.e4 e5 2.Nf3 Nf6
+  3.Nxe5  9`, then `3…c6 4.d4  5` where more than four part, at most three
+  headings deep, a click on one folding it. A trap alone has no heading. The
+  most worth knowing comes first: how often it comes up times what it costs.
+  Each has its position on a small board, the moves to it from its heading,
+  `5.Bd2 Qxe5 6.Bc3?` (the whole line on hover), `Played 38%, loses 1.0`, the engine's evaluation after it (`+1.30`;
+  on hover how often games get there), and `Add`, or `Added` once the chapter
+  plays to it. The count's line has `Train` for the trap that is open and `Add
+  all`. A right click has `Train this line`, `Copy FEN` and `Remove`. Empty:
+  `What a search from the Expectimax tab finds is listed here.`
 
 ## Actions
 
@@ -266,17 +269,22 @@ deleted from the draft first are left out. A draft whose chapter was renamed
 or deleted has no such button: its lines move from the outline (`Move to
 chapter…`). A refusal says why and moves nothing.
 
-**Next trap** — the board goes to the trap most worth knowing in the results
-shown, one move before it, so the table shows the
-mistake among their replies with how often it is played and what it scores;
-pressed again, to the one after, round and round. Its row is marked in the
-Positions list.
+**Open a trap** — click its row (or ↑/↓ while the list is up) → the position in
+the open chapter when it plays the line that far, else the whole line on an
+analysis board from the searched side. Its tab is called `Trap · Petroff`
+(`Only move · Petroff`, `Practical · Petroff`) after the repertoire it is
+looked at for. While it is up the left column has the Traps, not the
+repertoires, and in place of the arrow a button `← Petroff`, which goes back to
+the chapter where it was left, with its lines in the column. That board is used again for the next line until
+something is played or edited on it or a search is started from it, so walking
+the list leaves one tab, also after a restart. The list keeps its place on the
+screen from the first click on, and its length when a line is added from it.
 
-**Open a position** — click a Positions row (or ↑/↓ while the list is up) →
-the position in the open chapter when it plays the line that far, else the
-whole line on an analysis board from the searched side. That board, and `Next
-trap`'s, is used again for the next line until something is played or edited
-on it or a search is started from it, so walking a list leaves one tab.
+**Add / Add all** (in Repertoires, on lines for the chapter's side from where it
+starts) → the lines go into the chapter as one edit, which one undo takes back,
+and the board goes to the first of them there; from a trap's own tab the
+chapter comes up first. `2 lines added to Main`. Written at once, on Read too,
+unless moves already wait to be saved: then they wait with them.
 
 **Train this line** — `Train` over the list, or a trap's right click → the line
 is found in the open chapter or a sibling and trained in the Train tab;
@@ -311,7 +319,7 @@ otherwise, asked once, it is added to the chapter's draft and trained there.
   window, the chapter's side), which the app's `Resume` continues;
   `expectimax_resume {chapter}` copies a compatible app tree into a new run,
   never editing it (`tools/mcp/chess_prep/expectimax_chapters.py`).
-- Read by: the Replies tab's score column (comment tokens), the Positions
+- Read by: the Replies tab's score column (comment tokens), the Traps
   list in every mode with a list.
 
 ## Invariants

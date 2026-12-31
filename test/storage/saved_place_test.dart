@@ -10,6 +10,9 @@ void main() {
   test('the player under analysis is kept by id; an empty one is none', () {
     const place = SavedPlace(mode: 'playerAnalysis', player: 'alex');
     expect(SavedPlace.fromJson(place.toJson()), place);
+    const looked = SavedPlace(mode: 'builder', board: 'b', passing: true);
+    expect(SavedPlace.fromJson(looked.toJson()), looked);
+    expect(looked, isNot(const SavedPlace(mode: 'builder', board: 'b')));
     expect(
       SavedPlace.fromJson({'mode': 'playerAnalysis', 'player': ''})?.player,
       isNull,

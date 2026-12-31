@@ -182,7 +182,7 @@ final class TrainingModes {
   /// The user's games read against their repertoires.
   final GameBook book;
 
-  /// A trap's line from the Positions list, trained in Repertoires.
+  /// A trap's line from the Traps list, trained in Repertoires.
   final TrapTraining traps;
 
   void dispose() {

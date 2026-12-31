@@ -484,12 +484,25 @@ final class DocumentSession extends ChangeNotifier {
   /// one, or on the one up when nothing was played or edited on it. False
   /// when another document was asked for meanwhile, or the session went.
   /// [passing] is one of many positions looked at in turn: the next takes
-  /// its place unless something was done on it.
+  /// its place unless something was done on it. [into] is one passed by
+  /// already whose place [board] takes when that is not the one up.
   Future<bool> showAnalysisBoard([
     Chapter? board,
     CopySaved? copy,
     bool passing = false,
-  ]) => _analysis.show(board, copy, passing: passing);
+    LookedAt? lookedAt,
+    KeptBoard? into,
+  ]) => _analysis.show(
+    board,
+    copy,
+    passing: passing,
+    lookedAt: lookedAt,
+    into: into,
+  );
+
+  /// What the analysis board that is up was put up to look at, and for which
+  /// chapter; null for any other document.
+  LookedAt? get lookedAt => isScratch ? analysisPage.lookedAt : null;
 
   Future<bool> restoreAnalysisPage(KeptBoard page, [CopySaved? copy]) =>
       _analysis.restore(page, copy);

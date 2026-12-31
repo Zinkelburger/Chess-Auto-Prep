@@ -73,6 +73,8 @@ Top to bottom, left to right:
     repertoire (`KID`; `KID · Main` while another of its chapters has a tab),
     and in Players the board a person was opened on and any file of their games
     by the person, the file on hover.
+    A board with a trap looked at from a chapter says so: `Trap · KID`
+    ([generation](generation.md)).
     Only tabs that would read alike say more: `KID · Najdorf`,
     `Viewer · Openings`, then the file or folder. On hover each says its mode
     and whole name (`Repertoires · KID · Main`). A file of the viewer is called
@@ -131,8 +133,9 @@ Top to bottom, left to right:
 - **List column** (the `«` at the end of its top line hides it; the slim rail
   with the `»` it leaves at the window's edge brings it back, clicked anywhere) —
   the mode's own list,
-  or `Positions`, the searches' finds (View ▸ `Positions`,
-  or the list button on the Expectimax bar).
+  or `Traps`, the searches' finds (View ▸ `Traps`,
+  or `Traps` on the Expectimax bar), which are there too while a trap is on the
+  board.
 - **Board** — Lichess's chessground board: click-click or drag; only legal
   moves land; a pawn on the last rank waits for its piece. Coordinates are a
   setting (Settings ▸ Look). Selecting or dragging a piece tints its legal
@@ -189,7 +192,7 @@ Top to bottom, left to right:
   lesson's board; rows that come under a still pointer show nothing.
 - **Floated board** (`board/line_preview.dart`) — resting on a move for 80 ms
   floats the position after it, 200 px, where the arrow above cannot show it:
-  moves deeper in a line, the move list and its comments, and `Positions`. It
+  moves deeper in a line, and the move list and its comments. It
   hangs right under the move, from where the move starts, and over it where the
   window ends below; it has no outline and never leaves the window. The moves it
   covers can still be pointed at. In the move list a move that

@@ -79,7 +79,7 @@ final class BoardSearch extends ChangeNotifier {
   /// succeeds. An uncertain write must never become a second publication.
   final PendingWrites _pending;
 
-  /// Where what each stopped run points out is kept: the Positions list.
+  /// Where what each stopped run points out is kept: the Traps list.
   final Finds? finds;
 
   /// Names a draft's lines after their openings; unnamed without it.
@@ -682,7 +682,7 @@ final class BoardSearch extends ChangeNotifier {
   }
 
   /// Shows the run as done at once, then keeps its tree beside the chapter
-  /// and its positions in the Positions list in the background.
+  /// and its positions in the Traps list in the background.
   Future<void> _publish(
     SearchTarget target,
     SearchRequest request,

@@ -143,9 +143,9 @@ void main() {
     await tester.tap(find.byTooltip('Show the list'));
     await tester.pumpAndSettle();
     expect(navigation, findsOneWidget);
-    await chooseAction(tester, TopMenu.view, 'Positions');
+    await chooseAction(tester, TopMenu.view, 'Traps');
     expect(tester.widget<NavigationPages>(navigation).selected, 0);
-    expect(find.text('Positions'), findsWidgets);
+    expect(find.text('Traps'), findsWidgets);
     await chooseAction(tester, TopMenu.view, 'Reset layout');
     expect(tester.widget<NavigationPages>(navigation).selected, 1);
     expect(layout.boardFraction, isNull);

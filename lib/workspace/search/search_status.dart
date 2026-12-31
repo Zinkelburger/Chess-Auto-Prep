@@ -5,10 +5,6 @@ import 'package:flutter/material.dart';
 
 import '../../chess/generation/evaluation_source.dart';
 import '../../chess/generation/expectimax_options.dart';
-import '../../chess/generation/finds.dart' show Find;
-import '../../chess/generation/search_node.dart' show OpponentNode;
-import '../../chess/generation/traps.dart' show trapRepliesAt;
-import '../../storage/finds_store.dart' show KeptFind;
 import '../../storage/settings_store.dart';
 import '../../ui/theme.dart';
 import '../document/document_session.dart';
@@ -19,8 +15,8 @@ import 'search_side_button.dart';
 import 'search_states.dart';
 
 /// The Expectimax panel's status: one line of fixed height with how far the
-/// search has got, what it did, what went wrong, or, where there are no
-/// results, what a search would tell here. Over results it starts with the
+/// search has got, what it did, what went wrong, or, once something was
+/// searched, why there are no results here. Over results it starts with the
 /// side they are for. While a search with no depth runs, the way to let it
 /// finish the depth it is on sits at the line's end.
 class SearchStatusLine extends StatelessWidget {
@@ -31,8 +27,6 @@ class SearchStatusLine extends StatelessWidget {
     required this.settings,
     this.problem,
     this.namesSide = true,
-    this.onShowPositions,
-    this.onOpenTrap,
   });
 
   final BoardSearch search;
@@ -46,11 +40,6 @@ class SearchStatusLine extends StatelessWidget {
   /// Whether the line starts with the side, on the button that turns the
   /// board: over results, but not where the settings under it have one.
   final bool namesSide;
-
-  final VoidCallback? onShowPositions;
-
-  /// Puts a trap the search found on the board, with the opponent to move.
-  final ValueChanged<KeptFind>? onOpenTrap;
 
   ExpectimaxOptions get _options => settings.value.expectimax;
 
@@ -287,8 +276,7 @@ class SearchStatusLine extends StatelessWidget {
   );
 
   /// The status line's end: `Finish depth N` while a search with no depth
-  /// runs, `Next trap` after a run that found one, `N found` after one that
-  /// found only other positions, else a gap.
+  /// runs, `Go back` where the board has left the last one, else a gap.
   Widget _statusEnd(SearchState state) {
     if (state case SearchRunning(
       of: null,
@@ -306,30 +294,6 @@ class SearchStatusLine extends StatelessWidget {
           child: _oneLine('Finish depth ${depth < 1 ? 1 : depth}'),
         ),
       );
-    }
-    if (_outcome case (:final from, :final finds)?) {
-      if (finds.traps > 0 && onOpenTrap != null) {
-        return Tooltip(
-          message:
-              'Go to a position where players often go wrong, the most '
-              'worth knowing first',
-          child: TextButton(
-            style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
-            onPressed: () => _nextTrap(from),
-            child: _oneLine('Next trap'),
-          ),
-        );
-      }
-      if (finds.count > 0 && onShowPositions != null) {
-        return Tooltip(
-          message: 'Show the positions this search found',
-          child: TextButton(
-            style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
-            onPressed: onShowPositions,
-            child: _oneLine('${finds.count} found'),
-          ),
-        );
-      }
     }
     if (state is SearchIdle && problem == null) {
       if (_back case final back?) {
@@ -351,37 +315,6 @@ class SearchStatusLine extends StatelessWidget {
     FindsUnsaved() => ' · search positions not saved',
     _ => '',
   };
-
-  /// The last run and what it pointed out, once kept, while its results are
-  /// the board's: on what was searched, or on a line of it another board
-  /// shows.
-  ({SearchFound from, FindsKept finds})? get _outcome {
-    final from = search.found;
-    final finds = search.finds?.recorded;
-    if (from == null || finds is! FindsKept || search.state is! SearchDone) {
-      return null;
-    }
-    return !search.isElsewhere ||
-            search.nodeAtBoard(request: from.request) != null
-        ? (from: from, finds: finds)
-        : null;
-  }
-
-  /// Whether [trap] is one in [from]'s own results, which its table marks:
-  /// deeper or older searches found others on the same lines.
-  static bool _holds(SearchFound from, KeptFind trap) {
-    if (trap.side != from.side) return false;
-    final KeptFind(:rootFen, find: Find(:sans, :keyPly)) = trap;
-    final node = from.at(rootFen, sans.take(keyPly).toList());
-    return node is OpponentNode &&
-        trapRepliesAt(node).any((reply) => reply.$1.move.san == sans[keyPly]);
-  }
-
-  void _nextTrap(SearchFound from) {
-    final trap = search.finds?.nextTrap((kept) => _holds(from, kept));
-    // Every one of them taken off the list since: the list says so.
-    trap == null ? onShowPositions?.call() : onOpenTrap?.call(trap);
-  }
 }
 
 /// What a search was made with, for the hover over its outcome.

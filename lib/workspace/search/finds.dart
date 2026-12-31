@@ -11,18 +11,22 @@ import '../../chess/pgn/tree_edit.dart' show positionOf;
 import '../../diagnostics/log.dart';
 import '../../storage/finds_store.dart';
 import '../../storage/pending_writes.dart';
+import 'find_tree.dart';
 
-/// How the Positions list is ordered.
-enum FindOrder {
-  /// How often it comes up times how much it matters.
-  worth,
+/// The kinds the Traps list shows one at a time.
+enum FindGroup {
+  traps('Traps', {FindKind.trap}),
+  onlyMoves('Only moves', {FindKind.onlyMove, FindKind.theirOnlyMove}),
+  practical('Practical', {FindKind.practical});
 
-  /// How often a game from where the search started gets there.
-  reach,
+  const FindGroup(this.label, this.kinds);
 
-  /// The last found first.
-  newest,
+  final String label;
+  final Set<FindKind> kinds;
 }
+
+/// The traps after one move of a search, listed alone.
+typedef FindFocus = ({String label, List<KeptFind> finds});
 
 /// What the last search added to the finds.
 sealed class FindsRecorded {
@@ -39,17 +43,14 @@ final class FindsUnsaved extends FindsRecorded {
 }
 
 final class FindsKept extends FindsRecorded {
-  const FindsKept(this.count, {this.traps = 0});
+  const FindsKept(this.count);
 
   final int count;
-
-  /// How many of them are traps.
-  final int traps;
 }
 
 /// The positions every search has pointed out, kept between runs, and the
-/// Positions list's view of them: its order, the kinds it shows and the
-/// find on the board.
+/// Traps list's view of them: the kinds it shows, the headings folded in it
+/// and the find on the board.
 ///
 /// A search hands its tree here when it stops ([record]); what the tree
 /// holds is worked out off the window's isolate when it is big, then kept
@@ -77,8 +78,10 @@ final class Finds extends ChangeNotifier {
 
   List<KeptFind>? _all;
   List<KeptFind>? _shown;
-  FindOrder _order = FindOrder.worth;
-  FindKind? _kind;
+  List<FindRow>? _rows;
+  FindGroup _group = FindGroup.traps;
+  FindFocus? _focus;
+  final _closed = <String>{};
   Set<String>? _within;
   final _decidedAt = <int, String?>{};
   int? _selected;
@@ -90,10 +93,11 @@ final class Finds extends ChangeNotifier {
 
   bool get loaded => _all != null;
 
-  FindOrder get order => _order;
+  /// The kinds shown.
+  FindGroup get group => _group;
 
-  /// The one kind shown; null shows every kind.
-  FindKind? get kind => _kind;
+  /// The traps of one move, while only those are listed.
+  FindFocus? get focus => _focus;
 
   /// The find last opened, whose row is marked.
   int? get selected => _selected;
@@ -108,13 +112,22 @@ final class Finds extends ChangeNotifier {
   /// Whether only the finds decided in [within]'s positions are shown.
   bool get narrowed => _within != null;
 
-  /// The finds of the kinds shown, in the order chosen.
-  List<KeptFind> get shown => _shown ??= _sorted([
-    for (final kept in all)
-      if ((_kind == null || kept.find.kind == _kind) &&
-          (_within == null || _within!.contains(_decided(kept))))
-        kept,
-  ]);
+  /// The finds listed, the most worth knowing first: how often one comes up
+  /// times how much it matters.
+  List<KeptFind> get shown => _shown ??= _sorted(
+    _focus?.finds.toList() ??
+        [
+          for (final kept in ofGroup)
+            if (_within?.contains(_decided(kept)) ?? true) kept,
+        ],
+  );
+
+  /// Every find of the kinds shown, wherever it comes up.
+  Iterable<KeptFind> get ofGroup =>
+      all.where((kept) => _group.kinds.contains(kept.find.kind));
+
+  /// [shown] under the moves their lines share, without what is folded.
+  List<FindRow> get rows => _rows ??= findTree(shown, closed: _closed);
 
   /// Shows only the finds whose move is played from one of [positions],
   /// four FEN fields each — a chapter's, so the list is what comes up in
@@ -132,9 +145,10 @@ final class Finds extends ChangeNotifier {
     _changed();
   }
 
-  /// Whether any find's move is played from one of [positions].
+  /// Whether the move of any find of the kinds shown is played from one of
+  /// [positions].
   bool anyWithin(Set<String> positions) =>
-      all.any((kept) => positions.contains(_decided(kept)));
+      ofGroup.any((kept) => positions.contains(_decided(kept)));
 
   /// The position the find's move is played from, four fields; null when
   /// its line cannot be played from its root.
@@ -155,16 +169,58 @@ final class Finds extends ChangeNotifier {
     _changed();
   }
 
-  void sortBy(FindOrder order) {
-    if (order == _order) return;
-    _order = order;
+  void show(FindGroup group) {
+    if (group == _group) return;
+    _group = group;
     _changed();
   }
 
-  /// Shows only [kind], or every kind when null.
-  void show(FindKind? kind) {
-    if (kind == _kind) return;
-    _kind = kind;
+  /// Lists only [traps], the ones a search made for [side] holds after one
+  /// move, called [label]: each as it was kept, where it was already.
+  void showOnly(
+    String label,
+    List<Find> traps, {
+    required Side side,
+    required Fen rootFen,
+    required int elo,
+  }) {
+    load();
+    final kept = {
+      for (final kept in all)
+        if (kept.find.kind == FindKind.trap && kept.side == side)
+          kept.find.fen.position: kept.id,
+    };
+    final now = _clock();
+    _group = FindGroup.traps;
+    _focus = (
+      label: label,
+      finds: [
+        for (final (at, trap) in traps.indexed)
+          KeptFind(
+            // The search may still be running, with nothing kept of it yet.
+            id: kept[trap.fen.position] ?? -1 - at,
+            find: trap,
+            side: side,
+            rootFen: rootFen,
+            elo: elo,
+            foundAt: now,
+          ),
+      ],
+    );
+    _closed.clear();
+    _changed();
+  }
+
+  /// Lists what every search found again.
+  void showEvery() {
+    if (_focus == null) return;
+    _focus = null;
+    _changed();
+  }
+
+  /// Folds what is under [heading], or lists it again.
+  void fold(FindHeading heading) {
+    if (!_closed.remove(heading.id)) _closed.add(heading.id);
     _changed();
   }
 
@@ -174,36 +230,30 @@ final class Finds extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// The find [by] rows from the one on the board in the list as shown:
-  /// the first when none is; null past either end.
+  /// The find [by] rows from the one on the board in the list as shown,
+  /// headings passed over: the first when none is; null past either end.
   KeptFind? step(int by) {
-    final list = shown;
+    final list = [
+      for (final row in rows)
+        if (row case FindEntry(:final kept)) kept,
+    ];
     if (list.isEmpty) return null;
     final at = list.indexWhere((kept) => kept.id == _selected);
     final next = at < 0 ? (by > 0 ? 0 : list.length - 1) : at + by;
     return next < 0 || next >= list.length ? null : list[next];
   }
 
-  /// The trap after the one last opened among those [held], which says what
-  /// the search on the board holds: the most worth first, round and round;
-  /// null when there is none.
-  KeptFind? nextTrap(bool Function(KeptFind trap) held) {
-    load();
-    final traps =
-        [
-          for (final kept in all)
-            if (kept.find.kind == FindKind.trap && held(kept)) kept,
-        ]..sort((a, b) {
-          final byWorth = b.find.worth.compareTo(a.find.worth);
-          return byWorth != 0 ? byWorth : a.id.compareTo(b.id);
-        });
-    if (traps.isEmpty) return null;
-    final at = traps.indexWhere((kept) => kept.id == _selected);
-    return traps[(at + 1) % traps.length];
-  }
-
   void remove(int id) {
-    _db.remove(id);
+    if (id >= 0) _db.remove(id);
+    if (_focus case (:final label, :final finds)?) {
+      _focus = (
+        label: label,
+        finds: [
+          for (final kept in finds)
+            if (kept.id != id) kept,
+        ],
+      );
+    }
     _all = [
       for (final kept in all)
         if (kept.id != id) kept,
@@ -243,10 +293,7 @@ final class Finds extends ChangeNotifier {
             at: acceptedAt,
           );
           return kept
-              ? FindsKept(
-                  lines!.length,
-                  traps: lines!.where((f) => f.kind == FindKind.trap).length,
-                )
+              ? FindsKept(lines!.length)
               : const FindsUnsaved(
                   'Search positions could not be saved. Retry saving them.',
                 );
@@ -292,20 +339,15 @@ final class Finds extends ChangeNotifier {
     _changed();
   }
 
-  List<KeptFind> _sorted(List<KeptFind> list) {
-    int by(KeptFind a, KeptFind b) => switch (_order) {
-      FindOrder.worth => b.find.worth.compareTo(a.find.worth),
-      FindOrder.reach => b.find.reach.compareTo(a.find.reach),
-      FindOrder.newest => b.foundAt.compareTo(a.foundAt),
-    };
-    return list..sort((a, b) {
-      final order = by(a, b);
+  static List<KeptFind> _sorted(List<KeptFind> list) => list
+    ..sort((a, b) {
+      final order = b.find.worth.compareTo(a.find.worth);
       return order != 0 ? order : a.id.compareTo(b.id);
     });
-  }
 
   void _changed() {
     _shown = null;
+    _rows = null;
     if (!_disposed) notifyListeners();
   }
 

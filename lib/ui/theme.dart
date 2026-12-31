@@ -258,10 +258,12 @@ const searchRecoveryMinHeight = 440.0;
 
 /// The Expectimax tab's bar and the status line under it keep their height
 /// and the button its width whatever it says, so nothing under or beside
-/// them moves when a search starts, pauses or fails.
+/// them moves when a search starts, pauses or fails. `Traps` beside it takes
+/// at most so much.
 const searchBarHeight = 56.0;
 const searchStatusHeight = 32.0;
 const searchRunWidth = 148.0;
+const searchTrapsDoorWidth = 80.0;
 
 /// The tab's Settings: the heading's line, a setting's, the boxes that hold
 /// `until paused` and a database's name, and the widths below which the two
@@ -740,6 +742,11 @@ const settingChoiceWidth = 240.0;
 /// How tall one row of a list is — a study, its chapters, the games of a
 /// file. Small enough that a long list is one screen, tall enough to hit.
 const listRowHeight = 34.0;
+
+/// The Traps list: the board on a row, and the most its way back to the
+/// repertoire takes of the line that names the list.
+const findBoardSize = 72.0;
+const findsBackWidth = 132.0;
 
 /// A row of two lines: a name over what is known of it.
 const twoLineRowHeight = 44.0;

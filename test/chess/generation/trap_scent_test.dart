@@ -1,5 +1,6 @@
 import 'package:chess_auto_prep/chess/fen.dart';
 import 'package:chess_auto_prep/chess/generation/eval.dart';
+import 'package:chess_auto_prep/chess/generation/finds.dart';
 import 'package:chess_auto_prep/chess/generation/search_node.dart';
 import 'package:chess_auto_prep/chess/generation/trap_scent.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -174,6 +175,28 @@ void main() {
       ('second', theirs('after second', [('reply', 1, later)])),
     ]);
     expect(trapsBelow(tree), noTraps);
+  });
+
+  test('a trap two move orders reach is one, and the list after the move has '
+      'as many as its row says', () {
+    final tree = ours('root', [
+      (
+        'move',
+        theirs('after', [
+          ('a', 0.5, ours('after a', [('back', trapAt('same'))])),
+          ('b', 0.5, ours('after b', [('back', trapAt('same'))])),
+        ]),
+      ),
+      ('other', trapAt('other')),
+    ]);
+    expect(trapsBelow(tree).traps, 2);
+    for (final (uci, count) in [('move', 1), ('other', 1)]) {
+      final traps = trapsAfter(tree, uci);
+      expect(traps, hasLength(count), reason: uci);
+      expect(traps.first.sans.first, uci);
+      expect(traps.first.sans[traps.first.keyPly], 'blunder');
+    }
+    expect(trapsAfter(trapAt('here'), 'sound'), isEmpty);
   });
 
   test('a subtree is counted once however often it is asked about', () {

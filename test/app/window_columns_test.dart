@@ -1,6 +1,6 @@
 // The window's columns: the list and the workspace, a whole-file chapter's
 // outline a second page of the list column at every width, ↓ and ↑
-// walking the Positions only while they are in front of the user, and
+// walking the Traps only while they are in front of the user, and
 // nothing done once the window is gone.
 import 'package:chess_auto_prep/app/mode.dart';
 import 'package:chess_auto_prep/app/window_columns.dart';
@@ -74,32 +74,32 @@ void main() {
     expect(columns.controller.areas.first.size, paneMinWidth);
   });
 
-  group('↓ and ↑ walk the Positions', () {
+  group('↓ and ↑ walk the Traps', () {
     test('not while the list column shows the mode\'s own list', () {
-      expect(columns.walksPositions, isFalse);
+      expect(columns.walksTraps, isFalse);
     });
 
     test('while they have the column to themselves', () {
-      columns.showPositions();
-      expect(columns.walksPositions, isTrue);
+      columns.showTraps();
+      expect(columns.walksTraps, isTrue);
     });
 
     test('beside an outline, only on their page', () {
       columns
-        ..showPositions()
+        ..showTraps()
         ..outlineShown = true;
-      expect(columns.walksPositions, isTrue, reason: 'page 0 is theirs');
+      expect(columns.walksTraps, isTrue, reason: 'page 0 is theirs');
       columns.page = 1;
-      expect(columns.walksPositions, isFalse);
+      expect(columns.walksTraps, isFalse);
       columns.outlineShown = false;
-      expect(columns.walksPositions, isTrue, reason: 'no page to share');
+      expect(columns.walksTraps, isTrue, reason: 'no page to share');
     });
 
     test('not while the list column is hidden', () {
       columns
-        ..showPositions()
+        ..showTraps()
         ..toggleList();
-      expect(columns.walksPositions, isFalse);
+      expect(columns.walksTraps, isFalse);
     });
   });
 

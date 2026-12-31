@@ -516,9 +516,8 @@ class _TabBody extends StatelessWidget {
         onOpenChapter: hooks.onOpenChapter,
         onSaveBoard: hooks.onSaveBoard,
         draftOffer: hooks.draftOffer,
-        onShowPositions: hooks.onShowPositions,
-        onOpenTrap: hooks.onOpenTrap,
-        onTogglePositions: hooks.onTogglePositions,
+        onShowTraps: hooks.onShowTraps,
+        onToggleTraps: hooks.onToggleTraps,
       ),
       WorkspaceTab.audit =>
         workspace.audit == null

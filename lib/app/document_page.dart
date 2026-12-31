@@ -83,6 +83,14 @@ final class _DocumentPage {
   /// has no board with nobody open.
   Mode get boardMode => mode.shape == ModeShape.board ? mode : Mode.repertoires;
 
+  /// The chapter the board is looked at for is called what [now] says, if
+  /// that is anything new.
+  void lookedAtGoesBy(ChapterRef? Function(ChapterRef) now) {
+    if (board?.lookedAt case (:final what, :final from)?) {
+      if (now(from) case final to?) board!.lookedAt = (what: what, from: to);
+    }
+  }
+
   /// The document is called [to] now: the same file with the same bytes, or
   /// the same chapter in it, so everything else here still holds.
   void goesBy(ChapterRef to) {
@@ -159,6 +167,12 @@ final class _TabWords {
   List<String> ways(Object id, _DocumentPage? page) {
     if (page == null) return [(id as Mode).label];
     if (_isViewers(page)) return _fileWays(page);
+    if (page.board?.lookedAt case (:final what, :final from)?) {
+      final folder = p.basename(p.dirname(from.path));
+      return page.mode == Mode.repertoires
+          ? ['$what · $folder', '$what · $folder · ${from.name}']
+          : ['$what · ${from.name}', '$what · $folder · ${from.name}'];
+    }
     final name = _ownName(page);
     final source = page.source;
     // A person's games go by the person, whichever file they are in.
@@ -241,6 +255,9 @@ final class _TabWords {
   ].join(' · ');
 
   String _ownName(_DocumentPage page) {
+    if (page.board?.lookedAt case (:final what, :final from)?) {
+      return '$what · ${from.name}';
+    }
     if (isPuzzles(page)) return MyGamesPart.puzzles.label;
     return _isPersons(page) ? _person(page) ?? page.title : page.title;
   }

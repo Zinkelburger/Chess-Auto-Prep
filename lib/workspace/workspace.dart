@@ -113,7 +113,7 @@ final class Workspace {
   final RepertoireTree tree;
   final BoardSearch search;
 
-  /// What the searches have pointed out: the Positions list.
+  /// What the searches have pointed out: the Traps list.
   final Finds finds;
 
   /// The user's saved games as one opening tree: the explorer's

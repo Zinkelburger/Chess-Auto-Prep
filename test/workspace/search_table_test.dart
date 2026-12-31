@@ -2,6 +2,7 @@ import 'package:chess_auto_prep/chess/fen.dart';
 import 'package:chess_auto_prep/chess/generation/eval.dart';
 import 'package:chess_auto_prep/chess/generation/search_node.dart';
 import 'package:chess_auto_prep/chess/generation/sources.dart';
+import 'package:chess_auto_prep/chess/generation/trap_scent.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:chess_auto_prep/workspace/search/search_table.dart';
 import 'package:dartchess/dartchess.dart' show Side;
@@ -444,7 +445,10 @@ void main() {
             from: null,
             trap: true,
           ),
-          below: (traps: 12, likeliest: 0.1),
+          below: (
+            at: {'1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c'},
+            likeliest: 0.1,
+          ),
         ),
         SearchRow(
           move: MoveRef(uci: 'd3', san: 'd3'),
@@ -577,7 +581,7 @@ void main() {
           engineCp: 20,
           share: 0.6,
           white: (score: 0.6, searched: true),
-          below: (traps: 2, likeliest: 0.1),
+          below: (at: {'a', 'b'}, likeliest: 0.1),
         ),
       ];
       await tester.pumpWidget(

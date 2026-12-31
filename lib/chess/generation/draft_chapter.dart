@@ -269,6 +269,42 @@ ChapterEdit lineAdded(Chapter chapter, List<String> sans, {String? seed}) {
   return ChapterEdited(edited, arranged);
 }
 
+/// Each of [lines] added to [chapter] as [lineAdded] adds one, all as one
+/// edit, and how many were new. One that cannot be added is left out; the
+/// edit is refused when none of the new ones could be.
+({ChapterEdit edit, int added}) linesAdded(
+  Chapter chapter,
+  List<List<String>> lines, {
+  required String seed,
+}) {
+  var edited = chapter;
+  GamesArranged? arranged;
+  var added = 0;
+  ChapterEditRefused? refused;
+  for (final (at, sans) in lines.indexed) {
+    switch (lineAdded(edited, sans, seed: '$seed-$at')) {
+      case ChapterUnchanged():
+        break;
+      case final ChapterEditRefused why:
+        refused ??= why;
+      case ChapterEdited(chapter: final next, :final games):
+        final both = arranged == null
+            ? games
+            : composedArrangement(arranged, games);
+        if (both == null) continue;
+        arranged = both;
+        edited = next;
+        added++;
+    }
+  }
+  return (
+    edit: arranged == null
+        ? refused ?? const ChapterUnchanged()
+        : ChapterEdited(edited, arranged),
+    added: added,
+  );
+}
+
 /// Every decision [chapter] already makes for its side, as
 /// [DraftMove.decision] spells one, in both spellings of a castling move.
 Set<String> chapterDecisions(Chapter chapter) => {

@@ -13,6 +13,7 @@ import '../ui/app_keys.dart';
 import '../ui/choice_dialog.dart';
 import '../ui/name_dialog.dart';
 import '../workspace/board/board_editor.dart';
+import '../workspace/search/finds_panel.dart' show kindName;
 import '../workspace/workspace.dart';
 import 'mode.dart';
 import 'workspace_requests.dart';
@@ -21,7 +22,7 @@ import 'workspace_requests.dart';
 /// the clipboard and the board editor. While the Analysis tab is up they
 /// fill that tab's scratch game and leave the file beside it alone;
 /// otherwise each is a new analysis board ([WorkspaceRequests.paste]). A
-/// find from the Positions comes the same way, unless the open chapter
+/// find from the Traps comes the same way, unless the open chapter
 /// already plays its line ([openFind]).
 final class BoardDoors {
   BoardDoors({
@@ -109,10 +110,10 @@ final class BoardDoors {
   }
 
   /// A find's position in the open chapter when the chapter plays its line
-  /// that far, else its line on an analysis board at its position. [before]
-  /// stops a move earlier, where the move the find is about is to be played.
-  void openFind(KeptFind kept, {bool before = false}) {
-    final ply = before ? kept.find.keyPly : kept.find.ply;
+  /// that far, else its line on an analysis board at its position, which knows
+  /// the chapter it is looked at for.
+  void openFind(KeptFind kept) {
+    final ply = kept.find.ply;
     workspace.finds.select(kept.id);
     final session = workspace.session;
     final tree = session.tree;
@@ -132,6 +133,10 @@ final class BoardDoors {
         sans: kept.find.sans,
         ply: ply,
         side: kept.side,
+        lookedAt: switch (session.source ?? session.lookedAt?.from) {
+          final from? => (what: kindName(kept.find.kind), from: from),
+          null => null,
+        },
       ),
     );
   }

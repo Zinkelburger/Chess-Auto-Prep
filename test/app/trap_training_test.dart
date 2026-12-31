@@ -94,7 +94,7 @@ void main() {
       elo: 1800,
     );
     await w.pumpShell(tester);
-    await chooseAction(tester, TopMenu.view, 'Positions');
+    await chooseAction(tester, TopMenu.view, 'Traps');
   }
 
   Future<void> trainTheTrap(WidgetTester tester) async {
@@ -110,14 +110,14 @@ void main() {
     await openWith(tester, chapterWith('1. d4 d5'));
     expect(find.textContaining('f6?', findRichText: true), findsOneWidget);
     expect(
-      find.textContaining('as White', findRichText: true),
-      findsNothing,
-      reason: 'every find is for one side',
+      find.text('+2.50'),
+      findsOneWidget,
+      reason: 'no side beside it: every find is for one',
     );
     await tester.tap(find.text('This chapter'));
     await tester.pumpAndSettle();
     expect(find.text('None in this chapter.'), findsOneWidget);
-    await tester.tap(find.text('This chapter'));
+    await tester.tap(find.text('Show all 1'));
     await tester.pumpAndSettle();
     expect(find.textContaining('f6?', findRichText: true), findsOneWidget);
   });
@@ -147,8 +147,8 @@ void main() {
     expect(w.lineTrainer.lesson, isNotNull);
   });
 
-  testWidgets('the find that is open is trained or removed from the line over '
-      'the list', (tester) async {
+  testWidgets('the find that is open is trained from the line over the list, '
+      'and removed by a right click', (tester) async {
     await openWith(tester, chapterWith('1. e4 f6 2. d4'));
     expect(find.byTooltip('Train this line'), findsNothing);
     final row = find.textContaining('f6?', findRichText: true).first;
@@ -156,7 +156,6 @@ void main() {
     await tester.tap(row);
     await tester.pumpAndSettle();
     expect(tester.getRect(row), before, reason: 'no row moves');
-    expect(find.byTooltip('Remove this position'), findsOneWidget);
     await tester.tap(find.byTooltip('Train this line'));
     await tester.pumpAndSettle();
     expect(w.lineTrainer.lesson, isNotNull);
@@ -372,7 +371,7 @@ $moves *
       elo: 1800,
     );
     await w.pumpShell(tester);
-    await chooseAction(tester, TopMenu.view, 'Positions');
+    await chooseAction(tester, TopMenu.view, 'Traps');
     await trainTheTrap(tester);
 
     expect(find.text('Add this line to “Main (draft 2)”?'), findsOneWidget);

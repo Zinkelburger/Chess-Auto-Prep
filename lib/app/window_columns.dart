@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:math' show max;
 
 import 'package:flutter/foundation.dart';
 import 'package:multi_split_view/multi_split_view.dart';
 
 import '../ui/theme.dart';
+import '../workspace/document/document_history.dart' show LookedAt;
 import '../workspace/workspace.dart';
 import 'mode.dart';
 import 'workspace_requests.dart';
@@ -12,7 +14,7 @@ import 'workspace_requests.dart';
 enum WindowPane { list, workspace }
 
 /// Which columns the window puts side by side and how wide they are: the
-/// mode's list (or the Positions in its place) and the workspace filling the
+/// mode's list (or the Traps in its place) and the workspace filling the
 /// rest. While a repertoire chapter is open its outline is a second page of
 /// the list column, at every window width.
 ///
@@ -22,7 +24,7 @@ enum WindowPane { list, workspace }
 /// a new area loses what it had open.
 ///
 /// Notifies when the user shows or hides something — the list, the
-/// Positions, a page of the column, a reset. The outline following the
+/// Traps, a page of the column, a reset. The outline following the
 /// chapter only sets the split view's areas, which redraws the columns itself.
 final class WindowColumns extends ChangeNotifier {
   WindowColumns({required this.requests, required this.workspace});
@@ -54,18 +56,31 @@ final class WindowColumns extends ChangeNotifier {
   bool outlineShown = false;
   bool listShown = true;
 
-  /// Whether the list column shows the Positions the searches found in
-  /// place of the mode's own list. One switch for every mode: the finds
-  /// are the same wherever they are looked at.
-  bool positionsShown = false;
+  /// Whether the user has the Traps in the list column in place of the mode's
+  /// own list. One switch for every mode: the finds are the same wherever
+  /// they are looked at.
+  bool _trapsAsked = false;
+
+  /// The page of the column that was up before the Traps.
+  int _pageBefore = 1;
+
+  /// Whether the list column has the Traps: asked for, or while the board has
+  /// a line looked at from them, when a list of chapters is no way back.
+  bool get trapsShown => _trapsAsked || lookedAt != null;
+
+  /// What the board on screen is looked at for, if anything.
+  LookedAt? get lookedAt => workspace.session.lookedAt;
+
+  /// [trapsShown] and [lookedAt] as last put on screen.
+  (bool, LookedAt?) _trapsWere = (false, null);
 
   bool _disposed = false;
 
-  /// The Positions are in the list column and the column is out.
-  bool get positionsUp => listShown && positionsShown;
+  /// The Traps are in the list column and the column is out.
+  bool get trapsUp => listShown && trapsShown;
 
-  /// The Positions are in front of the user, so ↓ and ↑ walk them.
-  bool get walksPositions => positionsUp && (!outlineShown || page == 0);
+  /// The Traps are in front of the user, so ↓ and ↑ walk them.
+  bool get walksTraps => trapsUp && (!outlineShown || page == 0);
 
   /// The outline is a repertoire chapter's lines, so it is there only when
   /// a chapter that is a whole file is open. A study chapter is one game of
@@ -86,8 +101,13 @@ final class WindowColumns extends ChangeNotifier {
 
   /// Puts the outline's page in or takes it out when the open chapter
   /// changes what is wanted. The list keeps its width and whatever it has
-  /// open.
+  /// open. The Traps come and go with a line looked at from them.
   void followOutline() {
+    final traps = (trapsShown, lookedAt);
+    if (traps != _trapsWere) {
+      _trapsWere = traps;
+      notifyListeners();
+    }
     if (wantsOutline == outlineShown) return;
     outlineShown = wantsOutline;
     arrange();
@@ -128,27 +148,44 @@ final class WindowColumns extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// The Positions in the list column, or the mode's own list back; the
+  /// The Traps in the list column, or what they are in place of back; the
   /// column comes out if it was hidden.
-  void togglePositions() {
-    if (_disposed) return;
-    positionsShown = !positionsShown || !listShown;
+  void toggleTraps() => trapsUp ? leaveTraps() : showTraps();
+
+  /// The Traps in the list column, whatever was there.
+  void showTraps() {
+    if (_disposed || (trapsUp && page == 0)) return;
+    if (!trapsShown) _pageBefore = page;
+    _trapsAsked = true;
     page = 0;
     listShown = true;
     arrange();
     notifyListeners();
   }
 
-  /// The Positions in the list column, whatever was there.
-  void showPositions() {
-    if (positionsUp) return;
-    togglePositions();
+  /// Back from the Traps to what was in the column before them, and from a
+  /// line looked at to the chapter it is for, where that was left, with its
+  /// own lines in the column.
+  void leaveTraps() {
+    if (_disposed) return;
+    final from = lookedAt?.from;
+    _trapsAsked = false;
+    page = from == null ? _pageBefore : 1;
+    workspace.finds.showEvery();
+    notifyListeners();
+    if (from == null) return;
+    final documents = requests.documents;
+    unawaited(
+      documents.tabs.isOpen(from)
+          ? documents.select(from)
+          : requests.open(from),
+    );
   }
 
   /// The mode's own list, whatever was in the column.
   void showList() {
     if (_disposed) return;
-    positionsShown = false;
+    _trapsAsked = false;
     listShown = true;
     page = 0;
     arrange();

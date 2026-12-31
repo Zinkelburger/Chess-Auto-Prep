@@ -295,7 +295,8 @@ final class AppParts {
     players.nameTabs();
     for (final file in files) {
       final path = file.path;
-      if (path == null) continue;
+      // A board looked at for a file is its own, whatever became of that.
+      if (path == null || file.board != null) continue;
       unawaited(
         env.readProblem(path).then((problem) {
           if (_disposed || problem == null) return;

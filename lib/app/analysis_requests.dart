@@ -52,14 +52,21 @@ final class AnalysisRequests {
   /// [board] up for the request counted as [ticket], and whether it is. It
   /// belongs to the mode that asked, though the empty board it took the
   /// place of may have been another's.
-  /// [passing] as in [DocumentSession.showAnalysisBoard].
+  /// [passing] and [lookedAt] as in [DocumentSession.showAnalysisBoard].
   Future<bool> _putUp(
     Ticket ticket,
     Chapter board,
     Go leave, {
     bool passing = false,
+    LookedAt? lookedAt,
   }) async {
-    final shown = await _session.showAnalysisBoard(board, leave.copy, passing);
+    final shown = await _session.showAnalysisBoard(
+      board,
+      leave.copy,
+      passing,
+      lookedAt,
+      passing ? _requests.documents.passedBy : null,
+    );
     if (!shown || ticket.overtaken) return false;
     if (_requests._askedFor case final mode?) _requests.documents.carry(mode);
     _requests._saidCopy(leave);
@@ -112,16 +119,24 @@ final class AnalysisRequests {
   /// board at the position [ply] moves in: a position the searches pointed
   /// out, with the moves to it and on past it to read, play over or save.
   /// The next line looked at takes the board over while it is as it came.
+  /// [lookedAt] is what it is and the chapter it is looked at for.
   Future<RequestResult> openLine({
     required Fen root,
     required List<String> sans,
     required int ply,
     required Side side,
+    LookedAt? lookedAt,
   }) => _requests._ask((ticket) async {
     final leave = await _requests._leavingFile();
     if (ticket.overtaken || leave == null) return const RequestDropped();
     final board = boards.analysisBoard(side: side, root: root, sans: sans);
-    if (!await _putUp(ticket, board, leave, passing: true)) {
+    if (!await _putUp(
+      ticket,
+      board,
+      leave,
+      passing: true,
+      lookedAt: lookedAt,
+    )) {
       return const RequestDropped();
     }
     if (_session.tree case final tree?) {

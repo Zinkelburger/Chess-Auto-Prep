@@ -158,7 +158,7 @@ it or moves its cursor, in every mode that trains ([the
 rule](workspace.md#actions)). The board faces your side and engine analysis
 pauses while the sitting holds it. Nothing beyond the shown moves is printed
 in the lesson move list. Other answer-bearing panes start concealed, the
-Positions in the list column too, and the outline has the chapters' names
+Traps in the list column too, and the outline has the chapters' names
 alone. **Study position**, or **Reveal help and study** in an adjacent pane,
 suspends the lesson and opens a scratch copy of its line at the current
 position on the Analysis tab, with the engine on; exploring there never edits

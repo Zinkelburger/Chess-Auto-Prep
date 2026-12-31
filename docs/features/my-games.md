@@ -147,7 +147,7 @@ opened. Turning to the puzzles brings `Puzzle` up, and turning away from them
 ### While an answer is hidden
 
 The board shows the puzzle as far as it is found and the arrows go no further.
-The Game, Book, Review and Explorer tabs, the Positions and the engine
+The Game, Book, Review and Explorer tabs, the Traps and the engine
 show nothing that follows, the engine cannot be turned on, and the puzzle's own
 row does not open its game. The puzzle set never shows its answers with no
 puzzle up either: before a sitting and after its recap it stands where it was.

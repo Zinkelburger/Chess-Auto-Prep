@@ -49,6 +49,7 @@ import 'search_door.dart';
 import 'top_bar.dart';
 import 'train_doors.dart';
 import 'training_visibility.dart';
+import 'trap_lines.dart';
 import 'window_actions.dart';
 import 'window_columns.dart';
 import 'window_keys.dart';
@@ -483,6 +484,9 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
         _ => null,
       };
 
+  void _addTraps(List<KeptFind> traps) =>
+      unawaited(addFinds(traps, requests: _requests, session: _ws.session));
+
   /// A trap's line trained in Repertoires, put in the draft first when no
   /// chapter plays it yet and the user agrees.
   void _trainFind(KeptFind kept) => unawaited(
@@ -682,15 +686,28 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
 
   Widget _navigationList() => KeyedSubtree(
     key: _listContentKey,
-    child: _columns.positionsShown
+    child: _columns.trapsShown
         ? ValueListenableBuilder(
             valueListenable: _train.lines.board,
             builder: (context, lesson, _) => FindsPanel(
               finds: _ws.finds,
               session: _ws.session,
               onOpen: _doors.openFind,
+              onAdd:
+                  _requests.mode == Mode.repertoires &&
+                      (_ws.session.source ?? _columns.lookedAt) != null
+                  ? _addTraps
+                  : null,
               onTrain: _trainFind,
-              onBack: _columns.togglePositions,
+              onBack: _columns.leaveTraps,
+              paged: _columns.outlineShown,
+              backTo: switch (_columns.lookedAt?.from) {
+                final from? =>
+                  _requests.mode == Mode.repertoires
+                      ? p.basename(p.dirname(from.path))
+                      : from.name,
+                null => null,
+              },
               concealed: lesson != null || _ws.session.shownTo != null,
             ),
           )
@@ -700,14 +717,14 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
   /// The list and the outline in one column, a page each.
   Widget _pages() {
     final (:over, :list) = _view.pagedList;
-    final positions = _columns.positionsShown;
+    final traps = _columns.trapsShown;
     return NavigationPages(
-      over: positions ? null : over,
-      list: positions
+      over: traps ? null : over,
+      list: traps
           ? _navigationList()
           : KeyedSubtree(key: _listContentKey, child: list),
       outline: _navigationOutline(),
-      listLabel: positions ? 'Positions' : 'Repertoires',
+      listLabel: traps ? 'Traps' : 'Repertoires',
       selected: _columns.page,
       onSelected: _columns.showPage,
     );
@@ -747,7 +764,7 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
         );
 
   Widget _pane(BuildContext context, Area area) => switch (area.data) {
-    // The mode's list or the Positions.
+    // The mode's list or the Traps.
     WindowPane.list => ListFold(
       hide: _columns.toggleList,
       child: _columns.outlineShown ? _pages() : _navigationList(),
@@ -810,9 +827,8 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
                 saveBoardToRepertoire(context, _doors, _docs.library),
               ),
         draftOffer: _inspecting ? null : _draftOffer,
-        onShowPositions: _columns.showPositions,
-        onOpenTrap: (trap) => _doors.openFind(trap, before: true),
-        onTogglePositions: _columns.togglePositions,
+        onShowTraps: _columns.showTraps,
+        onToggleTraps: _columns.toggleTraps,
         // In Repertoires, at the position the book's move leads to.
         onOpenPlace: (place) =>
             unawaited(_requests.readInRepertoires(place.ref, place.sans)),

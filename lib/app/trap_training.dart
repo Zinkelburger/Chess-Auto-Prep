@@ -15,7 +15,7 @@ import '../workspace/document/document_session.dart';
 import '../workspace/document/generated_draft.dart';
 import 'workspace_requests.dart';
 
-/// `Train this line` on a trap in the Positions list: the trap's whole line
+/// `Train this line` on a trap in the Traps list: the trap's whole line
 /// — our moves, their mistake and our answer — drilled in
 /// Repertoires.
 ///

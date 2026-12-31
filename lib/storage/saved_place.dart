@@ -9,13 +9,14 @@ final class SavedPlace {
     this.section,
     this.game,
     this.player,
+    this.passing = false,
   });
 
   /// The mode by its name, or by its board's where it has a page too.
   final String mode;
 
-  /// The file on the board, absolute; null for an analysis board or a mode
-  /// with no board.
+  /// The file on the board, absolute; null for a mode with no board, and for
+  /// an analysis board unless it was put up to look at a line for that file.
   final String? path;
 
   /// The analysis board that was up, as `AnalysisBoards` keeps it; null for
@@ -32,13 +33,19 @@ final class SavedPlace {
   /// opens on them again; null when it was left on its page.
   final String? player;
 
+  /// Whether the analysis board was only looked at, so that the next one
+  /// looked at may take its place.
+  final bool passing;
+
   /// The same place in a file now at [path].
   SavedPlace at(String path) => SavedPlace(
     mode: mode,
     path: path,
+    board: board,
     section: section,
     game: game,
     player: player,
+    passing: passing,
   );
 
   Map<String, Object?> toJson() => {
@@ -48,6 +55,7 @@ final class SavedPlace {
     'section': ?section,
     'game': ?game,
     'player': ?player,
+    if (passing) 'passing': true,
   };
 
   /// A place read back, or null when [json] is not one.
@@ -67,6 +75,7 @@ final class SavedPlace {
       section: section is String ? section : null,
       game: game is int && game >= 0 ? game : null,
       player: player is String && player.isNotEmpty ? player : null,
+      passing: json['passing'] == true,
     );
   }
 
@@ -78,8 +87,10 @@ final class SavedPlace {
       other.board == board &&
       other.section == section &&
       other.game == game &&
-      other.player == player;
+      other.player == player &&
+      other.passing == passing;
 
   @override
-  int get hashCode => Object.hash(mode, path, board, section, game, player);
+  int get hashCode =>
+      Object.hash(mode, path, board, section, game, player, passing);
 }

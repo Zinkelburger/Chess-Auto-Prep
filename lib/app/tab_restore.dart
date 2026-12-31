@@ -26,7 +26,10 @@ final class _TabRestore {
           SavedPlace(
             mode: page.mode.boardName,
             board: page.board!.id,
+            path: page.board!.lookedAt?.from.path,
+            section: page.board!.lookedAt?.from.section,
             player: page.opened,
+            passing: page.board!.isPassedBy,
           ),
   ];
 
@@ -36,7 +39,7 @@ final class _TabRestore {
         if (_chapterOf(page) case final chapter?)
           (
             id: page.board!.id,
-            name: page.title,
+            name: page.board!.lookedAt?.what ?? page.title,
             chapter: chapter,
             cursor: page.cursor ?? page.board!.cursor,
             side: page.side ?? chapter.side,
@@ -67,7 +70,16 @@ final class _TabRestore {
       if (mode == null) continue;
       if (place.board case final id?) {
         final board = waiting.remove(id);
-        if (board != null) add(_putBoard(board, mode.mode, place.player));
+        if (board != null) {
+          final from = place.path;
+          final id = _putBoard(
+            board,
+            mode.mode,
+            place.player,
+            from == null ? null : ChapterRef.at(from, section: place.section),
+          );
+          add(id..passing = place.passing);
+        }
         continue;
       }
       final path = place.path;
@@ -102,8 +114,16 @@ final class _TabRestore {
     _row._name();
   }
 
-  Object _putBoard(TabBoard kept, Mode mode, String? player) {
-    final board = KeptBoard(kept.chapter, id: kept.id)..cursor = kept.cursor;
+  /// [from] is the chapter it was looked at for, when it was.
+  KeptBoard _putBoard(
+    TabBoard kept,
+    Mode mode,
+    String? player, [
+    ChapterRef? from,
+  ]) {
+    final board = KeptBoard(kept.chapter, id: kept.id)
+      ..cursor = kept.cursor
+      ..lookedAt = from == null ? null : (what: kept.name, from: from);
     _pages[board] =
         _DocumentPage(
             id: board,

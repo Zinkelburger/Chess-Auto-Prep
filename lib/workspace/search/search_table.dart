@@ -698,7 +698,7 @@ class _RowView extends StatelessWidget {
     final depth = engineDepth == null
         ? 'Depth unknown (saved or database result)'
         : 'Depth $engineDepth';
-    return '${_engineText(cp)} is $share for ${white ? 'White' : 'Black'}. '
+    return '${engineText(cp)} is $share for ${white ? 'White' : 'Black'}. '
         '$depth';
   }
 
@@ -758,7 +758,7 @@ class _RowView extends StatelessWidget {
                   final cp => Tooltip(
                     message: _engineTip(cp),
                     child: _Cell(
-                      _engineText(cp),
+                      engineText(cp),
                       width: columns.value,
                       style: muted,
                     ),
@@ -776,7 +776,7 @@ class _RowView extends StatelessWidget {
 
 /// The engine's verdict from White's side, as the engine pane writes one;
 /// a mate the search found is `#`.
-String _engineText(int cp) {
+String engineText(int cp) {
   if (cp.abs() >= mateSaturationCp) return cp > 0 ? '+#' : '-#';
   return Centipawns(cp).text;
 }

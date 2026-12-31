@@ -2,9 +2,9 @@ import 'dart:async';
 
 import 'package:chess_auto_prep/chess/fen.dart';
 import 'package:chess_auto_prep/chess/generation/evaluation_source.dart';
-import 'package:chess_auto_prep/chess/generation/finds.dart';
 import 'package:chess_auto_prep/chess/opponent_model.dart';
 import 'package:chess_auto_prep/chess/pgn/analysis_board.dart';
+import 'package:chess_auto_prep/chess/pgn/game_tree.dart' show NodePath;
 import 'package:chess_auto_prep/engines/engine_supervisor.dart';
 import 'package:chess_auto_prep/storage/finds_store.dart';
 import 'package:chess_auto_prep/storage/settings_store.dart';
@@ -96,8 +96,8 @@ void main() {
 
   Future<void> pump(
     WidgetTester tester, {
-    VoidCallback? onShowPositions,
-    ValueChanged<KeptFind>? onOpenTrap,
+    VoidCallback? onShowTraps,
+    VoidCallback? onToggleTraps,
     VoidCallback? onSaveBoard,
     DraftOffer? Function()? draftOffer,
     double width = 560,
@@ -112,8 +112,8 @@ void main() {
             search: search,
             session: fixture.session,
             settings: settings,
-            onShowPositions: onShowPositions,
-            onOpenTrap: onOpenTrap,
+            onShowTraps: onShowTraps,
+            onToggleTraps: onToggleTraps,
             onSaveBoard: onSaveBoard,
             draftOffer: draftOffer,
           ),
@@ -259,16 +259,8 @@ void main() {
     expect(find.text('Save to repertoire'), findsNothing);
   });
 
-  testWidgets('the bar shows the Positions beside the gear', (tester) async {
-    var shown = 0;
-    await pump(tester, onShowPositions: () => shown++);
-    await tester.tap(find.byTooltip('Positions the searches found'));
-    expect(shown, 1);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('after a run that found a trap, Next trap takes the board to '
-      'it with the opponent to move', (tester) async {
+  testWidgets('the bar\'s Traps shows what every search found; a row\'s '
+      'button lists the traps after its move', (tester) async {
     search.dispose();
     final store = FindsStore.inMemory();
     final finds = Finds(store: () => store);
@@ -288,83 +280,28 @@ void main() {
         release: () async {},
       ),
     );
-    // Found by a deeper search, off this one's lines: worth more, and never
-    // walked to from here.
-    store.keep(
-      const [
-        Find(
-          kind: FindKind.trap,
-          sans: ['Kd2', 'Kd8', 'Kc3', 'Kc7'],
-          ply: 4,
-          keyPly: 3,
-          fen: Fen(kingAndPawn),
-          evalCp: 900,
-          lossCp: 900,
-          share: 1,
-          reach: 1,
-          worth: 1000,
-        ),
-      ],
-      side: Side.white,
-      rootFen: const Fen(kingAndPawn),
-      elo: 2200,
-      at: DateTime(2026),
+    var toggled = 0;
+    var shown = 0;
+    await pump(
+      tester,
+      onToggleTraps: () => toggled++,
+      onShowTraps: () => shown++,
     );
-    KeptFind? opened;
-    await pump(tester, onOpenTrap: (trap) => opened = trap);
-    expect(find.text('Next trap'), findsNothing);
-    await tester.runAsync(() async {
-      await search.start(const SearchRequest(elo: 2200, depthPlies: 2));
-      while (finds.recorded is! FindsKept) {
-        await Future<void>.delayed(Duration.zero);
-      }
-    });
-    await tester.pump();
-    await tester.tap(find.text('Next trap'));
-    expect(opened!.find.sans.take(2), ['e4', 'Kf7']);
-    expect(opened!.find.keyPly, 1);
-    // On another board that plays the line, the way to the next trap stands
-    // alone: what a new search would be says nothing of these results.
-    final elsewhere = analysisBoard(
-      side: Side.white,
-      root: const Fen(kingAndPawn),
-      sans: const ['e4', 'Kf7'],
-    );
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Traps'));
+    expect((toggled, shown), (1, 0));
     await tester.runAsync(
-      () => fixture.session.showAnalysisBoard(elsewhere, null, true),
+      () => search.start(const SearchRequest(elo: 2200, depthPlies: 2)),
     );
-    fixture.session.cursor.back();
-    await tester.pump();
-    expect(find.text('Next trap'), findsOneWidget);
-    expect(find.textContaining('Maia 2200'), findsNothing);
-    // Searched on, the board is kept: the next line gets another.
-    final searched = fixture.session.analysisPage;
-    await tester.runAsync(
-      () => search.start(const SearchRequest(elo: 2200, depthPlies: 1)),
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(OutlinedButton, '1 trap'));
+    expect((toggled, shown), (1, 1));
+    expect(finds.focus!.label, '1.e4');
+    expect(finds.shown.single.find.sans.take(2), ['e4', 'Kf7']);
+    expect(
+      fixture.session.cursor.value,
+      const NodePath.root(),
+      reason: 'the button does not play its row\'s move',
     );
-    await tester.runAsync(
-      () => fixture.session.showAnalysisBoard(elsewhere, null, true),
-    );
-    expect(fixture.session.analysisPage, isNot(same(searched)));
-    // An empty board too, which anything put up takes over otherwise.
-    await tester.runAsync(
-      () => fixture.session.showAnalysisBoard(analysisBoard(side: Side.white)),
-    );
-    final empty = fixture.session.analysisPage;
-    await tester.runAsync(
-      () => search.start(const SearchRequest(elo: 2200, depthPlies: 1)),
-    );
-    await tester.runAsync(
-      () => fixture.session.showAnalysisBoard(elsewhere, null, true),
-    );
-    expect(fixture.session.analysisPage, isNot(same(empty)));
-    await tester.pump();
-    // Another board has nothing of the search to walk.
-    await tester.runAsync(
-      () => fixture.session.showAnalysisBoard(analysisBoard(side: Side.white)),
-    );
-    await tester.pump();
-    expect(find.text('Next trap'), findsNothing);
   });
 
   testWidgets('a failed tree save offers retry and explicit discard', (

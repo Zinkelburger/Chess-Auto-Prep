@@ -26,7 +26,7 @@ class SearchRunBar extends StatelessWidget {
     required this.hasResults,
     required this.onSearch,
     required this.onDeeper,
-    this.onShowPositions,
+    this.onToggleTraps,
   });
 
   final BoardSearch search;
@@ -45,7 +45,8 @@ class SearchRunBar extends StatelessWidget {
   /// Searches to the depth given, deeper than the one set.
   final ValueChanged<int> onDeeper;
 
-  final VoidCallback? onShowPositions;
+  /// Shows what the searches found, or puts back what that is in place of.
+  final VoidCallback? onToggleTraps;
 
   ExpectimaxOptions get _options => settings.value.expectimax;
 
@@ -62,7 +63,8 @@ class SearchRunBar extends StatelessWidget {
         child: LayoutBuilder(
           builder: (context, size) {
             final doors =
-                kMinInteractiveDimension * (onShowPositions == null ? 1 : 2);
+                kMinInteractiveDimension +
+                (onToggleTraps == null ? 0 : searchTrapsDoorWidth * scale);
             final whole = searchRunWidth * scale;
             final width = math.min(whole, size.maxWidth - doors);
             return Row(
@@ -87,11 +89,14 @@ class SearchRunBar extends StatelessWidget {
 
   /// What the searches found and how they search, at the bar's end.
   List<Widget> _doors() => [
-    if (onShowPositions case final show?)
-      ToolButton(
-        icon: AppIcons.positions,
-        tooltip: 'Positions the searches found',
-        onPressed: show,
+    if (onToggleTraps case final toggle?)
+      Tooltip(
+        message: 'The traps every search found, on small boards',
+        child: OutlinedButton(
+          style: const ButtonStyle(visualDensity: VisualDensity.compact),
+          onPressed: toggle,
+          child: const Text('Traps', maxLines: 1),
+        ),
       ),
     // Without results the settings are what is up already.
     if (hasResults)

@@ -1,15 +1,16 @@
 import 'dart:async';
 
-import 'package:dartchess/dartchess.dart' show Side;
+import 'package:chessground/chessground.dart';
+import 'package:dartchess/dartchess.dart' show Move, Side;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
-import '../../chess/fen.dart';
 import '../../chess/generation/finds.dart';
 import '../../chess/pgn/game_tree.dart';
 import '../../chess/pgn/tree_edit.dart' show positionOf;
+import '../../storage/chapter_files.dart';
 import '../../storage/finds_store.dart';
 import '../../ui/app_icons.dart';
-import '../../ui/choice_field.dart';
 import '../../ui/column_top.dart';
 import '../../ui/list_message.dart';
 import '../../ui/list_row.dart';
@@ -20,35 +21,42 @@ import '../../ui/move_notation.dart';
 import '../../ui/pane_header.dart';
 import '../../ui/problem_line.dart';
 import '../../ui/segments.dart';
+import '../../ui/text_scale.dart';
 import '../../ui/theme.dart';
 import '../../ui/toggle_chip.dart';
 import '../../ui/tool_button.dart';
-import '../board/line_preview.dart';
-import '../board/preview_target.dart';
 import '../document/document_session.dart';
+import 'find_tree.dart';
 import 'finds.dart';
+import 'search_table.dart' show engineText;
 
-/// The Positions column: everything the searches have pointed out, one row
-/// a position, in the column a mode keeps its own list in.
+/// The Traps column: the positions the searches have pointed out, in the
+/// column a mode keeps its own list in. Each is drawn on a small board with
+/// the move it is about and what that costs, under the moves its line shares
+/// with others ([findTree]).
 ///
 /// Clicking a row puts its line on an analysis board at the position, so
 /// the board, the move list and the engine all read it as they would any
 /// line, and it can be played on, edited or saved. ↑ and ↓ walk the rows
-/// the same way. Resting on a row floats the position beside it.
+/// the same way. `Add` puts the line into the chapter instead ([onAdd]).
 ///
 /// With a chapter open, `This chapter` narrows the list to the finds whose
 /// move is played from one of the chapter's positions: what comes up in it.
-/// It starts on where the chapter has any.
-/// An analysis board opened from a find keeps the chapter's list; any other
-/// board that is no chapter shows every find, with no `This chapter`.
+/// It starts on where the chapter has any. A board opened from there keeps the
+/// chapter's list; any other board that is no chapter shows every find, with
+/// no `This chapter`. The traps of one move ([Finds.focus]) are listed as they
+/// are, wherever they come up.
 class FindsPanel extends StatefulWidget {
   const FindsPanel({
     super.key,
     required this.finds,
     required this.onOpen,
     this.session,
+    this.onAdd,
     this.onTrain,
     this.onBack,
+    this.backTo,
+    this.paged = false,
     this.concealed = false,
   });
 
@@ -60,11 +68,21 @@ class FindsPanel extends StatefulWidget {
   /// Puts the find's line on the board at its position.
   final ValueChanged<KeptFind> onOpen;
 
-  /// Trains a trap's line: offered on trap rows only.
+  /// Adds the lines of these to the chapter: null where there is none.
+  final ValueChanged<List<KeptFind>>? onAdd;
+
+  /// Trains a trap's line: offered on traps only.
   final ValueChanged<KeptFind>? onTrain;
 
-  /// Puts the mode's own list back where the Positions are.
+  /// Puts back what the Traps are in place of.
   final VoidCallback? onBack;
+
+  /// The repertoire [onBack] goes to, while the board has a line looked at
+  /// from it.
+  final String? backTo;
+
+  /// Whether the list is a page of its column, whose tab names it already.
+  final bool paged;
 
   /// Whether a lesson has the board: the rows are moves it may be asking.
   final bool concealed;
@@ -73,11 +91,17 @@ class FindsPanel extends StatefulWidget {
   State<FindsPanel> createState() => _FindsPanelState();
 }
 
+/// A chapter as it was last read for the list: which positions it holds, and
+/// whose line can be added to it.
+typedef _ChapterRead = ({
+  ChapterRef source,
+  GameTree tree,
+  Side side,
+  Set<String> positions,
+});
+
 class _FindsPanelState extends State<FindsPanel>
     with ListeningState<FindsPanel> {
-  final _preview = HoverPreview<LinePreview>();
-  Side _previewSide = Side.white;
-
   /// Whether only the chapter's finds are listed, while one is open, as the
   /// user chose it; until then they are where it has any, so what a search
   /// just found past the chapter's lines is never an empty list.
@@ -86,9 +110,13 @@ class _FindsPanelState extends State<FindsPanel>
   /// What [_chosen] comes to for the chapter on the board.
   bool _thisChapter = true;
 
-  /// The chapter last read for its positions, and what they were.
-  GameTree? _readTree;
-  Set<String>? _chapterPositions;
+  /// The chapter and the kinds [_thisChapter] was last worked out for.
+  (ChapterRef?, FindGroup)? _workedOut;
+
+  _ChapterRead? _read;
+
+  /// [_narrows] as last shown.
+  bool _narrowed = false;
 
   /// While the state moves to a rebuilt widget's session: that is mid-frame,
   /// and [didUpdateWidget] narrows after it.
@@ -138,318 +166,368 @@ class _FindsPanelState extends State<FindsPanel>
   void dispose() {
     final finds = widget.finds;
     WidgetsBinding.instance.addPostFrameCallback((_) => finds.within(null));
-    _preview.dispose();
     super.dispose();
   }
 
   /// Follows the open chapter: a file's tree, never the analysis board a
-  /// find was opened on, which would narrow the list to that one line. A
-  /// board that is neither a chapter nor a find's line has no chapter to
-  /// narrow to: what was searched there is in no chapter yet.
+  /// find was opened on, which would narrow the list to that one line.
   void _narrow() {
-    final session = widget.session;
-    final tree = session?.tree;
-    if (session != null && session.source != null && tree != _readTree) {
-      _readTree = tree;
-      _chapterPositions = tree == null ? null : _positionsOf(tree);
+    final chapter = widget.session?.chapter;
+    final source = widget.session?.source;
+    if (source != null && chapter != null && chapter.tree != _read?.tree) {
+      _read = (
+        source: source,
+        tree: chapter.tree,
+        side: chapter.side,
+        positions: _positionsOf(chapter.tree),
+      );
+      // What is in the chapter already is said on its row.
+      if (mounted) setState(() {});
     }
     final narrows = _narrows;
+    final what = (_read?.source, widget.finds.group);
     final here =
         _chosen ??
         (!narrows ||
             widget.finds.all.isEmpty ||
-            widget.finds.anyWithin(_chapterPositions!));
+            // A line added to the chapter from the whole list leaves it whole.
+            (_thisChapter || _workedOut != what) &&
+                widget.finds.anyWithin(_read!.positions));
+    _workedOut = what;
     if ((narrows != _narrowed || here != _thisChapter) && mounted) {
       setState(() {
         _narrowed = narrows;
         _thisChapter = here;
       });
     }
-    widget.finds.within(narrows && here ? _chapterPositions : null);
+    widget.finds.within(narrows && here ? _read!.positions : null);
   }
 
   /// Whether `This chapter` applies to the board: a chapter was read, and
-  /// the board is it or the line of the find last opened from the list.
+  /// the board is it or a line looked at from it.
   bool get _narrows {
-    if (_chapterPositions == null) return false;
     final session = widget.session;
-    if (session?.source != null) return true;
-    final tree = session?.tree;
-    final selected = widget.finds.selected;
-    if (tree == null || selected == null) return false;
-    final opened = widget.finds.all
-        .where((kept) => kept.id == selected)
-        .firstOrNull;
-    if (opened == null) return false;
-    if (tree != _boardTree) {
-      _boardTree = tree;
-      _boardPositions = _positionsOf(tree);
-    }
-    return _boardPositions!.contains(opened.find.fen.position);
+    return _read != null &&
+        (session?.source != null || session?.lookedAt?.from == _read!.source);
   }
-
-  /// [_narrows] as last shown.
-  bool _narrowed = false;
-
-  /// The board's own tree, when it is no chapter, and its positions.
-  GameTree? _boardTree;
-  Set<String>? _boardPositions;
 
   void _showThisChapter(bool on) {
     _chosen = on;
     _narrow();
   }
 
-  void _hover(KeptFind kept, Rect anchor) {
-    _preview.rest(() {
-      final last = _lastMove(kept);
-      if (last == null) return null;
-      setState(() => _previewSide = kept.side);
-      return LinePreview(fen: kept.find.fen, lastMove: last, anchor: anchor);
-    });
-  }
+  /// Whether [kept] could be a line of the chapter: for its side, from where
+  /// it starts. A chapter not read since the app started is asked when it is.
+  bool _belongs(KeptFind kept) => switch (_read) {
+    final read? when _narrows =>
+      read.side == kept.side &&
+          read.tree.rootFen.position == kept.rootFen.position,
+    _ => true,
+  };
 
-  void _leave() {
-    _preview.leave();
-  }
-
-  void _open(KeptFind kept) {
-    _leave();
-    widget.onOpen(kept);
-  }
+  bool _isIn(KeptFind kept) =>
+      _narrows && _read!.positions.contains(kept.find.fen.position);
 
   @override
   Widget build(BuildContext context) {
     final finds = widget.finds;
-    return LinePreviewOverlay(
-      preview: _preview,
-      orientation: _previewSide,
-      child: ListenableBuilder(
-        listenable: finds,
-        builder: (context, _) => Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            PaneHeader(
-              'Positions',
-              leading: switch (widget.onBack) {
-                final back? => ToolButton(
-                  icon: AppIcons.back,
-                  tooltip: 'Back to the list',
-                  onPressed: back,
-                ),
-                null => null,
-              },
-              actions: [
-                // Beside the way back the row is tight: the chip gives way
-                // before the row overflows.
-                if (_narrows)
-                  Flexible(
-                    child: ToggleChip(
-                      label: 'This chapter',
-                      selected: _thisChapter,
-                      onSelected: _showThisChapter,
-                    ),
-                  ),
-              ],
+    return ListenableBuilder(
+      listenable: finds,
+      builder: (context, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (!widget.paged)
+            SizedBox(
+              height: widget.backTo == null ? null : paneTabHeight,
+              child: PaneHeader('Traps', leading: _back()),
             ),
-            _Order(finds: finds),
-            _Kinds(finds: finds),
-            _CountLine(
-              finds: finds,
-              onTrain: widget.onTrain,
-              open: widget.concealed
-                  ? null
-                  : finds.shown
-                        .where((kept) => kept.id == finds.selected)
-                        .firstOrNull,
-            ),
-            if (finds.canRetry)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: Space.m),
-                child: ProblemLine(
-                  'Could not save the positions.',
-                  action: OutlinedButton(
-                    onPressed: () => unawaited(finds.retry()),
-                    child: const Text('Retry save'),
-                  ),
+          if (widget.paged || _narrows || finds.focus != null) _scope(finds),
+          if (finds.focus == null) _Kinds(finds: finds),
+          _countLine(finds),
+          if (finds.canRetry)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: Space.m),
+              child: ProblemLine(
+                'Could not save the positions.',
+                action: OutlinedButton(
+                  onPressed: () => unawaited(finds.retry()),
+                  child: const Text('Retry save'),
                 ),
               ),
-            Expanded(
-              child: widget.concealed
-                  ? const ListMessage('Hidden while training')
-                  : _list(context, finds),
             ),
+          const Divider(height: 1),
+          Expanded(
+            child: widget.concealed
+                ? const ListMessage('Hidden while training')
+                : _list(context, finds),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Which of the finds are listed: one move's, or the chapter's. The page tab
+  /// a chapter has over this stands as high as the name a line looked at has
+  /// ([paneTabHeight]), so going from one to the other moves no row under the pointer.
+  Widget _scope(Finds finds) => SizedBox(
+    height: columnLineHeight,
+    child: Row(
+      children: [
+        (widget.paged ? _back() : null) ?? const SizedBox(width: Space.m),
+        if (finds.focus case (:final label, finds: _)?) ...[
+          Expanded(
+            child: Text(
+              'After ${displaySan(context, label)}',
+              style: Theme.of(context).textTheme.titleSmall,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          ColumnButton(
+            icon: AppIcons.close,
+            tooltip: 'Show the traps of every search',
+            onPressed: finds.showEvery,
+          ),
+          const SizedBox(width: Space.xs),
+        ] else if (_narrows)
+          ToggleChip(
+            label: 'This chapter',
+            selected: _thisChapter,
+            onSelected: _showThisChapter,
+          ),
+      ],
+    ),
+  );
+
+  /// The arrow back to the list, or from a line looked at the way back to the
+  /// repertoire by its name.
+  Widget? _back() {
+    final back = widget.onBack;
+    if (back == null) return null;
+    final to = widget.backTo;
+    if (to == null) {
+      return ToolButton(
+        icon: AppIcons.back,
+        tooltip: 'Back to the list',
+        onPressed: back,
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: Space.s),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: findsBackWidth),
+        child: Tooltip(
+          message: 'Back to $to, where you left it',
+          child: OutlinedButton.icon(
+            style: rowButtonStyle,
+            onPressed: back,
+            icon: const Icon(AppIcons.back, size: IconSize.menu),
+            label: Text(to, maxLines: 1, overflow: TextOverflow.ellipsis),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// How many are listed, and at the line's end what is done to the one that
+  /// is open and to all of them. As high without either, so no row moves.
+  Widget _countLine(Finds finds) {
+    final shown = finds.shown;
+    final reading = finds.recorded is FindsReading;
+    final open = widget.concealed
+        ? null
+        : shown.where((kept) => kept.id == finds.selected).firstOrNull;
+    final train = widget.onTrain;
+    final add = widget.onAdd;
+    final addable = add == null || widget.concealed
+        ? const <KeptFind>[]
+        : [
+            for (final kept in shown)
+              if (_belongs(kept) && !_isIn(kept)) kept,
+          ];
+    return CountLine(
+      reading
+          ? 'Reading the last search…'
+          : '${shown.length} ${_noun(finds.group, shown.length)}',
+      action: SizedBox(
+        height: columnButtonSize,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: Space.xs,
+          children: [
+            if (open != null && train != null && _trains(open))
+              ColumnAction(
+                label: 'Train',
+                tooltip: 'Train this line',
+                onPressed: () => train(open),
+              ),
+            if (addable.length > 1)
+              ColumnAction(
+                label: 'Add all',
+                tooltip: 'Add these ${addable.length} lines to the chapter',
+                onPressed: () => add!(addable),
+              ),
           ],
         ),
       ),
     );
   }
 
+  static bool _trains(KeptFind kept) => kept.find.kind == FindKind.trap;
+
+  static String _noun(FindGroup group, int count) => switch (group) {
+    FindGroup.traps => count == 1 ? 'trap' : 'traps',
+    FindGroup.onlyMoves => count == 1 ? 'only move' : 'only moves',
+    FindGroup.practical => count == 1 ? 'practical move' : 'practical moves',
+  };
+
   Widget _list(BuildContext context, Finds finds) {
-    final shown = finds.shown;
-    if (shown.isEmpty) {
+    final rows = finds.rows;
+    if (rows.isEmpty) {
+      final others = finds.ofGroup.length;
       return ListMessage(
         finds.all.isEmpty
             ? 'What a search from the Expectimax tab finds is listed here.'
-            : finds.narrowed
+            : finds.narrowed && finds.focus == null
             ? 'None in this chapter.'
-            : 'None of these kinds.',
+            : 'None found.',
+        action: finds.narrowed && finds.focus == null && others > 0
+            ? OutlinedButton(
+                onPressed: () => _showThisChapter(false),
+                child: Text('Show all $others'),
+              )
+            : null,
       );
     }
     // Which side a find is for is news only where the list mixes them.
+    final shown = finds.shown;
     final mixed = shown.any((kept) => kept.side != shown.first.side);
     return ListView.builder(
-      itemCount: shown.length,
-      itemExtent: rowExtent(context, twoLineRowHeight),
-      itemBuilder: (context, at) {
-        final kept = shown[at];
-        return _FindRow(
+      itemCount: rows.length,
+      itemBuilder: (context, at) => switch (rows[at]) {
+        final FindHeading heading => _HeadingRow(
+          key: ValueKey(heading.id),
+          heading: heading,
+          onTap: () => finds.fold(heading),
+        ),
+        final FindEntry entry && FindEntry(:final kept) => _FindRow(
           key: ValueKey(kept.id),
-          kept: kept,
+          entry: entry,
           saysSide: mixed,
           open: finds.selected == kept.id,
-          onOpen: () => _open(kept),
+          onOpen: () => widget.onOpen(kept),
           onRemove: () => finds.remove(kept.id),
-          onTrain: widget.onTrain == null || kept.find.kind != FindKind.trap
+          onAdd: widget.onAdd == null || !_belongs(kept)
+              ? null
+              : () => widget.onAdd!([kept]),
+          added: _isIn(kept),
+          onTrain: widget.onTrain == null || !_trains(kept)
               ? null
               : () => widget.onTrain!(kept),
-          onHover: (anchor) => _hover(kept, anchor),
-          onLeave: _leave,
-        );
+        ),
       },
     );
   }
 }
 
-class _Order extends StatelessWidget {
-  const _Order({required this.finds});
-
-  final Finds finds;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(Space.m, Space.s, Space.m, 0),
-    child: Segments<FindOrder>(
-      segments: const [
-        ButtonSegment(
-          value: FindOrder.worth,
-          label: Text('Top'),
-          tooltip: 'How often it comes up times how much it matters',
-        ),
-        ButtonSegment(
-          value: FindOrder.reach,
-          label: Text('Often'),
-          tooltip: 'How often a game gets there',
-        ),
-        ButtonSegment(
-          value: FindOrder.newest,
-          label: Text('New'),
-          tooltip: 'The last found first',
-        ),
-      ],
-      selected: finds.order,
-      narrow: true,
-      onChanged: (picked) => finds.sortBy(picked),
-    ),
-  );
-}
-
-/// Which kind is shown: every kind, or one, typed or picked.
+/// Which kinds are listed.
 class _Kinds extends StatelessWidget {
   const _Kinds({required this.finds});
 
   final Finds finds;
 
-  static const _all = 'Every kind';
-
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(Space.m, Space.s, Space.m, 0),
-    child: ChoiceField(
-      text: switch (finds.kind) {
-        null => _all,
-        final kind => kindName(kind),
-      },
-      options: [_all, for (final kind in FindKind.values) kindName(kind)],
-      hint: 'Kind',
-      onChanged: (typed) {
-        if (typed == _all) return finds.show(null);
-        for (final kind in FindKind.values) {
-          if (kindName(kind) == typed) return finds.show(kind);
-        }
-      },
+    padding: const EdgeInsets.symmetric(horizontal: Space.m),
+    child: Segments<FindGroup>(
+      segments: [
+        for (final group in FindGroup.values)
+          ButtonSegment(
+            value: group,
+            label: Text(group.label),
+            tooltip: switch (group) {
+              FindGroup.traps => 'A likely reply that loses',
+              FindGroup.onlyMoves => 'One move holds and the rest lose',
+              FindGroup.practical =>
+                'Not the engine\'s best, but scores more against players',
+            },
+          ),
+      ],
+      selected: finds.group,
+      narrow: true,
+      onChanged: finds.show,
     ),
   );
 }
 
-/// How many are listed, and at the line's end what is done to the one that is
-/// [open]. As high without one, so opening the first moves no row.
-class _CountLine extends StatelessWidget {
-  const _CountLine({required this.finds, this.open, this.onTrain});
+/// How far a row stands in under each heading over it.
+const _step = Space.s;
 
-  final Finds finds;
-  final KeptFind? open;
-  final ValueChanged<KeptFind>? onTrain;
+/// The moves the lines under it share, folded and opened by a click. As tall
+/// as they need: which line it is stands at their end.
+class _HeadingRow extends StatelessWidget {
+  const _HeadingRow({super.key, required this.heading, required this.onTap});
+
+  final FindHeading heading;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final shown = finds.shown.length;
-    final all = finds.all.length;
-    final count = shown == all
-        ? _positions(all)
-        : '$shown of ${_positions(all)}';
-    final last = switch (finds.recorded) {
-      FindsReading() => ' · reading the last search…',
-      FindsKept(:final count) => ' · last search found $count',
-      FindsUnsaved() => ' · search positions not saved',
-      null => '',
-    };
-    final open = this.open;
-    return CountLine(
-      '$count$last',
-      action: SizedBox(
-        height: columnButtonSize,
-        child: open == null ? null : _done(open),
+    final scheme = Theme.of(context).colorScheme;
+    final moves = displaySan(context, heading.moves);
+    return Semantics(
+      expanded: heading.open,
+      child: ListRow(
+        height: null,
+        onTap: onTap,
+        padding: EdgeInsets.fromLTRB(
+          Space.xs + heading.depth * _step,
+          Space.s,
+          Space.m,
+          Space.s,
+        ),
+        child: Row(
+          children: [
+            Icon(
+              heading.open ? AppIcons.expanded : AppIcons.collapsed,
+              size: IconSize.menu,
+              color: scheme.onSurfaceVariant,
+            ),
+            const SizedBox(width: Space.xs),
+            Expanded(
+              child: Text(
+                moves,
+                style: monoText.copyWith(fontWeight: FontWeight.w600),
+              ),
+            ),
+            const SizedBox(width: Space.s),
+            Text(
+              '${heading.count}',
+              style: monoText.copyWith(color: scheme.onSurfaceVariant),
+            ),
+          ],
+        ),
       ),
     );
   }
-
-  Widget _done(KeptFind open) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      if (onTrain case final train? when open.find.kind == FindKind.trap)
-        ColumnAction(
-          label: 'Train',
-          tooltip: 'Train this line',
-          onPressed: () => train(open),
-        ),
-      ColumnButton(
-        icon: AppIcons.delete,
-        tooltip: 'Remove this position',
-        onPressed: () => finds.remove(open.id),
-      ),
-    ],
-  );
-
-  static String _positions(int n) => n == 1 ? '1 position' : '$n positions';
 }
 
-/// One find: what it is and the move it is about, then the numbers that
-/// make it worth a look.
+/// One find: its position, the move it is about, what that costs and what the
+/// engine says after it, and the way into the chapter.
 class _FindRow extends StatelessWidget {
   const _FindRow({
     super.key,
-    required this.kept,
+    required this.entry,
     required this.saysSide,
     required this.open,
     required this.onOpen,
     required this.onRemove,
+    required this.added,
+    this.onAdd,
     this.onTrain,
-    required this.onHover,
-    required this.onLeave,
   });
 
-  final KeptFind kept;
+  final FindEntry entry;
 
   /// Whether the row says the side the find is for.
   final bool saysSide;
@@ -458,60 +536,125 @@ class _FindRow extends StatelessWidget {
   final bool open;
   final VoidCallback onOpen;
   final VoidCallback onRemove;
+
+  /// Whether the chapter holds the position already.
+  final bool added;
+  final VoidCallback? onAdd;
   final VoidCallback? onTrain;
-  final ValueChanged<Rect> onHover;
-  final VoidCallback onLeave;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
+    final small = theme.textTheme.labelSmall;
+    final kept = entry.kept;
     final find = kept.find;
-    return PreviewRegion(
-      onHover: onHover,
-      onLeave: onLeave,
-      child: ListRow(
-        selected: open,
-        onTap: onOpen,
-        height: null,
-        menu: [
-          if (onTrain case final train?) rowAction('Train this line', train),
-          rowAction('Remove', onRemove),
-        ],
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text.rich(
-              TextSpan(
-                children: [
-                  TextSpan(
-                    text: displaySan(context, keyMoveText(kept)),
-                    style: monoText.copyWith(color: scheme.onSurface),
-                  ),
-                  TextSpan(
-                    text: [
-                      '  ${kindName(find.kind)}',
-                      if (saysSide)
-                        kept.side == Side.white ? 'as White' : 'as Black',
-                    ].join(' '),
-                  ),
-                ],
-              ),
-              style: theme.textTheme.bodyMedium,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            Text(
-              findNumbers(kept),
-              style: theme.textTheme.labelSmall,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
+    final board = findBoardSize * textScaleOf(context);
+    return ListRow(
+      selected: open,
+      onTap: onOpen,
+      height: null,
+      padding: EdgeInsets.fromLTRB(
+        Space.xs + entry.depth * _step,
+        Space.s,
+        Space.s,
+        Space.s,
+      ),
+      menu: [
+        if (onTrain case final train?) rowAction('Train this line', train),
+        rowAction(
+          'Copy FEN',
+          () =>
+              unawaited(Clipboard.setData(ClipboardData(text: find.fen.value))),
         ),
+        rowAction('Remove', onRemove),
+      ],
+      child: Row(
+        children: [
+          // A position kept wrong leaves its board out, not the list.
+          SizedBox.square(
+            dimension: board,
+            child: positionOf(find.fen) == null
+                ? null
+                : StaticChessboard(
+                    size: board,
+                    orientation: kept.side,
+                    fen: find.fen.value,
+                    lastMove: switch (_lastMove(kept)) {
+                      final uci? => Move.parse(uci),
+                      null => null,
+                    },
+                    settings: BoardTheme.of(context).previewSettings,
+                  ),
+          ),
+          const SizedBox(width: Space.s),
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Tooltip(
+                  message: displaySan(context, wholeLine(kept)),
+                  child: Text(
+                    displaySan(context, keyMoveText(kept, from: entry.from)),
+                    style: monoText,
+                  ),
+                ),
+                Text(findStake(find), style: small),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Tooltip(
+                        message:
+                            'The engine\'s evaluation of the position, from '
+                            'White\'s side. Reached ${findReach(find.reach)}.',
+                        child: Text(
+                          [
+                            engineText(
+                              kept.side == Side.white
+                                  ? find.evalCp
+                                  : -find.evalCp,
+                            ),
+                            if (saysSide)
+                              kept.side == Side.white ? 'White' : 'Black',
+                          ].join(' · '),
+                          style: monoText,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ),
+                    _add(small),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
+  }
+
+  Widget _add(TextStyle? style) {
+    if (added) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: Space.s,
+          vertical: Space.xs,
+        ),
+        child: Text('Added', style: style),
+      );
+    }
+    return switch (onAdd) {
+      final add? => Tooltip(
+        message: 'Add this line to the chapter',
+        child: OutlinedButton(
+          style: rowButtonStyle,
+          onPressed: add,
+          child: const Text('Add'),
+        ),
+      ),
+      null => const SizedBox.shrink(),
+    };
   }
 }
 
@@ -522,52 +665,54 @@ String kindName(FindKind kind) => switch (kind) {
   FindKind.practical => 'Practical',
 };
 
-/// The move the find is about and the one before it, numbered — so two
-/// finds of the same move in different lines read apart — a blunder marked
-/// `?` and an only move `!`.
-String keyMoveText(KeptFind kept) {
-  final find = kept.find;
-  final key = find.keyPly;
-  if (key >= find.sans.length) return '';
-  final mark = switch (find.kind) {
+/// The most moves a row says of its line.
+const _rowMoves = 5;
+
+/// The move the find is about, a blunder marked `?` and an only move `!`, with
+/// the moves to it that the headings over its row leave out: all but their
+/// first [from]. Where nothing stands over it, the two before it.
+String keyMoveText(KeptFind kept, {int from = 0}) {
+  final Find(:sans, :keyPly, :kind) = kept.find;
+  if (keyPly >= sans.length) return '';
+  final mark = switch (kind) {
     FindKind.trap => '?',
     FindKind.onlyMove || FindKind.theirOnlyMove => '!',
     FindKind.practical => '',
   };
-  final (number, black) = _moveNumber(kept.rootFen, key);
-  final san = '${find.sans[key]}$mark';
-  if (key == 0) return black ? '$number…$san' : '$number.$san';
-  final (before, _) = _moveNumber(kept.rootFen, key - 1);
-  final previous = find.sans[key - 1];
-  return black ? '$before.$previous $san' : '$before…$previous $number.$san';
+  final least = keyPly + 1 - (from == 0 ? 3 : _rowMoves);
+  final first = from > least ? from : least;
+  final words = lineWords(
+    kept.rootFen,
+    sans,
+    first < 0 ? 0 : first,
+    keyPly + 1,
+  );
+  return '$words$mark';
 }
 
-/// The numbers under a find: how often it comes up and what is at stake.
-String findNumbers(KeptFind kept) {
-  final find = kept.find;
+/// The whole line of [kept], numbered, with what follows its position.
+String wholeLine(KeptFind kept) =>
+    lineWords(kept.rootFen, kept.find.sans, 0, kept.find.sans.length);
+
+/// What is at stake at a find.
+///
+/// Example: `Played 38%, loses 1.0`.
+String findStake(Find find) {
   final pawns = (find.lossCp / 100).toStringAsFixed(1);
   final percent = '${(find.share * 100).round()}%';
-  final stake = switch (find.kind) {
-    FindKind.trap => 'played $percent, loses $pawns',
-    FindKind.onlyMove => 'the rest lose $pawns',
-    FindKind.theirOnlyMove => 'found $percent, the rest lose $pawns',
-    FindKind.practical => 'gives up $pawns, scores more',
+  return switch (find.kind) {
+    FindKind.trap => 'Played $percent, loses $pawns',
+    FindKind.onlyMove => 'The rest lose $pawns',
+    FindKind.theirOnlyMove => 'Found $percent, the rest lose $pawns',
+    FindKind.practical => 'Gives up $pawns, scores more',
   };
-  return '$stake · ${_reach(find.reach)}';
 }
 
-/// How often a game from where the search started gets there.
-String _reach(double reach) {
-  if (reach >= 0.995) return 'always';
+/// How often a game from where the search started gets to a find.
+String findReach(double reach) {
+  if (reach >= 0.995) return 'in every game';
   final onceIn = reach <= 0 ? 0 : (1 / reach).round();
-  return onceIn < 1 || onceIn > 9999 ? 'rarely' : '1 in $onceIn';
-}
-
-/// The number of the move [ply] half-moves after [root], and whether it is
-/// Black's.
-(int, bool) _moveNumber(Fen root, int ply) {
-  final offset = ply + (root.whiteToMove ? 0 : 1);
-  return (root.fullMove + offset ~/ 2, offset.isOdd);
+  return onceIn < 1 || onceIn > 9999 ? 'rarely' : 'in 1 game of $onceIn';
 }
 
 /// The last move to the find's position as UCI, for the floated board's

@@ -4,16 +4,21 @@ import 'finds.dart' show findMaxGivenCp, trapMinEvalCp, trapMinGainCp;
 import 'search_node.dart';
 import 'traps.dart' show trapRepliesAt;
 
-/// The traps in the lines below a position: how many, and how often a game
-/// from the position springs the likeliest of them, our own moves counted
-/// as sure.
+/// The traps in the lines below a position: the positions they lead to, four
+/// FEN fields each, and how often a game from the position springs the
+/// likeliest of them, our own moves counted as sure.
 ///
 /// This is what tells a reader which move to follow: a row of the
 /// Expectimax table says how many traps wait under it before any of them is
 /// on the board.
-typedef TrapScent = ({int traps, double likeliest});
+typedef TrapScent = ({Set<String> at, double likeliest});
 
-const TrapScent noTraps = (traps: 0, likeliest: 0);
+const TrapScent noTraps = (at: {}, likeliest: 0);
+
+extension TrapCount on TrapScent {
+  /// How many traps there are: the ones [trapsAfter] lists.
+  int get traps => at.length;
+}
 
 /// The traps below our positions and below the opponent's replies, kept by
 /// node and by what our moves gave up on the way to it: a search hands out
@@ -34,8 +39,7 @@ final _underReplies = Expando<Map<int, TrapScent>>();
 /// our best at each; a line whose moves give up more than [findMaxGivenCp]
 /// together is not followed.
 ///
-/// A trap two move orders reach is counted on each: the count is of what
-/// lies below, not of distinct positions.
+/// A trap two move orders reach is one trap, as in the list.
 TrapScent trapsBelow(SearchNode node, {int? bestBefore, int given = 0}) {
   if (given > findMaxGivenCp) return noTraps;
   return switch (node) {
@@ -61,10 +65,7 @@ TrapScent _belowOurs(OurNode node, int given) {
     );
     // Our moves are alternatives: the traps under each are all there to
     // find, and the likeliest is the likeliest under any one of them.
-    scent = (
-      traps: scent.traps + below.traps,
-      likeliest: math.max(scent.likeliest, below.likeliest),
-    );
+    scent = _sum(scent, below);
   }
   return scent;
 }
@@ -73,10 +74,10 @@ TrapScent _belowReplies(OpponentNode node, int given) {
   var scent = noTraps;
   for (final reply in node.replies) {
     final below = trapsBelow(reply.child, given: given);
-    scent = (
-      traps: scent.traps + below.traps,
-      likeliest: math.max(scent.likeliest, reply.probability * below.likeliest),
-    );
+    scent = _sum(scent, (
+      at: below.at,
+      likeliest: reply.probability * below.likeliest,
+    ));
   }
   return scent;
 }
@@ -88,13 +89,20 @@ TrapScent _setAt(OpponentNode node, int? bestBefore) {
     final cp = reply.child.evalForUs.cp;
     if (cp < trapMinEvalCp) continue;
     if (bestBefore != null && cp - bestBefore < trapMinGainCp) continue;
-    scent = (
-      traps: scent.traps + 1,
-      likeliest: math.max(scent.likeliest, reply.probability),
-    );
+    scent = _sum(scent, (
+      at: {reply.child.fen.position},
+      likeliest: reply.probability,
+    ));
   }
   return scent;
 }
 
-TrapScent _sum(TrapScent a, TrapScent b) =>
-    (traps: a.traps + b.traps, likeliest: math.max(a.likeliest, b.likeliest));
+/// Both together; a set is copied only where each has traps of its own.
+TrapScent _sum(TrapScent a, TrapScent b) => (
+  at: a.at.isEmpty
+      ? b.at
+      : b.at.isEmpty
+      ? a.at
+      : {...a.at, ...b.at},
+  likeliest: math.max(a.likeliest, b.likeliest),
+);

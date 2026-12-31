@@ -4,8 +4,9 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../chess/fen.dart';
+import '../../chess/generation/finds.dart' show trapsAfter;
+import '../../chess/generation/search_node.dart' show MoveRef;
 import '../../storage/chapter_files.dart';
-import '../../storage/finds_store.dart' show KeptFind;
 import '../../storage/settings_store.dart';
 import '../../ui/listening_state.dart';
 import '../../ui/theme.dart';
@@ -13,6 +14,7 @@ import '../board/line_preview.dart';
 import '../board/move_hover.dart';
 import '../document/document_session.dart';
 import 'board_search.dart';
+import 'find_tree.dart' show lineWords;
 import 'search_form.dart';
 import 'search_line.dart';
 import 'search_results.dart';
@@ -38,7 +40,7 @@ import 'search_status.dart';
 /// opponent replying as the model predicts, and what the engine alone says
 /// from White's side. Each move of theirs says how often it is played, each
 /// of ours the reply it meets most, a reply that is a trap by the one rule
-/// the Positions use is marked `?`, and a move with traps in the lines after
+/// the Traps use is marked `?`, and a move with traps in the lines after
 /// it says how many. The
 /// table follows the board and fills in while the search runs; the search
 /// itself stays where it was started. Clicking a row plays the move;
@@ -55,9 +57,8 @@ class SearchPane extends StatefulWidget {
     this.onOpenChapter,
     this.onSaveBoard,
     this.draftOffer,
-    this.onShowPositions,
-    this.onOpenTrap,
-    this.onTogglePositions,
+    this.onShowTraps,
+    this.onToggleTraps,
   });
 
   final BoardSearch search;
@@ -78,14 +79,12 @@ class SearchPane extends StatefulWidget {
   /// chapter they are for. Asked as the pane is drawn; null on other boards.
   final DraftOffer? Function()? draftOffer;
 
-  /// Shows the Positions, where what a search found is listed.
-  final VoidCallback? onShowPositions;
+  /// Shows the Traps list, for the traps of one move.
+  final VoidCallback? onShowTraps;
 
-  /// Puts a trap the search found on the board, with the opponent to move.
-  final ValueChanged<KeptFind>? onOpenTrap;
-
-  /// The bar's Positions button: shows them, or puts the list back.
-  final VoidCallback? onTogglePositions;
+  /// The bar's `Traps`: shows what every search found, or puts back what that
+  /// is in place of.
+  final VoidCallback? onToggleTraps;
 
   @override
   State<SearchPane> createState() => _SearchPaneState();
@@ -188,6 +187,32 @@ class _SearchPaneState extends State<SearchPane>
     }
   }
 
+  /// Lists the traps in the lines after [move], as the row counts them.
+  void _showTraps(MoveRef move) {
+    final search = widget.search;
+    final tree = widget.session.tree;
+    final found = search.found;
+    if (tree == null || found == null) return;
+    final node = search.nodeAtBoard(request: found.request);
+    if (node == null) return;
+    final before = [
+      for (final played in tree.lineTo(widget.session.cursor.value)) played.san,
+    ];
+    search.finds?.showOnly(
+      lineWords(
+        tree.rootFen,
+        [...before, move.san],
+        before.length,
+        before.length + 1,
+      ),
+      [for (final trap in trapsAfter(node, move.uci)) trap.after(before)],
+      side: widget.session.orientation,
+      rootFen: tree.rootFen,
+      elo: found.request.elo,
+    );
+    widget.onShowTraps?.call();
+  }
+
   /// The way to a chapter for the lines of a search made on the analysis
   /// board; null on any other board.
   VoidCallback? get _saveBoard =>
@@ -239,7 +264,7 @@ class _SearchPaneState extends State<SearchPane>
           hasResults: hasResults,
           onSearch: () => unawaited(_search()),
           onDeeper: (depth) => unawaited(_deeper(depth)),
-          onShowPositions: widget.onTogglePositions ?? widget.onShowPositions,
+          onToggleTraps: widget.onToggleTraps,
         ),
         SearchStatusLine(
           search: widget.search,
@@ -247,8 +272,6 @@ class _SearchPaneState extends State<SearchPane>
           settings: widget.settings,
           problem: _invalid ?? _refusal,
           namesSide: results,
-          onShowPositions: widget.onShowPositions,
-          onOpenTrap: widget.onOpenTrap,
         ),
         if (results) const Divider(height: 1),
         Expanded(child: results ? _results() : _settings(hasResults)),
@@ -265,7 +288,7 @@ class _SearchPaneState extends State<SearchPane>
         _hover.rest(anchor, from: widget.session.cursor.fen, line: steps),
     onLeave: _hover.leave,
     onPlay: _play,
-    onShowTraps: widget.onShowPositions,
+    onShowTraps: _showTraps,
   );
 
   Widget _settings(bool hasResults) => SearchForm(

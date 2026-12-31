@@ -71,5 +71,37 @@ void main() {
       final empty = await chapterOf('');
       expect(lineAdded(empty, ['e4', 'Ke3']), isA<ChapterEditRefused>());
     });
+
+    test('several are one edit; what is held already is not counted and what '
+        'cannot be played is left out', () async {
+      final holding = await chapterOf('1. e4 e5');
+      final (:edit, :added) = linesAdded(holding, const [
+        ['e4', 'e5'],
+        ['e4', 'f6', 'd4'],
+        ['e4', 'Ke3'],
+        ['d4', 'd5'],
+      ], seed: 'one');
+      final tree = (edit as ChapterEdited).chapter.tree;
+      expect(added, 2);
+      for (final line in const [
+        ['e4', 'e5'],
+        ['e4', 'f6', 'd4'],
+        ['d4', 'd5'],
+      ]) {
+        expect(pathOfSans(tree, line), isNotNull, reason: '$line');
+      }
+      expect(
+        linesAdded(holding, const [
+          ['e4', 'Ke3'],
+        ], seed: 'two').edit,
+        isA<ChapterEditRefused>(),
+      );
+      expect(
+        linesAdded(holding, const [
+          ['e4', 'e5'],
+        ], seed: 'three').edit,
+        isA<ChapterUnchanged>(),
+      );
+    });
   });
 }

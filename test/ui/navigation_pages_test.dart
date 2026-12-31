@@ -149,10 +149,10 @@ void main() {
     expect(find.text('List content'), findsOneWidget);
     update(() {
       selected = 1;
-      label = 'Positions';
+      label = 'Traps';
     });
     await tester.pumpAndSettle();
-    expect(find.text('Positions'), findsOneWidget);
+    expect(find.text('Traps'), findsOneWidget);
     expect(find.text('Chapter content'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

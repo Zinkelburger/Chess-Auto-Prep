@@ -1,5 +1,5 @@
 // The ways a position comes onto a board from outside a file, on their
-// own: a find from the Positions, Ctrl+V on a mode's own screen, and the
+// own: a find from the Traps, Ctrl+V on a mode's own screen, and the
 // board's entries in the menus.
 import 'dart:async';
 
@@ -39,13 +39,13 @@ void main() {
   });
   tearDown(() => w.dispose());
 
-  KeptFind kept(Fen root, List<String> sans, {int? keyPly}) => KeptFind(
+  KeptFind kept(Fen root, List<String> sans) => KeptFind(
     id: 1,
     find: Find(
       kind: FindKind.trap,
       sans: sans,
       ply: sans.length,
-      keyPly: keyPly ?? 0,
+      keyPly: 0,
       fen: root,
       evalCp: 0,
       lossCp: 0,
@@ -75,12 +75,6 @@ void main() {
       expect(w.session.cursor.value, NodePath.of(const [0, 0]));
     });
 
-    test('stops before the move it is about when asked to', () async {
-      doors.openFind(kept(root, line, keyPly: 1), before: true);
-      await pumpEventQueue();
-      expect(w.session.cursor.value, NodePath.of(const [0]));
-    });
-
     test('goes to an analysis board while the Analysis tab is up', () async {
       inspecting = true;
       doors.openFind(kept(root, line));
@@ -104,6 +98,38 @@ void main() {
     await pumpEventQueue();
     expect(w.session.isScratch, isTrue);
     expect(w.requests.documents.tabs.open, hasLength(2));
+    expect(w.session.lookedAt, isNull, reason: 'for no chapter');
+  });
+
+  test('a find looked at from a chapter has a tab that names it and its '
+      'repertoire, until something else takes the board', () async {
+    final documents = w.requests.documents;
+    String up() => documents.tabs.tabs
+        .firstWhere((tab) => tab.id == documents.tabs.selected)
+        .title;
+    await w.requests.open(kidMain);
+    doors.openFind(kept(Fen.initial, const ['a4']));
+    await pumpEventQueue();
+    expect(up(), 'Trap · KID');
+    // From there to the next, it is still looked at for that chapter.
+    doors.openFind(kept(Fen.initial, const ['b4']));
+    await pumpEventQueue();
+    expect(up(), 'Trap · KID');
+    expect(w.session.lookedAt?.from, kidMain);
+    // It outlives the window.
+    final place = documents.files.last;
+    expect(place.path, kidMain.path);
+    expect(place.board, isNotNull);
+    expect(documents.boards.single.name, 'Trap');
+    // A line of something else on the same board says nothing of it.
+    await w.requests.analysis.openLine(
+      root: Fen.initial,
+      sans: const ['c4'],
+      ply: 1,
+      side: Side.white,
+    );
+    expect(w.session.lookedAt, isNull);
+    expect(up(), startsWith('Analysis'));
   });
 
   test('finds looked at one after another share a board, until something is '
@@ -130,6 +156,36 @@ void main() {
     await pumpEventQueue();
     expect(line(), ['h4']);
     expect(w.requests.documents.tabs.open, hasLength(tabs + 1));
+  });
+
+  test('after a restart the next find takes the last one\'s tab, but not that '
+      'of one played on', () async {
+    Future<int> tabsAfterRestart() async {
+      final documents = w.requests.documents;
+      final next = WindowFixture();
+      addTearDown(next.dispose);
+      next.requests.documents.bringBack(
+        documents.files,
+        boards: documents.boards,
+      );
+      await next.requests.open(kidMain);
+      final open = next.requests.documents.tabs.open.length;
+      BoardDoors(
+        requests: next.requests,
+        workspace: next.parts.workspace,
+        inspecting: () => false,
+      ).openFind(kept(Fen.initial, const ['b4']));
+      await pumpEventQueue();
+      return next.requests.documents.tabs.open.length - open;
+    }
+
+    await w.requests.open(kidMain);
+    doors.openFind(kept(Fen.initial, const ['a4']));
+    await pumpEventQueue();
+    expect(await tabsAfterRestart(), 0);
+    w.session.playMove('e7e5');
+    await pumpEventQueue();
+    expect(await tabsAfterRestart(), 1);
   });
 
   test('a delayed paste preserves another scratch tab’s analysis', () async {

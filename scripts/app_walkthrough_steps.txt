@@ -93,7 +93,7 @@ repertoires-expectimax-settings
   tap tooltip="Expectimax settings"
   then tap text="Show moves"
 repertoires-positions-found
-  tap tooltip="Positions the searches found"
+  tap tooltip="The traps every search found, on small boards"
   pause 1
   then tap tooltip="Back to the list"
 repertoires-engine-on

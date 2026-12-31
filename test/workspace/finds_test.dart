@@ -7,6 +7,7 @@ import 'package:chess_auto_prep/chess/generation/search_node.dart';
 import 'package:chess_auto_prep/chess/pgn/tree_edit.dart' show positionOf;
 import 'package:chess_auto_prep/storage/finds_store.dart';
 import 'package:chess_auto_prep/storage/pending_writes.dart';
+import 'package:chess_auto_prep/workspace/search/find_tree.dart';
 import 'package:chess_auto_prep/workspace/search/finds.dart';
 import 'package:dartchess/dartchess.dart' show Move, Side;
 import 'package:flutter_test/flutter_test.dart';
@@ -152,8 +153,27 @@ void main() {
       expect(finds.shown, hasLength(2));
     });
 
-    test('records a search from where the board stood', () async {
+    test('a chapter has finds within it by the kinds shown', () {
+      // After 1. e4: an only move, and no trap.
+      store.keep(
+        [find('a', kind: FindKind.onlyMove)],
+        side: Side.white,
+        rootFen: Fen.initial,
+        elo: 1800,
+        at: DateTime(2026, 9),
+      );
       finds.load();
+      final after = positionOf(Fen.initial)!.play(Move.parse('e2e4')!);
+      final chapter = {Fen(after.fen).position};
+      expect(finds.anyWithin(chapter), isFalse);
+      finds.show(FindGroup.onlyMoves);
+      expect(finds.anyWithin(chapter), isTrue);
+    });
+
+    test('records a search from where the board stood', () async {
+      finds
+        ..load()
+        ..show(FindGroup.onlyMoves);
       final tree = onlyMoveAt('root', 300);
 
       await finds.record(
@@ -339,10 +359,9 @@ void main() {
     test('every change to what it shows is told to its listeners', () {
       var heard = 0;
       finds.addListener(() => heard++);
-      finds.sortBy(FindOrder.newest);
-      finds.show(FindKind.onlyMove);
+      finds.show(FindGroup.onlyMoves);
       finds.load();
-      expect(heard, 3);
+      expect(heard, 2);
     });
 
     test('a record a newer one overtook is not reported as the last', () async {
@@ -368,34 +387,43 @@ void main() {
       expect(finds.all, hasLength(2));
     });
 
-    test('the next trap is the most worth of those the search holds, round '
-        'and round', () {
+    test('the traps of one move are listed alone, as they are kept or not '
+        'yet, until every search\'s are asked for', () {
+      Find trap(String name, {double worth = 1}) => find(name, worth: worth);
       store.keep(
-        [
-          find('small'),
-          find('big', worth: 9),
-          find('elsewhere', worth: 30),
-          find('only', worth: 20, kind: FindKind.onlyMove),
-        ],
+        [trap('kept'), trap('elsewhere', worth: 9)],
         side: Side.white,
         rootFen: Fen.initial,
         elo: 1800,
         at: DateTime(2026, 9),
       );
-      KeptFind? next() =>
-          finds.nextTrap((kept) => kept.find.fen != board('elsewhere'));
+      finds
+        ..within({'nothing here'})
+        ..showOnly(
+          '3…c6',
+          [trap('new', worth: 5), trap('kept')],
+          side: Side.white,
+          rootFen: Fen.initial,
+          elo: 1800,
+        );
+      expect(finds.focus!.label, '3…c6');
+      expect(finds.shown.map((k) => k.find.worth), [5, 1]);
+      final [unkept, kept] = finds.shown;
+      expect(unkept.id, isNegative);
+      expect(kept.id, isPositive);
 
-      final first = next()!;
-      expect(first.find.worth, 9);
-      finds.select(first.id);
-      final second = next()!;
-      expect(second.find.worth, 1);
-      finds.select(second.id);
-      expect(next()!.id, first.id);
-      expect(finds.nextTrap((_) => false), isNull);
+      finds
+        ..remove(kept.id)
+        ..remove(unkept.id);
+      expect(finds.shown, isEmpty);
+      expect(store.all().map((k) => k.find.worth), [9]);
+      finds
+        ..showEvery()
+        ..within(null);
+      expect(finds.shown.map((k) => k.find.worth), [9]);
     });
 
-    test('orders, filters and steps through what it shows', () {
+    test('filters and steps through what it shows', () {
       store.keep(
         [
           find('small'),
@@ -409,21 +437,25 @@ void main() {
       );
       finds.load();
 
-      expect(finds.shown.map((k) => k.find.worth), [9, 5, 1]);
+      expect(finds.shown.map((k) => k.find.worth), [9, 1]);
 
-      finds.show(FindKind.onlyMove);
+      finds.show(FindGroup.onlyMoves);
       expect(finds.shown.map((k) => k.find.kind), [FindKind.onlyMove]);
-      finds.show(null);
-      expect(finds.shown, hasLength(3));
+      finds.show(FindGroup.traps);
 
       final first = finds.step(1)!;
       expect(first.find.worth, 9);
       finds.select(first.id);
-      expect(finds.step(1)!.find.worth, 5);
+      expect(finds.step(1)!.find.worth, 1);
       expect(finds.step(-1), isNull);
+      // What is folded away is not walked to.
+      finds.fold(finds.rows.first as FindHeading);
+      expect(finds.rows, hasLength(1));
+      expect(finds.step(1), isNull);
+      finds.fold(finds.rows.first as FindHeading);
 
       finds.remove(first.id);
-      expect(finds.shown.map((k) => k.find.worth), [5, 1]);
+      expect(finds.shown.map((k) => k.find.worth), [1]);
       expect(finds.selected, isNull);
     });
   });

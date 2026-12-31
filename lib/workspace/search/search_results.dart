@@ -44,8 +44,8 @@ class SearchResults extends StatelessWidget {
   /// as far as the move clicked.
   final ValueChanged<List<SearchStep>> onPlay;
 
-  /// Shows the traps the searches found.
-  final VoidCallback? onShowTraps;
+  /// Lists the traps in the lines after a row's move.
+  final ValueChanged<MoveRef>? onShowTraps;
 
   String get _run => book ? 'Build' : 'Expectimax';
 
@@ -131,7 +131,7 @@ class SearchResults extends StatelessWidget {
               onLeave: onLeave,
               onPlay: (row) => onPlay([(uci: row.move.uci, after: row.after)]),
               onShowTraps: switch (onShowTraps) {
-                final show? => (_) => show(),
+                final show? => (row) => show(row.move),
                 null => null,
               },
             ),

@@ -23,7 +23,7 @@ void main() {
   setUp(() => w = WindowFixture());
   tearDown(() => w.dispose());
 
-  testWidgets('Positions swaps the list for the finds; a click puts the '
+  testWidgets('Traps swaps the list for the finds; a click puts the '
       'line on a board at the position', (tester) async {
     // A search from after 1.e4 e5 in which only 2.Nf3 holds.
     await w.parts.workspace.finds.record(
@@ -49,9 +49,12 @@ void main() {
     await w.pumpShell(tester);
     expect(find.byType(LibraryPanel), findsOneWidget);
 
-    await chooseAction(tester, TopMenu.view, 'Positions');
+    await chooseAction(tester, TopMenu.view, 'Traps');
     expect(find.byType(FindsPanel), findsOneWidget);
     expect(find.byType(LibraryPanel), findsNothing);
+    expect(find.text('None found.'), findsOneWidget, reason: 'no trap');
+    await tester.tap(find.text('Only moves'));
+    await tester.pumpAndSettle();
     expect(
       find.textContaining('e5 2.Nf3!', findRichText: true),
       findsOneWidget,
@@ -68,11 +71,9 @@ void main() {
     expect(find.byType(LibraryPanel), findsOneWidget);
   });
 
-  testWidgets('the Positions have their own way back to the list', (
-    tester,
-  ) async {
+  testWidgets('the Traps have their own way back to the list', (tester) async {
     await w.pumpShell(tester);
-    await chooseAction(tester, TopMenu.view, 'Positions');
+    await chooseAction(tester, TopMenu.view, 'Traps');
     expect(find.byType(FindsPanel), findsOneWidget);
     expect(
       find.textContaining('What a search from the Expectimax tab finds'),

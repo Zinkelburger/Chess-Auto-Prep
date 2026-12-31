@@ -98,12 +98,12 @@ final class WindowKeys {
     puzzles.showSolution();
   }
 
-  /// ↓ (1) / ↑ (−1) walk what is in front of the user: the Positions when
+  /// ↓ (1) / ↑ (−1) walk what is in front of the user: the Traps when
   /// they are, the mode's own list when it has one (My games), the puzzles
   /// in a sitting, else the file's games.
   void _walk(int by) {
     if (inspecting()) view().tabs.show(WorkspaceTab.moves);
-    if (columns.walksPositions) {
+    if (columns.walksTraps) {
       if (workspace.finds.step(by) case final next?) doors.openFind(next);
       return;
     }

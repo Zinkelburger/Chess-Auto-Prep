@@ -27,7 +27,7 @@ import '../storage/saved_place.dart';
 import '../workspace/book/books.dart';
 import '../workspace/document/chapter_commands.dart';
 import '../workspace/document/document_actions.dart' show gameText;
-import '../workspace/document/document_history.dart' show KeptBoard;
+import '../workspace/document/document_history.dart' show KeptBoard, LookedAt;
 import '../workspace/document/document_session.dart';
 import '../workspace/document/draft_keeper.dart';
 import '../workspace/document/save_copy.dart';

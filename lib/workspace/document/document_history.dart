@@ -3,6 +3,7 @@ import 'package:collection/collection.dart';
 import '../../chess/pgn/analysis_board.dart';
 import '../../chess/pgn/chapter.dart';
 import '../../chess/pgn/game_tree.dart';
+import '../../storage/chapter_files.dart' show ChapterRef;
 import '../../storage/document_ref.dart';
 import '../../storage/edit_scope.dart';
 import '../../storage/operation_id.dart';
@@ -141,6 +142,10 @@ final class HeldEdits {
   }
 }
 
+/// What a board was put up to look at: a trap, say, for the chapter
+/// [from], which is the way back.
+typedef LookedAt = ({String what, ChapterRef from});
+
 /// The analysis board as the session keeps it: its moves, where
 /// the user was on it, and its earlier versions for undo. No file of the
 /// user's holds any of this; a file opened in its place leaves it here to go
@@ -166,6 +171,9 @@ final class KeptBoard {
   /// Whether the board was put up to look at one of many positions, so the
   /// next of them takes its place while nothing was done on it.
   bool passing = false;
+
+  /// The chapter the board was put up from, to look at a line for it.
+  LookedAt? lookedAt;
 
   /// Whether a search was started on the board: it is the player's then, and
   /// nothing else is put up in its place.

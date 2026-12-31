@@ -13,7 +13,13 @@ final class _AnalysisPages {
   var board = KeptBoard(analysisBoard(side: Side.white));
 
   /// See [DocumentSession.showAnalysisBoard].
-  Future<bool> show(Chapter? fresh, CopySaved? copy, {bool passing = false}) {
+  Future<bool> show(
+    Chapter? fresh,
+    CopySaved? copy, {
+    bool passing = false,
+    LookedAt? lookedAt,
+    KeptBoard? into,
+  }) {
     if (fresh == null) return restore(board, copy);
     final leftAsIs = _leftAsIs;
     _session._editors.commit();
@@ -21,7 +27,9 @@ final class _AnalysisPages {
         _session.isScratch && board.isBlank(_session._chapter) ||
         passing && board.isPassedBy;
     return _select(
-      (reused ? board : KeptBoard(fresh))..passing = passing,
+      (reused ? board : into ?? KeptBoard(fresh))
+        ..passing = passing
+        ..lookedAt = lookedAt,
       fresh: fresh,
       copy: copy,
       leftAsIs: leftAsIs,

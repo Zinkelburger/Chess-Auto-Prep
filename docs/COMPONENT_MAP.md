@@ -255,7 +255,7 @@ comes back to the level it was left on, and Back and Forward keep the id.
   search and selection while switching or resizing, and what is due ends the
   line of their tabs, or the column where that has no room
   (`ModeView.pagedList`). Hiding the column
-  hides both pages; Positions selects the list page. Full names remain available
+  hides both pages; Traps selects the list page. Full names remain available
   in tooltips, and outline rows grow with larger text.
   The gap between two panes is a divider: dragged, it sets
   `ActionPaneSplit.share`, which the mode's layout remembers. Rendering clamps
@@ -310,7 +310,7 @@ comes back to the level it was left on, and Back and Forward keep the id.
 - `LayoutMemory` stores deliberate tool/split/board-width choices in Settings,
   per mode and, for document views, per file. Auxiliary modes keep their layout
   while browsing source games. Writes participate in exit settling. View
-  holds Reset layout, Positions and Full screen; a pane's `+` and its tabs'
+  holds Reset layout, Traps and Full screen; a pane's `+` and its tabs'
   menus hold the tabs and the splits; board width and pane sizes are dragged; tab context menus
   also open with Shift+F10. Mode navigation is grouped, with a search box at
   the head of its menu. The top bar's menus (`TopMenu`, `ui/app_action.dart`) are named

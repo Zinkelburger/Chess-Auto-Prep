@@ -159,10 +159,46 @@ const findsPerSearch = 1000;
 /// Every find in [root], the most worth first, at most [limit]. A position
 /// reached by more than one move order is one find, by the way there that
 /// makes it worth most.
-List<Find> findsOf(SearchNode root, {int limit = findsPerSearch}) {
+List<Find> findsOf(SearchNode root, {int limit = findsPerSearch}) =>
+    _findsUnder(root, limit: limit);
+
+/// The traps in the lines after the move [uci] at [node]: the ones the
+/// Expectimax table counts on that move's row (`trapsBelow`), each line
+/// starting at [node].
+List<Find> trapsAfter(SearchNode node, String uci) {
+  final (move, child, best, given) = switch (node) {
+    OurNode(:final candidates) => () {
+      final c = candidates.firstWhere((c) => c.move.uci == uci);
+      final best = _bestCp(node);
+      return (c.move, c.child, best, best - c.evalForUs.cp);
+    }(),
+    OpponentNode(:final replies) => () {
+      final r = replies.firstWhere((r) => r.move.uci == uci);
+      return (r.move, r.child, null, 0);
+    }(),
+    _ => throw ArgumentError.value(node, 'node', 'has no moves'),
+  };
+  return _findsUnder(
+    child,
+    sofar: [move.san],
+    given: given,
+    bestBefore: best,
+    kinds: const {FindKind.trap},
+  );
+}
+
+List<Find> _findsUnder(
+  SearchNode root, {
+  int limit = findsPerSearch,
+  List<String> sofar = const [],
+  int given = 0,
+  int? bestBefore,
+  Set<FindKind>? kinds,
+}) {
   final found = <(FindKind, String), Find>{};
   void keep(Find find, int given) {
     if (given > findMaxGivenCp) return;
+    if (kinds != null && !kinds.contains(find.kind)) return;
     find = find.discounted(given);
     final key = (find.kind, find.fen.position);
     final held = found[key];
@@ -212,7 +248,7 @@ List<Find> findsOf(SearchNode root, {int limit = findsPerSearch}) {
     }
   }
 
-  walk(root, const [], 1, 0);
+  walk(root, sofar, 1, given, bestBefore: bestBefore);
   final ranked = found.values.toList()
     ..sort((a, b) {
       final byWorth = b.worth.compareTo(a.worth);

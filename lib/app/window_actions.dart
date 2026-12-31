@@ -79,8 +79,8 @@ final class WindowActions {
     if (!_view.onPage) ...[
       if (_view is! ViewerView)
         AppAction(
-          columns.positionsUp ? 'Back to the list' : 'Positions',
-          columns.togglePositions,
+          columns.trapsUp ? 'Back to the list' : 'Traps',
+          columns.toggleTraps,
           menu: TopMenu.view,
         ),
       AppAction('Reset layout', _resetLayout, menu: TopMenu.view),

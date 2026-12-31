@@ -70,4 +70,29 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     finds.dispose();
   });
+
+  test('a row says the moves the headings over it leave out', () {
+    final kept = KeptFind(
+      id: 1,
+      find: const Find(
+        kind: FindKind.trap,
+        sans: ['e4', 'e5', 'Nf3', 'd6', 'd4', 'f6'],
+        ply: 6,
+        keyPly: 5,
+        fen: Fen.initial,
+        evalCp: 100,
+        lossCp: 200,
+        share: 0.3,
+        reach: 0.5,
+        worth: 1,
+      ),
+      side: Side.white,
+      rootFen: Fen.initial,
+      elo: 1800,
+      foundAt: DateTime(2026),
+    );
+    expect(keyMoveText(kept), '2…d6 3.d4 f6?', reason: 'nothing over it');
+    expect(keyMoveText(kept, from: 2), '2.Nf3 d6 3.d4 f6?');
+    expect(keyMoveText(kept, from: 5), '3…f6?');
+  });
 }

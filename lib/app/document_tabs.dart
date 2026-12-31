@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' show max;
 
+import 'package:collection/collection.dart';
 import 'package:dartchess/dartchess.dart' show Side;
 import 'package:path/path.dart' as p;
 
@@ -159,6 +160,12 @@ final class DocumentTabs {
       session.isScratch && !board_texts.isBlankBoard(session.chapter!)
       ? session.analysisPage.id
       : null;
+
+  /// A board in a tab that was only looked at, whose place the next one looked
+  /// at takes.
+  KeptBoard? get passedBy => tabs.open
+      .map((id) => _pages[id]?.board)
+      .firstWhereOrNull((board) => board?.isPassedBy ?? false);
 
   /// What is on those boards, which no file holds.
   List<TabBoard> get boards => _restore.boards;
@@ -405,6 +412,7 @@ final class DocumentTabs {
   void _rename(_DocumentPage page, ChapterRef to) {
     final from = page.id;
     if (from == to) return;
+    _lookedAtGoAlong((ref) => ref == from ? to : null);
     if (_pages.remove(to) case final other?) {
       page.draft ??= other.draft;
       _recent.remove(to);
@@ -437,6 +445,7 @@ final class DocumentTabs {
 
         requests.placesMoved(now);
         _closedGoAlong(now);
+        _lookedAtGoAlong(now);
         for (final page in [..._pages.values]) {
           final from = page.movedTo ?? page.source;
           final to = from == null ? null : now(from);
@@ -472,6 +481,7 @@ final class DocumentTabs {
       final (from, to) = (part(rename.from), part(rename.to));
       requests.placesMoved((ref) => ref == from ? to : null);
       _closedGoAlong((ref) => ref == from ? to : null);
+      _lookedAtGoAlong((ref) => ref == from ? to : null);
       final page = from == _shown ? null : _pages[from];
       if (page != null) _rename(page, to);
     }
@@ -824,6 +834,12 @@ final class DocumentTabs {
           if (now(source) case final to?) page.goesBy(to);
         }
       }
+    }
+  }
+
+  void _lookedAtGoAlong(ChapterRef? Function(ChapterRef) now) {
+    for (final page in _pages.values) {
+      page.lookedAtGoesBy(now);
     }
   }
 

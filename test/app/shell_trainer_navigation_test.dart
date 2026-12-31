@@ -106,7 +106,9 @@ void main() {
       elo: 1800,
     );
     await start(tester);
-    await chooseAction(tester, TopMenu.view, 'Positions');
+    await chooseAction(tester, TopMenu.view, 'Traps');
+    await tester.tap(find.text('Only moves'));
+    await tester.pumpAndSettle();
     final row = find.textContaining('2.Nf3!', findRichText: true);
     expect(row, findsNothing);
     expect(
