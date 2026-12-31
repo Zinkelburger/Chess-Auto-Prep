@@ -72,7 +72,7 @@ void main() {
     await w.pumpShell(tester);
     await w.requests.open(kidMain);
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('New analysis board'));
+    await tester.tap(find.byTooltip('New analysis board (Ctrl+T)'));
     await tester.pumpAndSettle();
     await tester.tap(tab('KID'));
     await tester.pumpAndSettle();
@@ -111,6 +111,39 @@ void main() {
     await press(tester, LogicalKeyboardKey.keyW);
     expect(tab('Analysis'), findsOneWidget);
     expect(tabs().open, hasLength(1));
+  });
+
+  testWidgets('Ctrl+T opens a tab, Ctrl+1 to 9 go to one, and Ctrl+Shift+T '
+      'brings back the ones closed', (tester) async {
+    await w.pumpShell(tester);
+    await w.requests.open(kidMain);
+    await tester.pumpAndSettle();
+    await press(tester, LogicalKeyboardKey.keyT);
+    expect(tabs().open, hasLength(2));
+    expect(tab('Analysis'), findsOneWidget);
+    await go(tester, Mode.databases);
+    await press(tester, LogicalKeyboardKey.digit1);
+    expect(tabs().selected, kidMain);
+    await press(tester, LogicalKeyboardKey.digit7);
+    expect(tabs().selected, kidMain, reason: 'there is no seventh');
+    await press(tester, LogicalKeyboardKey.digit9);
+    expect(tabs().selected, Mode.databases);
+    await press(tester, LogicalKeyboardKey.pageUp);
+    expect(tabs().selected, tabs().open[1]);
+
+    await press(tester, LogicalKeyboardKey.digit1);
+    await press(tester, LogicalKeyboardKey.keyW);
+    await press(tester, LogicalKeyboardKey.digit9);
+    await press(tester, LogicalKeyboardKey.keyW);
+    expect(tabs().open, hasLength(1));
+    await press(tester, LogicalKeyboardKey.keyT, shift: true);
+    expect(tabs().selected, Mode.databases);
+    await press(tester, LogicalKeyboardKey.keyT, shift: true);
+    expect(tabs().open.first, kidMain);
+    expect(tabs().selected, kidMain);
+    expect(w.session.source, kidMain);
+    await press(tester, LogicalKeyboardKey.keyT, shift: true);
+    expect(tabs().open, hasLength(3), reason: 'none is left to bring back');
   });
 
   testWidgets('they work while typing too, and what was typed is kept', (
@@ -205,10 +238,8 @@ void main() {
     expect(tabs().selected, Mode.bughouse);
     await drag('KID', 'benko');
     expect(tabs().open, [Mode.bughouse, benkoMain, kidMain]);
-    expect(w.requests.mode, Mode.bughouse, reason: 'dragging picks nothing');
-    await tester.tap(tab('KID'));
-    await tester.pumpAndSettle();
-    expect(tabs().open, [Mode.bughouse, benkoMain, kidMain]);
+    expect(tabs().selected, kidMain, reason: 'pressed, as in a browser');
+    expect(w.requests.mode, Mode.repertoires);
   });
 
   testWidgets('the middle button closes a page’s tab like a document’s', (

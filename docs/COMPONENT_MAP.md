@@ -312,8 +312,8 @@ comes back to the level it was left on, and Back and Forward keep the id.
   while browsing source games. Writes participate in exit settling. View
   holds Reset layout, Positions and Full screen; a pane's `+` and its tabs'
   menus hold the tabs and the splits; board width and pane sizes are dragged; tab context menus
-  also open with Shift+F10. Mode navigation is grouped and searchable through
-  Find a mode. The top bar's menus (`TopMenu`, `ui/app_action.dart`) are named
+  also open with Shift+F10. Mode navigation is grouped, with a search box at
+  the head of its menu. The top bar's menus (`TopMenu`, `ui/app_action.dart`) are named
   by each `ModeView.menus` and filled when one opens. The reading surface names its Tools menu.
 - Engine jobs publish a named kind through `EngineJobs`; the top bar's running
   task button returns to the owning tool without starting a second job. Discard

@@ -484,11 +484,15 @@ class PaneTools extends StatelessWidget {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: layout,
     builder: (context, _) => _isPage(layout)
-        ? _PaneMenu(
-            layout: layout,
-            actions: actions,
-            index: 0,
-            labeled: !compact,
+        ? Padding(
+            // As far from the card's edge as the switch at the row's start.
+            padding: EdgeInsets.only(right: compact ? 0 : Space.m),
+            child: _PaneMenu(
+              layout: layout,
+              actions: actions,
+              index: 0,
+              labeled: !compact,
+            ),
           )
         : const SizedBox.shrink(),
   );
@@ -576,6 +580,12 @@ class _MenuButton extends StatelessWidget {
         ? Tooltip(
             message: tip,
             child: TextButton.icon(
+              style: const ButtonStyle(
+                visualDensity: VisualDensity.compact,
+                padding: WidgetStatePropertyAll(
+                  EdgeInsets.symmetric(horizontal: Space.s),
+                ),
+              ),
               icon: const Icon(AppIcons.add, size: IconSize.menu),
               label: const Text('Tools', maxLines: 1, softWrap: false),
               onPressed: toggle,

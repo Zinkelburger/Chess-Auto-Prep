@@ -211,11 +211,14 @@ class _FeedbackLine extends StatelessWidget {
       ),
       Correct(:final found, :final of) => (
         'Correct! ($found/$of)',
-        scheme.primary,
+        scheme.onSurface,
       ),
       Incorrect(:final san) => ('Incorrect — $san is not it.', scheme.error),
       CheckingAnswer() => ('Checking…', scheme.onSurface),
-      final AlternativeSolved solved => (_alternative(solved), scheme.primary),
+      final AlternativeSolved solved => (
+        _alternative(solved),
+        scheme.onSurface,
+      ),
       AnswerNotChecked(:final reason) => (
         'Not checked — $reason',
         scheme.error,
@@ -224,7 +227,7 @@ class _FeedbackLine extends StatelessWidget {
         up.decided == Outcome.failed
             ? 'Solved, after a wrong try.'
             : 'Correct!',
-        scheme.primary,
+        scheme.onSurface,
       ),
       Revealed(:final rest) => (
         'Solution: ${rest.join(' ')}',

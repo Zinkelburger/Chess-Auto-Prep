@@ -53,12 +53,48 @@ enum AppKey {
   ]),
 
   /// The row of tabs over every mode.
+  newTab('New tab', KeyPlace.window, [
+    SingleActivator(
+      LogicalKeyboardKey.keyT,
+      control: true,
+      includeRepeats: false,
+    ),
+    SingleActivator(LogicalKeyboardKey.keyT, meta: true, includeRepeats: false),
+  ]),
+  reopenTab('Reopen closed tab', KeyPlace.window, [
+    SingleActivator(LogicalKeyboardKey.keyT, control: true, shift: true),
+    SingleActivator(LogicalKeyboardKey.keyT, meta: true, shift: true),
+  ]),
   nextTab('Next tab', KeyPlace.window, [
     SingleActivator(LogicalKeyboardKey.tab, control: true),
+    SingleActivator(LogicalKeyboardKey.pageDown, control: true),
   ]),
   previousTab('Previous tab', KeyPlace.window, [
     SingleActivator(LogicalKeyboardKey.tab, control: true, shift: true),
+    SingleActivator(LogicalKeyboardKey.pageUp, control: true),
   ]),
+
+  /// The first eight in the row, and 9 for its last, as in a browser.
+  goToTab('Go to that tab, 9 the last', KeyPlace.window, [
+    SingleActivator(LogicalKeyboardKey.digit1, control: true),
+    SingleActivator(LogicalKeyboardKey.digit2, control: true),
+    SingleActivator(LogicalKeyboardKey.digit3, control: true),
+    SingleActivator(LogicalKeyboardKey.digit4, control: true),
+    SingleActivator(LogicalKeyboardKey.digit5, control: true),
+    SingleActivator(LogicalKeyboardKey.digit6, control: true),
+    SingleActivator(LogicalKeyboardKey.digit7, control: true),
+    SingleActivator(LogicalKeyboardKey.digit8, control: true),
+    SingleActivator(LogicalKeyboardKey.digit9, control: true),
+    SingleActivator(LogicalKeyboardKey.digit1, meta: true),
+    SingleActivator(LogicalKeyboardKey.digit2, meta: true),
+    SingleActivator(LogicalKeyboardKey.digit3, meta: true),
+    SingleActivator(LogicalKeyboardKey.digit4, meta: true),
+    SingleActivator(LogicalKeyboardKey.digit5, meta: true),
+    SingleActivator(LogicalKeyboardKey.digit6, meta: true),
+    SingleActivator(LogicalKeyboardKey.digit7, meta: true),
+    SingleActivator(LogicalKeyboardKey.digit8, meta: true),
+    SingleActivator(LogicalKeyboardKey.digit9, meta: true),
+  ], named: 'Ctrl+1–9'),
   closeTab('Close tab', KeyPlace.window, [
     SingleActivator(
       LogicalKeyboardKey.keyW,
@@ -221,6 +257,9 @@ enum AppKey {
     openFile,
     settings,
     fullScreen,
+    newTab,
+    reopenTab,
+    goToTab,
     nextTab,
     previousTab,
     closeTab,

@@ -70,6 +70,7 @@ final class _TabClosing {
   Future<bool> _close(Object id, _DocumentPage? page) async {
     if (page == null) {
       if (_tabs.selected == id) return false;
+      _row._keepClosed(id, _tabs.open.indexOf(id));
       _tabs.remove(id);
       _row._recent.remove(id);
       _row._name();
@@ -85,7 +86,9 @@ final class _TabClosing {
     bool stays() => _row._disposed || _row._shown == page.id;
     // Still up: the user kept it.
     if (stays() || !await _row._drafts.letGo(page) || stays()) return false;
+    final at = _tabs.open.indexOf(page.id);
     _row._forget(page);
+    _row._keepClosed(page, at);
     return true;
   }
 

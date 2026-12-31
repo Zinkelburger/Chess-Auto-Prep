@@ -95,8 +95,14 @@ void main() {
         'undo': 'Ctrl+Z / Cmd+Z',
         'redo': 'Ctrl+Shift+Z / Ctrl+Y / Cmd+Shift+Z / Cmd+Y',
         'save': 'Ctrl+S / Cmd+S',
-        'nextTab': 'Ctrl+Tab',
-        'previousTab': 'Ctrl+Shift+Tab',
+        'newTab': 'Ctrl+T once / Cmd+T once',
+        'reopenTab': 'Ctrl+Shift+T / Cmd+Shift+T',
+        'nextTab': 'Ctrl+Tab / Ctrl+PgDn',
+        'previousTab': 'Ctrl+Shift+Tab / Ctrl+PgUp',
+        'goToTab': [
+          for (final modifier in ['Ctrl', 'Cmd'])
+            for (var n = 1; n <= 9; n++) '$modifier+$n',
+        ].join(' / '),
         'closeTab': 'Ctrl+W once / Cmd+W once',
         'commitComment': 'Ctrl+Enter / Cmd+Enter',
         'playMove': 'Enter / Enter',

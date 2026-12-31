@@ -68,7 +68,7 @@ column, the board and the card stay where they are.
   `7.Nf3 not in book`, `5.d3 book ended`, `in book to the end`, `another
   opening`, and nothing when the book has no lines for that side (the Book tab
   says so). Counts with puzzles behind them that the
-  filters' kinds let through are in the accent and play those puzzles. The
+  filters' kinds let through are underlined and play those puzzles. The
   game on the board is highlighted.
 - **Openings** — `{n} games compared` with the same filter button, then the games that left the book grouped by
   the same move at the same position (or the same place the book ended), the

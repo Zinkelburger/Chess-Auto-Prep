@@ -545,6 +545,59 @@ void main() {
     expect(w.requests.documents.tabs.tabOf(kidMain).hint, 'Study · Main');
   });
 
+  test('a tab picked is lit while its file is read, and not once something '
+      'else is asked for', () async {
+    await w.requests.open(kidMain);
+    await w.requests.open(benkoMain);
+    final tabs = w.requests.documents.tabs;
+    w.store.hold = true;
+    var pending = w.requests.documents.select(kidMain);
+    expect((tabs.lit, tabs.selected), (kidMain, benkoMain));
+    w.store
+      ..hold = false
+      ..releaseAll();
+    await pending;
+    expect((tabs.lit, tabs.selected), (kidMain, kidMain));
+
+    w.store.hold = true;
+    pending = w.requests.documents.select(benkoMain);
+    expect(tabs.lit, benkoMain);
+    await w.requests.documents.select(kidMain);
+    expect(tabs.lit, kidMain);
+    w.store.releaseAll();
+    await pending;
+    expect((tabs.lit, tabs.selected), (kidMain, kidMain));
+  });
+
+  test('a closed analysis board comes back with its moves, where it stood; an '
+      'empty one does not', () async {
+    w.session.playMove('e2e4');
+    final board = w.requests.documents.tabs.selected;
+    await w.requests.open(kidMain);
+    await w.requests.documents.close(board);
+    expect(w.requests.documents.tabs.open, [kidMain]);
+    await w.requests.documents.newBoard();
+    await w.requests.documents.closeUp();
+    await w.requests.documents.reopen();
+    expect(w.requests.documents.tabs.open, [board, kidMain]);
+    expect(w.requests.documents.tabs.selected, board);
+    expect(w.session.tree!.children.single.san, 'e4');
+  });
+
+  test(
+    'a closed tab whose file is gone since says so and has no tab',
+    () async {
+      await w.requests.open(kidMain);
+      await w.requests.open(benkoMain);
+      await w.requests.documents.close(kidMain);
+      w.store.documents.remove(kidMain);
+      await w.requests.documents.reopen();
+      expect(w.requests.documents.tabs.isOpen(kidMain), isFalse);
+      expect(w.session.source, benkoMain);
+      expect(w.requests.status.text, isNotNull);
+    },
+  );
+
   test('taken down, it hands nothing on', () async {
     await w.requests.open(kidMain);
     final tabs = DocumentTabs(

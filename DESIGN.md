@@ -78,7 +78,7 @@ components:
     textColor: "{colors.ink}"
     typography: "{typography.button}"
   button-text:
-    textColor: "{colors.blue-accent}"
+    textColor: "{colors.ink}"
     typography: "{typography.button}"
   pane-tab:
     backgroundColor: "{colors.reading-page}"
@@ -120,8 +120,8 @@ screen. It is an Operate surface for long desk sessions with mouse and
 keyboard; density is high but calm, and nothing moves or changes size while
 the player is reading.
 
-Colour is information, never mood. The one accent is a clear light blue that marks
-what can be clicked without pulling the eye; green, red, amber and blue appear only
+Colour is information, never mood. The one accent is a clear light blue for what
+has the focus, is on or is picked, never for words; green, red, amber and blue appear only
 as marks on moves and Lichess-style board shapes. Conventions follow lila
 (Lichess): its board, its arrow colours and geometry, its explorer table, its
 compact engine lines. When in doubt, do what Lichess does, quieter.
@@ -140,7 +140,7 @@ The system is dark only. There is no light theme and no appearance setting.
 Dark blue-grey neutrals with a single clear blue; all other colour is semantic.
 
 ### Primary
-- **Blue Accent** (blue-accent): links, text buttons, focus and the dragged pane divider. It marks what is clickable without competing with the board.
+- **Blue Accent** (blue-accent): focus, a switch or symbol that is on, the tints of what is picked, and the dragged pane divider. Never words: a button's are ink, and words in a table that go somewhere are ink with a line under them (`linkText`).
 - **Blue Fill** (blue-fill): background of the one filled button on a surface, the action that applies or completes the task (4.7:1 with ink).
 
 ### Neutral
@@ -286,7 +286,8 @@ list with its arrows, the engine's block under the board. Dividers between panes
 - **Shape:** Material 3 stadium; labels 14px at weight 600.
 - **Primary (filled):** ink on Blue Fill; one per surface, for applying or completing.
 - **Outlined:** ink in a Button Outline stroke; the default secondary action.
-- **Text:** blue accent, for light actions inside rows and bars.
+- **Text:** ink on a faint fill (7% ink), for light actions inside rows and bars.
+- **Menu buttons:** in the top bar, the menu's name in a 1px outlined box, 6px corners, 30px tall, with a `▾` after it; filled in Selection Grey under the pointer and while open. A menu never looks like plain words.
 - **Disabled:** Disabled Fill / Disabled Ink. Options that cannot apply are hidden with a one-line reason rather than shown greyed; a menu entry that must wait a moment is shown off.
 - **Tool buttons:** `tool_button`, an icon-only button in a bar or list header: the symbol at 18px, a compact square, always a tooltip. As a toggle it is drawn in the blue accent while on. Inside a row (a stepper, a chip, a remove or open button beside the row's text) it takes the 16px symbol size; tab closers keep theirs.
 - **Segments:** `segments`, a few answers side by side (`Read | Edit`, `White | Black`): compact, no tick on the chosen one, so a segment never grows when picked.

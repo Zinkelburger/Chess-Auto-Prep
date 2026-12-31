@@ -20,6 +20,7 @@ class MenuEntry extends StatelessWidget {
     this.shortcut,
     this.alternatives = const [],
     this.slot = false,
+    this.lit = false,
   });
 
   /// The row for [action], with its symbol, key and right-click places.
@@ -28,7 +29,8 @@ class MenuEntry extends StatelessWidget {
       run = action.run,
       icon = action.icon,
       shortcut = action.shortcut,
-      alternatives = action.alternatives;
+      alternatives = action.alternatives,
+      lit = false;
 
   final String label;
 
@@ -45,6 +47,9 @@ class MenuEntry extends StatelessWidget {
   /// Hold the symbol's place even without one, so labels line up.
   final bool slot;
 
+  /// Whether Enter in the menu's search box picks this row.
+  final bool lit;
+
   MenuEntry _slotted() => slot
       ? this
       : MenuEntry(
@@ -55,6 +60,7 @@ class MenuEntry extends StatelessWidget {
           shortcut: shortcut,
           alternatives: alternatives,
           slot: true,
+          lit: lit,
         );
 
   @override
@@ -62,6 +68,13 @@ class MenuEntry extends StatelessWidget {
     final theme = Theme.of(context);
     final entry = MenuItemButton(
       onPressed: run,
+      style: lit
+          ? ButtonStyle(
+              backgroundColor: WidgetStatePropertyAll(
+                theme.colorScheme.secondaryContainer,
+              ),
+            )
+          : null,
       leadingIcon: icon != null
           ? Icon(
               icon,

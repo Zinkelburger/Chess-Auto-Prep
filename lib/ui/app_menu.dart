@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'screen_keys.dart';
+
 /// A menu and what opens it: a button of the top bar, a pane's `+`, a row of a
 /// list under a right click.
 ///
@@ -10,7 +12,8 @@ import 'package:flutter/services.dart';
 /// with the mouse, so the keys went on to the board beneath: Escape left the
 /// variation and the menu stayed. This one takes the focus while it is open.
 /// Its keys are its own — the arrows walk the rows, Enter picks one, Escape
-/// closes the menu — and any other key does nothing. Closed, it gives the
+/// closes the menu — and any other key does nothing, but in a search box at the
+/// menu's head, whose keys are its own. Closed, it gives the
 /// focus back to what had it. In a row of menus [onSide] goes to the next.
 class AppMenu extends StatefulWidget {
   const AppMenu({
@@ -126,8 +129,9 @@ class _AppMenuState extends State<AppMenu> {
   Widget build(BuildContext context) => Focus(
     canRequestFocus: false,
     skipTraversal: true,
-    onKeyEvent: (_, _) =>
-        _open ? KeyEventResult.handled : KeyEventResult.ignored,
+    onKeyEvent: (_, _) => _open && !typingInText()
+        ? KeyEventResult.handled
+        : KeyEventResult.ignored,
     child: Shortcuts(
       shortcuts: {
         if (_open) ..._keys,

@@ -172,10 +172,7 @@ class _RepertoireRow extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 // Folded, it still says that what is open is in it.
                 style: holdsOpen && !expanded
-                    ? TextStyle(
-                        fontWeight: FontWeight.w600,
-                        color: Theme.of(context).colorScheme.primary,
-                      )
+                    ? const TextStyle(fontWeight: FontWeight.w600)
                     : null,
               ),
             ),

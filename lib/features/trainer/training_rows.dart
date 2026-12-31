@@ -272,11 +272,7 @@ class _Row extends StatelessWidget {
             const SizedBox(width: Space.s),
             Text(
               status,
-              style: strong
-                  ? theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.primary,
-                    )
-                  : theme.textTheme.bodySmall,
+              style: strong ? bodySmallInk(theme) : theme.textTheme.bodySmall,
             ),
           ],
         ],

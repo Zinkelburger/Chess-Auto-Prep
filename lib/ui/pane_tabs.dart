@@ -115,6 +115,21 @@ class PaneTabs<K extends Object> extends ChangeNotifier {
   /// The one that is up.
   K get selected => _selected;
 
+  /// The one picked whose content is still being read, if any.
+  K? _coming;
+  set coming(K? id) {
+    if (id == _coming) return;
+    _coming = id;
+    notifyListeners();
+  }
+
+  /// The one drawn as chosen: the one on its way as soon as it is picked, so
+  /// a click is answered before a long file is read, else the one that is up.
+  K get lit => switch (_coming) {
+    final coming? when _open.contains(coming) => coming,
+    _ => _selected,
+  };
+
   PaneTab<K> tabOf(K id) => tabs.firstWhere((tab) => tab.id == id);
 
   bool isOpen(K id) => _open.contains(id);
@@ -200,6 +215,13 @@ class PaneTabs<K extends Object> extends ChangeNotifier {
     if (_open.length < 2) return;
     final at = _open.indexOf(_selected);
     _selected = _open[(at + by) % _open.length];
+    notifyListeners();
+  }
+
+  /// Puts [id] at the place [at] from the left, or as near it as there is.
+  void place(K id, int at) {
+    if (!_open.remove(id)) return;
+    _open.insert(at.clamp(0, _open.length), id);
     notifyListeners();
   }
 
@@ -399,7 +421,7 @@ class _PaneTabStripState<K extends Object> extends State<PaneTabStrip<K>>
     final total = widths.fold(0.0, (sum, width) => sum + width);
     final scrolls = total > room;
     final view = scrolls ? max(0.0, room - 2 * tabArrowWidth) : total;
-    final up = open.indexOf(tabs.selected);
+    final up = open.indexOf(tabs.lit);
     _keepInSight(
       view,
       widths.take(up).fold(0, (sum, width) => sum + width),
@@ -470,7 +492,7 @@ class _PaneTabStripState<K extends Object> extends State<PaneTabStrip<K>>
   /// [view] once the row is laid out: when it has just been picked or the row
   /// has another width, and not again over a row the user has scrolled.
   void _keepInSight(double view, double start, double width) {
-    final seen = (widget.tabs.selected, view);
+    final seen = (widget.tabs.lit, view);
     if (seen == _seen) return;
     _seen = seen;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -516,7 +538,7 @@ class _PaneTabStripState<K extends Object> extends State<PaneTabStrip<K>>
     if (onAdd != null) {
       return ToolButton(
         icon: AppIcons.add,
-        tooltip: 'New analysis board',
+        tooltip: AppKey.newTab.tip('New analysis board'),
         size: IconSize.menu,
         onPressed: onAdd,
       );
@@ -669,8 +691,8 @@ class _TabSlot<K extends Object> extends StatelessWidget {
           page: page,
           active: active,
           closeButton: closeButton,
-          selected: tabs.selected == tab.id,
-          onTap: () => (onSelect ?? tabs.show)(tab.id),
+          selected: tabs.lit == tab.id,
+          onPick: () => (onSelect ?? tabs.show)(tab.id),
           onClose:
               !tab.closes ||
                   tab.pinned ||
@@ -752,7 +774,7 @@ class _Tab extends StatefulWidget {
     required this.active,
     required this.closeButton,
     required this.selected,
-    required this.onTap,
+    required this.onPick,
     required this.onClose,
   });
 
@@ -766,7 +788,7 @@ class _Tab extends StatefulWidget {
   final bool active;
   final bool closeButton;
   final bool selected;
-  final VoidCallback onTap;
+  final VoidCallback onPick;
   final VoidCallback? onClose;
 
   @override
@@ -779,8 +801,30 @@ class _TabState extends State<_Tab> {
   bool _pointed = false;
   bool _focused = false;
 
+  /// The press under way began on the close button.
+  bool _onClose = false;
+
+  /// The press under way has picked the tab, so its click does not again.
+  bool _pressed = false;
+
+  /// A tab comes up as the button goes down, as a browser's does; the click
+  /// that follows is left for the keyboard and the screen reader.
   void _pointerDown(PointerDownEvent event) {
-    if (event.buttons == kMiddleMouseButton) widget.onClose?.call();
+    final onClose = _onClose;
+    _onClose = false;
+    if (event.buttons == kMiddleMouseButton) return widget.onClose?.call();
+    if (event.buttons != kPrimaryButton || onClose) return;
+    _pressed = true;
+    widget.onPick();
+  }
+
+  /// Once the click this ends has been heard.
+  void _pointerGone(PointerEvent _) => scheduleMicrotask(() {
+    _pressed = false;
+  });
+
+  void _click() {
+    if (!_pressed) widget.onPick();
   }
 
   @override
@@ -800,12 +844,14 @@ class _TabState extends State<_Tab> {
           includeSemantics: false,
           onFocusChange: (within) => setState(() => _focused = within),
           child: Listener(
-            onPointerDown: widget.onClose == null ? null : _pointerDown,
+            onPointerDown: _pointerDown,
+            onPointerUp: _pointerGone,
+            onPointerCancel: _pointerGone,
             child: TabFace(
               selected: widget.selected,
               line: widget.line,
               page: widget.page,
-              onTap: widget.onTap,
+              onTap: _click,
               child: Row(
                 children: [
                   const SizedBox(width: Space.m),
@@ -824,7 +870,10 @@ class _TabState extends State<_Tab> {
                     ),
                   ),
                   if (close != null) ...[
-                    _closeButton(close, dot: dot),
+                    Listener(
+                      onPointerDown: (_) => _onClose = true,
+                      child: _closeButton(close, dot: dot),
+                    ),
                     const SizedBox(width: Space.xs),
                   ] else if (dot)
                     const SizedBox(

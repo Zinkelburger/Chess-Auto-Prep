@@ -40,14 +40,16 @@ repertoire), `lib/app/study_requests.dart` (`Add game to study`), `lib/app/layou
 Top to bottom, left to right:
 
 - **Top bar** — Back / Forward (Alt+← / Alt+→; disabled when empty, the tooltip
-  names the destination), the mode menu, then the menus of what can be done
+  names the destination), the mode menu, headed by a search box that has the
+  keys as it opens (typing leaves the modes it names, Enter goes to the one
+  lit), then the menus of what can be done
   now: `File`, `Board`, in most modes one named for the mode's work
   (`Repertoire`, `Study`, `Game`, `Puzzle`, `Player`) and `View`, eight rows at
   most each. A menu with nothing in it here is not there, and what cannot be
   done for long is left out rather than shown off; so are the commands that
   have their control on screen (`Read | Edit`, the engine's switch, undo and
   redo on the strip, a pane's tabs). While one menu is open, resting on another
-  or ← and → turns to it. The window's status sentence in the middle; while a
+  or ← and → turns to it. Each menu is an outlined button with a `▾`. The window's status sentence in the middle; while a
   heavy engine job runs, its name with `· running` (`Expectimax search ·
   running`), which goes back to the mode and tab it runs in; the settings gear
   alone at the right end.
@@ -55,11 +57,14 @@ Top to bottom, left to right:
   for each open file and analysis board, and one for each page visited
   (`Bughouse`, `Databases`, `Engine tournament`, `Players`). A tab that was
   seen goes only when it is closed or its document is deleted. Click a tab to
-  go to it: a document comes up in its mode, a page as it was left. Close it
+  go to it: a document comes up in its mode, a page as it was left. It is lit
+  as the button goes down, before its file is read (`PaneTabs.lit`). Close it
   with its button, the middle mouse button or Ctrl+W; drag it to the place of
-  another. Ctrl+Tab and Ctrl+Shift+Tab go to the next and previous tab, round
-  the ends of the row and past one whose file cannot be read, while typing too
-  (`DocumentTabs`, `lib/app/document_tabs.dart`).
+  another. The keys are a browser's, while typing too: Ctrl+T a new tab,
+  Ctrl+Shift+T the one closed last, Ctrl+1 to Ctrl+8 that tab and Ctrl+9 the
+  last, Ctrl+Tab and Ctrl+Shift+Tab (or Ctrl+PgDn and Ctrl+PgUp) the next and
+  the previous, round the ends of the row and past one whose file cannot be
+  read (`DocumentTabs`, `lib/app/document_tabs.dart`).
   - `+` opens a new analysis board as the last tab, every time. It belongs to
     the mode on screen; from a page or on Train it opens in Repertoires on
     Read. Like a browser's new tab, a board nothing was done on gives its tab
@@ -82,7 +87,10 @@ Top to bottom, left to right:
     on it and stops none of its work: the mode menu, or Back, brings it back.
     A tab closed is closed whatever is asked for before the next one is read,
     and also while its own document is still on its way (`_TabClosing`,
-    `lib/app/tab_closing.dart`).
+    `lib/app/tab_closing.dart`). The last 25 closed since the app started can
+    be brought back, each where it stood in the row and at its game and move,
+    an analysis board with what was on it; edits held when it closed are
+    offered as for any file.
   - Going to a mode brings back its own latest tab, at its game, move and held
     edits. A mode with none gets an empty analysis board: the same one goes
     along from mode to mode while nothing is done on it, so walking through
@@ -554,10 +562,10 @@ where there is no `Read | Edit`, then a sitting), F flip, Tab move box, Ctrl+Z u
 Ctrl+Shift+Z or Ctrl+Y redo, Ctrl+S save, Ctrl+Enter finish a comment,
 Shift+F10 or the Menu key for a move's or tab's menu. Window: Ctrl+,
 settings, Ctrl+O open, Ctrl+V paste (PGN or FEN), Ctrl+N Analysis tab,
-F11 full screen, Ctrl+Tab / Ctrl+Shift+Tab / Ctrl+W the row of tabs, Alt+← / Alt+→ history, Space play / show solution, ↑/↓ next or
+F11 full screen, Ctrl+T / Ctrl+Shift+T / Ctrl+1–9 / Ctrl+Tab / Ctrl+Shift+Tab / Ctrl+W the row of tabs, Alt+← / Alt+→ history, Space play / show solution, ↑/↓ next or
 previous game or puzzle. Training: Space, ↓, Esc, 1–4. Board-square keyboard
 focus: arrows, Enter/Space, Esc. A text field with focus keeps its keys, but
-for Ctrl+S, Ctrl+O, Ctrl+,, F11, Ctrl+Tab and Ctrl+W; Esc clears a list's search box,
+for Ctrl+S, Ctrl+O, Ctrl+,, F11 and the keys of the row of tabs; Esc clears a list's search box,
 and leaves it once it is empty. An open menu or list of suggestions has every
 key, but for F11 over suggestions: Esc closes it and nothing else, and no key
 reaches the board.

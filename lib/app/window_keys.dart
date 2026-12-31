@@ -66,6 +66,10 @@ final class WindowKeys {
   Map<ShortcutActivator, VoidCallback> screen(BuildContext context) => {
     ...AppKey.fullScreen.bind(fullScreen.toggle),
     ...AppKey.settings.bind(() => unawaited(actions.settings(context))),
+    ...AppKey.newTab.bind(() => unawaited(requests.documents.newBoard())),
+    ...AppKey.reopenTab.bind(() => unawaited(requests.documents.reopen())),
+    for (final (index, key) in AppKey.goToTab.keys.indexed)
+      key: () => unawaited(requests.documents.selectAt(index % 9)),
     ...AppKey.nextTab.bind(() => unawaited(requests.documents.step(1))),
     ...AppKey.previousTab.bind(() => unawaited(requests.documents.step(-1))),
     ...AppKey.closeTab.bind(() => unawaited(requests.documents.closeUp())),

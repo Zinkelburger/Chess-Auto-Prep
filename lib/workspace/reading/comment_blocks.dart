@@ -253,9 +253,7 @@ class _InlineMove extends StatelessWidget {
           child: Text(
             move.text,
             style: (aside ? sideLineText : readingProseText).copyWith(
-              color: onTap != null
-                  ? scheme.primary
-                  : aside
+              color: aside && onTap == null
                   ? scheme.onSurfaceVariant
                   : scheme.onSurface,
             ),

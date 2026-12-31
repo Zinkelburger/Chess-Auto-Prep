@@ -153,6 +153,28 @@ void main() {
       expect(tabs.selected, 'replies');
     });
 
+    testWidgets('a tab comes up as the button goes down, once a click, and '
+        'its close button brings nothing up', (tester) async {
+      final tabs = await pumpStrip(tester, open: ['replies', 'explorer']);
+      var told = 0;
+      tabs.addListener(() => told++);
+      final press = await tester.startGesture(
+        tester.getCenter(find.text('Explorer')),
+      );
+      expect(tabs.selected, 'explorer');
+      await press.up();
+      await tester.pumpAndSettle();
+      expect(told, 1);
+      final close = await tester.startGesture(
+        tester.getCenter(find.byTooltip('Close Replies')),
+      );
+      expect(tabs.selected, 'explorer');
+      await close.cancel();
+      await tester.pumpAndSettle();
+      expect(tabs.isOpen('replies'), isTrue);
+      expect(told, 1);
+    });
+
     testWidgets('a middle click closes a tab', (tester) async {
       final tabs = await pumpStrip(tester, open: ['replies']);
       final gesture = await tester.createGesture(
@@ -202,6 +224,17 @@ void main() {
       await tester.pumpAndSettle();
       expect(tabs.open, ['moves', 'explorer', 'graph', 'replies']);
     });
+  });
+
+  test('the tab on its way is lit before it is up, while it is open', () {
+    final tabs = PaneTabs(all, open: ['replies', 'graph'])..coming = 'graph';
+    expect((tabs.lit, tabs.selected), ('graph', 'moves'));
+    tabs.close('graph');
+    expect(tabs.lit, 'moves');
+    tabs
+      ..show('replies')
+      ..coming = null;
+    expect(tabs.lit, 'replies');
   });
 
   test('a tab is the same tab whatever it is called', () {
@@ -292,7 +325,7 @@ void main() {
       expect(at(2).left, at(1).right);
       expect(at(3).left, at(2).right);
       expect(
-        tester.getRect(find.byTooltip('New analysis board')).left,
+        tester.getRect(find.byTooltip('New analysis board (Ctrl+T)')).left,
         closeTo(at(3).right, Space.s),
       );
       expect(left, findsNothing);
@@ -499,7 +532,7 @@ void main() {
         PaneTabs(all, open: ['replies', 'explorer', 'graph']),
         onAdd: () => added++,
       );
-      await tester.tap(find.byTooltip('New analysis board'));
+      await tester.tap(find.byTooltip('New analysis board (Ctrl+T)'));
       expect(added, 1);
       await strip(tester, PaneTabs(all, open: ['replies']));
       await tester.tap(find.byTooltip('Open tab'));

@@ -150,6 +150,69 @@ void main() {
     );
   });
 
+  group('the mode menu’s search', () {
+    List<String> listed(WidgetTester tester) => [
+      for (final row in tester.widgetList<MenuItemButton>(
+        find.byType(MenuItemButton),
+      ))
+        (row.child! as Text).data!,
+    ];
+    Future<void> type(WidgetTester tester, String words) async {
+      tester.testTextInput.enterText(words);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('lists what is typed at once, in the menu itself, and Enter '
+        'goes to the one lit', (tester) async {
+      await bar(tester);
+      await tester.tap(find.text(Mode.pgnViewer.label));
+      await tester.pumpAndSettle();
+      expect(listed(tester), hasLength(Mode.values.length));
+      await type(tester, 'st');
+      expect(find.text('Preparation'), findsNothing);
+      expect(listed(tester), ['Study']);
+      await type(tester, 'p');
+      expect(listed(tester), ['Players', 'PGN Viewer', 'Repertoires']);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(did, ['pgnViewer']);
+      expect(find.byType(MenuItemButton), findsNothing);
+    });
+
+    testWidgets('starts empty each time, does nothing on Enter with nothing '
+        'typed, says when nothing matches, and Esc closes it', (tester) async {
+      await bar(tester);
+      await tester.tap(find.text(Mode.pgnViewer.label));
+      await tester.pumpAndSettle();
+      await type(tester, 'xyz');
+      expect(find.text('No mode by that name'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byType(TextField), findsNothing);
+      await tester.tap(find.text(Mode.pgnViewer.label));
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(listed(tester), hasLength(Mode.values.length));
+      expect(did, isEmpty);
+    });
+  });
+
+  testWidgets('every menu button says it opens, with a ▾ in a box', (
+    tester,
+  ) async {
+    await bar(tester);
+    expect(
+      find.byIcon(AppIcons.showMore),
+      findsNWidgets(1 + menus.length),
+      reason: 'the modes and each menu',
+    );
+  });
+
   group('the menus', () {
     Finder button(TopMenu menu) => find.byKey(ValueKey(menu));
     Future<void> open(WidgetTester tester, TopMenu menu) async {

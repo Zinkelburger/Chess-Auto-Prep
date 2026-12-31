@@ -20,14 +20,12 @@ void main() {
     await tester.tap(find.text('Repertoires').first);
     await tester.pumpAndSettle();
     expect(find.text('Preparation'), findsOneWidget);
-    await tester.tap(find.text('Find a mode'));
+    // The box has the keys as the menu opens, and no dialog comes up.
+    expect(tester.testTextInput.isVisible, isTrue);
+    tester.testTextInput.enterText('data');
     await tester.pumpAndSettle();
-    final field = find.descendant(
-      of: find.byType(AlertDialog),
-      matching: find.byType(TextField),
-    );
-    await tester.enterText(field, 'Databases');
-    await tester.testTextInput.receiveAction(TextInputAction.done);
+    expect(find.byType(AlertDialog), findsNothing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
     expect(w.requests.mode, Mode.databases);
     await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);

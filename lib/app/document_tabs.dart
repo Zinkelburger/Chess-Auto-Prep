@@ -117,6 +117,13 @@ final class DocumentTabs {
   /// Tabs in the order they were last up, the latest last.
   final _recent = <Object>[];
 
+  /// The tabs the user closed, the latest last: each page's mode or its
+  /// document, and where in the row it stood.
+  final _closed = <({Object tab, int at})>[];
+
+  /// How many of them can be had back.
+  static const _closedKept = 25;
+
   /// Whether the user has been on a page since the document on the board was
   /// on screen, so what is opened from there does not take its tab.
   bool _left = false;
@@ -246,6 +253,7 @@ final class DocumentTabs {
   void _sync({bool settled = false}) {
     final shown = _pages[_shown];
     if (shown == null) return;
+    if (!bringingBack) tabs.coming = null;
     if (!shown.hidden) _open(shown.id, shown.title);
     final up = requests.onPage
         ? requests.mode
@@ -428,6 +436,7 @@ final class DocumentTabs {
         }
 
         requests.placesMoved(now);
+        _closedGoAlong(now);
         for (final page in [..._pages.values]) {
           final from = page.movedTo ?? page.source;
           final to = from == null ? null : now(from);
@@ -462,6 +471,7 @@ final class DocumentTabs {
     for (final rename in change.renamed) {
       final (from, to) = (part(rename.from), part(rename.to));
       requests.placesMoved((ref) => ref == from ? to : null);
+      _closedGoAlong((ref) => ref == from ? to : null);
       final page = from == _shown ? null : _pages[from];
       if (page != null) _rename(page, to);
     }
@@ -785,9 +795,68 @@ final class DocumentTabs {
     if (await _picked(id) case final problem?) await _staysUp(problem);
   }
 
+  /// The tab at [place] in the row, counted from 0; from the ninth on its
+  /// last. Nothing where there is none.
+  Future<void> selectAt(int place) async {
+    final open = tabs.open;
+    if (place >= 8) return select(open.last);
+    if (place < open.length) await select(open[place]);
+  }
+
+  /// [tab], a page's mode or a document's, is closed and was [at] in the row.
+  /// An empty board is nothing to have back. Unsaved changes are in their
+  /// checkpoint by now, which offers them when the file is read again.
+  void _keepClosed(Object tab, int at) {
+    if (tab is _DocumentPage) {
+      if (tab.isBlank) return;
+      tab
+        ..draft = null
+        ..undo = null;
+    }
+    _closed.add((tab: tab, at: at));
+    if (_closed.length > _closedKept) _closed.removeAt(0);
+  }
+
+  void _closedGoAlong(ChapterRef? Function(ChapterRef) now) {
+    for (final closed in _closed) {
+      if (closed.tab case final _DocumentPage page) {
+        if (page.source case final source?) {
+          if (now(source) case final to?) page.goesBy(to);
+        }
+      }
+    }
+  }
+
+  /// Brings back the tab closed last that is not open again already, where it
+  /// stood in the row and with its document where it was left. One whose file
+  /// is gone since says so.
+  Future<void> reopen() async {
+    while (!_disposed && _closed.isNotEmpty) {
+      final (:tab, :at) = _closed.removeLast();
+      if (tab is! _DocumentPage) {
+        if (tabs.isOpen(tab)) continue;
+        requests.showPage(tab as Mode);
+        return tabs.place(tab, at);
+      }
+      final id = tab.id;
+      if (_pages.containsKey(id)) continue;
+      final person = tab.opened;
+      if (person != null &&
+          requests.openedName?.call(tab.mode, person) == null) {
+        _besideNobody(tab);
+      }
+      _pages[id] = tab;
+      _recent.insert(0, id);
+      _open(id, tab.title);
+      tabs.place(id, at);
+      return select(id);
+    }
+  }
+
   /// Goes to the tab [id]; answers why its document did not come up, if it
   /// should have.
   Future<String?> _picked(Object id) async {
+    tabs.coming = null;
     final page = _pages[id];
     if (page == null) {
       requests.showPage(id as Mode);
@@ -871,6 +940,7 @@ final class DocumentTabs {
     // The user going to another mode meanwhile keeps them there.
     final choice = requests.modeChoice;
     final bringing = _selecting = _BringingBack(page);
+    tabs.coming = id;
     // Whether the tab's document came up, so it may take its mode.
     var done = true;
     try {
@@ -910,7 +980,10 @@ final class DocumentTabs {
         if (_disposed || result is! RequestDone) return result;
       }
     } finally {
-      if (_selecting == bringing) _selecting = null;
+      if (_selecting == bringing) {
+        _selecting = null;
+        if (!_disposed) tabs.coming = null;
+      }
       bringing.over.complete();
     }
     if (done && choice.current) _comeTo(mode, opened, from);

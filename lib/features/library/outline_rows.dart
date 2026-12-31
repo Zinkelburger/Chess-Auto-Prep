@@ -8,7 +8,7 @@ import '../../ui/theme.dart';
 import '../../workspace/document/document_session.dart';
 import 'chapter_outline.dart';
 
-/// One chapter of the outline. The one on the board is bold and accented,
+/// One chapter of the outline. The one on the board is bold,
 /// because it is where every other panel is pointing.
 ///
 /// A chapter that starts after some moves prints them under its name, so a
@@ -94,9 +94,7 @@ class ChapterRow extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontWeight: chapter.open ? FontWeight.w600 : null,
-                color: chapter.open
-                    ? theme.colorScheme.primary
-                    : draft
+                color: draft && !chapter.open
                     ? theme.colorScheme.onSurfaceVariant
                     : null,
               ),

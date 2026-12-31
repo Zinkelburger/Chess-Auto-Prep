@@ -53,7 +53,7 @@ column has two pages at every window width, `Repertoires` (the list) and
   it has is on hover. A right click has `Train this repertoire`, `Rename`,
   `New chapter`, `Delete`. Rows are sorted by name. Expanding shows the
   chapter rows; the open chapter is highlighted, and while its repertoire is
-  folded that row's name is accented.
+  folded that row's name is bold.
 - **Chapter row** (in the list) — name, `2 due` when lines are; `Rename`, `Move
   to` (another repertoire, picked from a searchable list), `Version history`,
   `Delete` on a right click. Row actions are disabled while another catalog
@@ -69,7 +69,7 @@ column has two pages at every window width, `Repertoires` (the list) and
 - **Outline header** — `Find a chapter or line`, a filter toggle (`Show only
   lines through the board position`) and a `+` (`New chapter`), shown once
   the repertoire has a chapter.
-- **Outline chapter row** — name (bold and accented when open; muted for a
+- **Outline chapter row** — name (bold when open; muted for a
   draft), `Proposed` for a draft or `3 due` when lines are, and how many lines
   it has on hover. Its menu is the one it has in the list.
   The chapter's root moves are under the name when it does not start at the

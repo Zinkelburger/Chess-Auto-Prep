@@ -90,7 +90,8 @@ void main() {
     expect(await read(files, threeGameFile), same(first));
   });
 
-  test('the budget is eight megabytes of text', () {
-    expect(ParsedFiles().budget, 8 * 1024 * 1024);
+  test('two files of the largest size whose every game is read are kept side '
+      'by side', () {
+    expect(ParsedFiles().budget, 2 * readEveryGameUpTo);
   });
 }

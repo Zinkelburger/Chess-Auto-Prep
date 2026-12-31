@@ -52,6 +52,13 @@ const dialogSideListWidth = 220.0;
 /// Room for action labels with shortcuts in a separate right-hand gutter.
 const actionMenuWidth = 260.0;
 
+/// The top bar without the room around it: as tall as a button on it with the
+/// room to press it.
+const topBarHeight = 48.0;
+
+/// A button of the top bar that opens a menu.
+const menuButtonHeight = 30.0;
+
 /// A menu row, in the top bar's menus and the right-click menus alike.
 const menuRowHeight = 32.0;
 
@@ -476,8 +483,8 @@ const _outline = Color(0xFF414953);
 const _text = Color(0xFFE8EAED);
 const _muted = Color(0xFFAAB1BB);
 
-/// A clear, light blue: what can be clicked is seen at once, and stays
-/// under the words in weight.
+/// A clear, light blue for what has the focus, is on, or is picked. Never
+/// for words: those are ink, or muted.
 const _accent = Color(0xFF93BDEB);
 
 /// The same blue under light words, for the one primary action (4.7:1 for
@@ -579,10 +586,14 @@ ThemeData darkTheme() {
 /// choice and number controls and a dialog's text fields alike. A field of
 /// several lines has its name on the first, where the words will go, not in
 /// the middle of the box.
-const _field = InputDecorationTheme(
+final _field = InputDecorationTheme(
   isDense: true,
-  border: OutlineInputBorder(),
+  border: const OutlineInputBorder(),
   alignLabelWithHint: true,
+  floatingLabelStyle: WidgetStateTextStyle.resolveWith(
+    (states) =>
+        TextStyle(color: states.contains(WidgetState.error) ? null : _muted),
+  ),
 );
 
 /// A slider sits in a row as tall as an engine line: a thin grey track,
@@ -637,12 +648,41 @@ final _outlined = ButtonStyle(
   ),
 );
 
-/// Text buttons stay in the accent, at the medium weight.
+/// Text buttons: words in ink on a faint fill, which says they can be clicked
+/// without a line around them or words in a colour.
 final _textButton = ButtonStyle(
   textStyle: const WidgetStatePropertyAll(_buttonLabel),
-  foregroundColor: WidgetStateProperty.resolveWith(
-    (states) => states.contains(WidgetState.disabled) ? _disabledText : null,
-  ),
+  foregroundColor: _whenOn(_text, _disabledText),
+  iconColor: _whenOn(_muted, _disabledText),
+  backgroundColor: _whenOn(_quietFill, Colors.transparent),
+  overlayColor: WidgetStatePropertyAll(_text.withValues(alpha: 0.1)),
+  shape: const WidgetStatePropertyAll(_InsetStadium()),
+);
+
+/// A stadium drawn a little inside its button, so that text buttons side by
+/// side, whose words are kept apart by their padding, are seen apart too.
+class _InsetStadium extends StadiumBorder {
+  const _InsetStadium({super.side});
+
+  static const _inset = 2.0;
+
+  @override
+  Path getOuterPath(Rect rect, {TextDirection? textDirection}) =>
+      super.getOuterPath(rect.deflate(_inset), textDirection: textDirection);
+
+  @override
+  StadiumBorder copyWith({BorderSide? side}) =>
+      _InsetStadium(side: side ?? this.side);
+}
+
+/// The fill of a text button, over the window and a dialog alike.
+final _quietFill = _text.withValues(alpha: 0.07);
+
+/// Words in a table or a text that go somewhere when clicked: a line under
+/// them, in the ink they stand in.
+const linkText = TextStyle(
+  decoration: TextDecoration.underline,
+  decorationColor: _muted,
 );
 
 /// The type scale, sized from the styles the theme built rather than from
