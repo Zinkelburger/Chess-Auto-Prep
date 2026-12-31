@@ -10,6 +10,7 @@ import '../chess/fen.dart';
 import '../chess/pgn/game_text.dart';
 import '../chess/players/player.dart' show fideIdOf;
 import '../diagnostics/log.dart';
+import 'master_reads.dart';
 
 /// The master games on this machine, read as an opening book:
 /// `<support>/master_games.db`, which `master_games_import.dart` writes.
@@ -193,7 +194,7 @@ final class _SqliteMasterReader implements MasterBook {
       final row = _gameRow(db, number);
       return row == null
           ? null
-          : masterGamePgn(row, MasterMovetext(db).of(row));
+          : masterGamePgn(row, MasterMovetext(MasterReads(db)).of(row));
     } on Object catch (error) {
       log.w('read game $id from the master book', error);
       return null;
@@ -203,9 +204,7 @@ final class _SqliteMasterReader implements MasterBook {
   Database _open() {
     final open = _db;
     if (open != null) return open;
-    final db = sqlite3.open(path, mode: OpenMode.readOnly);
-    db.execute('PRAGMA busy_timeout = 2000');
-    return _db = db;
+    return _db = openMasterReads(path);
   }
 
   void close() {
@@ -315,7 +314,7 @@ String masterGamePgn(Row game, String movetext, {bool collected = false}) {
 final class MasterMovetext {
   MasterMovetext(this._db);
 
-  final Database _db;
+  final MasterReads _db;
   late final _zlib = ZLibDecoder(dictionary: _dictionary());
 
   /// The main line of [game]; throws [FormatException] when it is damaged.

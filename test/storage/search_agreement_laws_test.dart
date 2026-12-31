@@ -18,6 +18,7 @@ import 'package:chess_auto_prep/storage/master_book.dart';
 import 'package:chess_auto_prep/storage/master_corpus.dart';
 import 'package:chess_auto_prep/storage/master_games_import.dart';
 import 'package:chess_auto_prep/storage/master_players.dart';
+import 'package:chess_auto_prep/storage/master_reads.dart';
 import 'package:chess_auto_prep/storage/master_search.dart';
 import 'package:dartchess/dartchess.dart' hide File;
 import 'package:flutter_test/flutter_test.dart';
@@ -445,7 +446,7 @@ void main() {
       final db = sqlite3.open(path);
       try {
         for (final filter in filters) {
-          final query = GameQuery(db, filter);
+          final query = GameQuery(MasterReads(db), filter);
           final stored = <int>{};
           query.walk((sql: '1', args: const []), stored.add);
           if (query.condition case (:final sql, :final args)?) {

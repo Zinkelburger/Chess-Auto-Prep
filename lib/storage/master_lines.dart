@@ -13,12 +13,11 @@ library;
 import 'dart:math';
 import 'dart:typed_data';
 
-import 'package:sqlite3/sqlite3.dart';
-
 import '../chess/explorer_answer.dart';
 import '../chess/fen.dart';
 import '../chess/packed_line.dart';
 import 'master_index.dart';
+import 'master_reads.dart';
 
 const _ends = ['1-0', '1/2-1/2', '0-1'];
 
@@ -173,7 +172,12 @@ ExplorerAnswer joinedAnswers(Iterable<ExplorerAnswer> parts) {
 /// The games that reach [fen] ([Fen.position], see [PositionFinder]) in the
 /// [part]th of [of] stretches of the table, so that many isolates can share
 /// the work.
-PositionGames gamesReaching(Database db, Fen fen, {int part = 0, int of = 1}) {
+PositionGames gamesReaching(
+  MasterReads db,
+  Fen fen, {
+  int part = 0,
+  int of = 1,
+}) {
   final finder = PositionFinder.of(fen);
   if (finder == null || !IndexTable.lines.isIn(db)) return PositionGames.none;
   final firsts = [
@@ -184,11 +188,11 @@ PositionGames gamesReaching(Database db, Fen fen, {int part = 0, int of = 1}) {
     if (notLeftOut(db) != '1')
       for (final row in db.select('SELECT id FROM left_out')) row['id'] as int,
   });
-  final read = db.prepare('SELECT data FROM lines WHERE first = ?');
-  try {
+  db.using('SELECT data FROM lines WHERE first = ?', (read) {
     final from = firsts.length * part ~/ of;
     final to = firsts.length * (part + 1) ~/ of;
     for (final first in firsts.sublist(from, to)) {
+      db.goOn();
       _search(
         read.select([first]).first['data'] as Uint8List,
         first,
@@ -196,9 +200,7 @@ PositionGames gamesReaching(Database db, Fen fen, {int part = 0, int of = 1}) {
         found,
       );
     }
-  } finally {
-    read.close();
-  }
+  });
   return found.taken;
 }
 

@@ -10,11 +10,10 @@ library;
 
 import 'dart:typed_data';
 
-import 'package:sqlite3/sqlite3.dart';
-
 import '../chess/game_filter.dart';
 import '../chess/game_shape.dart';
 import 'master_index.dart';
+import 'master_reads.dart';
 
 /// One row's blob: [games] in id order, the first no earlier than [first].
 Uint8List encodeShapes(int first, List<IndexedGame> games) {
@@ -34,7 +33,7 @@ Uint8List encodeShapes(int first, List<IndexedGame> games) {
 /// Which games pass each of [rules], all of them shape rules: one bit per
 /// game id, `hits[rule][id >> 3] & (1 << (id & 7))`. A game without a shape
 /// passes none, an `excludes` rule included.
-List<Uint8List> shapeHits(Database db, List<HeaderRule> rules) {
+List<Uint8List> shapeHits(MasterReads db, List<HeaderRule> rules) {
   final top =
       db.select('SELECT coalesce(max(id), 0) AS n FROM games').first['n']
           as int;
@@ -42,19 +41,17 @@ List<Uint8List> shapeHits(Database db, List<HeaderRule> rules) {
   if (!IndexTable.shapes.isIn(db)) return hits;
   final tests = [for (final rule in rules) rule.shapeTest];
   final negated = [for (final rule in rules) rule.rule == FilterRule.excludes];
-  final rows = db.prepare('SELECT first, data FROM shapes');
-  try {
+  db.using('SELECT first, data FROM shapes', (rows) {
     final cursor = rows.selectCursor();
     while (cursor.moveNext()) {
+      db.goOn();
       _RowReader(
         cursor.current['data'] as Uint8List,
         cursor.current['first'] as int,
         top,
       ).mark(tests, negated, hits);
     }
-  } finally {
-    rows.close();
-  }
+  });
   return hits;
 }
 

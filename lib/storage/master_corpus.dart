@@ -17,6 +17,7 @@ import 'master_index.dart' as index show indexGames;
 import 'master_index.dart' show IndexTable, gamesLeftOut, notLeftOut;
 import 'master_lines.dart';
 import 'master_players.dart';
+import 'master_reads.dart';
 import 'master_search.dart';
 
 /// Which master games a page lists: the games [rules] keep, the same rules
@@ -178,7 +179,7 @@ final class SqliteMasterCorpus implements MasterCorpus {
   Future<CorpusResult<CorpusSize>> size(String path) =>
       _read('measure master games', _unread, () {
         if (!File(path).existsSync()) return emptyCorpus;
-        final db = _open(path);
+        final db = openMasterReads(path);
         try {
           final count = db.select('SELECT count(*) AS n FROM games').first;
           var bytes = 0;
@@ -215,11 +216,11 @@ final class SqliteMasterCorpus implements MasterCorpus {
               ? db.select('SELECT count(*) AS n FROM imports').first['n'] as int
               : 0;
           final all = count['n'] as int;
-          final games = all - gamesLeftOut(db);
+          final games = all - gamesLeftOut(MasterReads(db));
           return (
             games: games,
-            unindexed: all - IndexTable.shapes.gamesIn(db),
-            unplaced: all - IndexTable.lines.gamesIn(db),
+            unindexed: all - IndexTable.shapes.gamesIn(MasterReads(db)),
+            unplaced: all - IndexTable.lines.gamesIn(MasterReads(db)),
             bytes: bytes,
             firstDate: date('ASC'),
             lastDate: date('DESC'),
@@ -241,11 +242,12 @@ final class SqliteMasterCorpus implements MasterCorpus {
     final parts = positionReaders();
     final read = await Future.wait([
       for (var part = 0; part < parts; part++)
-        _read(
+        _find(
           'look for a position in the master games',
-          _unread,
-          _reachingPart(path, position, part, parts),
-          cancel: cancel,
+          path,
+          (games: PositionGames.none, answer: ExplorerAnswer.empty),
+          _reachingPart(position, part, parts),
+          cancel,
         ),
     ]);
     final found = <CorpusPosition>[];
@@ -272,11 +274,12 @@ final class SqliteMasterCorpus implements MasterCorpus {
   }) async {
     final known = _hitsFor(path);
     final condition = among == null ? null : _Among.of(among);
-    final result = await _read(
+    final result = await _find(
       'browse master games',
-      _unread,
-      () => _search(path, filter, condition, known),
-      cancel: cancel,
+      path,
+      ((games: <CorpusGame>[], more: false), null),
+      (db) => _search(db, filter, condition, known),
+      cancel,
     );
     switch (result) {
       case CorpusRead(:final value):
@@ -295,11 +298,12 @@ final class SqliteMasterCorpus implements MasterCorpus {
     Future<void>? cancel,
   }) {
     final known = _hitsFor(path);
-    return _read(
+    return _find(
       'count master games',
-      _unread,
-      () => _count(path, filter, among, known),
-      cancel: cancel,
+      path,
+      (games: 0, answer: null),
+      (db) => _count(db, filter, among, known),
+      cancel,
     );
   }
 
@@ -357,25 +361,38 @@ final class SqliteMasterCorpus implements MasterCorpus {
 }
 
 /// [work] off the UI isolate; a failure is logged and answered as the
-/// sentence [describe] writes for it. When [cancel] completes first the
-/// isolate is killed, so a search nobody waits for stops, in a regular
-/// expression that would never end too; what SQLite had open is closed as
-/// the isolate goes. Killing is safe because SQLite never calls into Dart
-/// here: a statement under way runs to its next row, and Dart stops there.
+/// sentence [describe] writes for it.
 Future<CorpusResult<T>> _read<T>(
   String action,
   String Function(Object error) describe,
-  FutureOr<T> Function() work, {
-  Future<void>? cancel,
-}) async {
+  FutureOr<T> Function() work,
+) async {
   try {
-    if (cancel == null) return CorpusRead(await Isolate.run(work));
-    final value = await _killable(work, cancel);
+    return CorpusRead(await Isolate.run(work));
+  } on Object catch (error) {
+    log.w(action, error);
+    return CorpusFailure(describe(error));
+  }
+}
+
+/// The same for a search of the database at [path], which answers [none]
+/// where there is no file, and stops when [cancel] completes first
+/// ([readStoppable]).
+Future<CorpusResult<T>> _find<T>(
+  String action,
+  String path,
+  T none,
+  T Function(MasterReads db) work,
+  Future<void>? cancel,
+) async {
+  try {
+    if (!await File(path).exists()) return CorpusRead(none);
+    final value = await readStoppable(path, work, cancel);
     if (value == null) return const CorpusFailure('');
     return CorpusRead(value.$1);
   } on Object catch (error) {
     log.w(action, error);
-    return CorpusFailure(describe(error));
+    return CorpusFailure(_unread(error));
   }
 }
 
@@ -387,79 +404,16 @@ Future<CorpusResult<T>> _read<T>(
 ShapeHits? _hitsFor(String path) =>
     _lastHits?.path == path ? _lastHits?.hits : null;
 
-/// What the spawned isolate runs. The work comes as its message: whatever a
-/// closure given to [Isolate.spawn] as the entry point holds is never freed,
-/// and a search holds megabytes of games.
-Future<void> _answer((SendPort, FutureOr<Object?> Function()) job) async {
-  final (answer, work) = job;
-  Isolate.exit(answer, (await work(),));
-}
-
-/// [work]'s answer from another isolate, or null when [cancel] came first.
-Future<(T,)?> _killable<T>(FutureOr<T> Function() work, Future<void> cancel) {
-  final done = Completer<(T,)?>();
-  final port = RawReceivePort();
-  Isolate? isolate;
-  var cancelled = false;
-  port.handler = (Object? message) {
-    port.close();
-    if (done.isCompleted) return;
-    switch (message) {
-      case (final T value,):
-        done.complete((value,));
-      case [final Object error, final Object? stack]:
-        done.completeError(
-          RemoteError('$error', '$stack'),
-          StackTrace.fromString('$stack'),
-        );
-      default:
-        // The isolate exited without an answer: it was killed.
-        done.complete(null);
-    }
-  };
-  unawaited(
-    Isolate.spawn(
-      _answer,
-      (port.sendPort, work),
-      onError: port.sendPort,
-      onExit: port.sendPort,
-      debugName: 'master games',
-    ).then(
-      (spawned) {
-        isolate = spawned;
-        if (cancelled) spawned.kill(priority: Isolate.immediate);
-      },
-      onError: (Object error, StackTrace stack) {
-        port.close();
-        if (!done.isCompleted) done.completeError(error, stack);
-      },
-    ),
-  );
-  unawaited(
-    cancel.then((_) {
-      cancelled = true;
-      isolate?.kill(priority: Isolate.immediate);
-    }),
-  );
-  return done.future;
-}
-
 String _unread(Object error) =>
     failedBecause('Could not read the master games database.', error);
 
 /// A game with a real year, not `????.??.??`.
 const _dated = "date >= '1' AND date < '3'";
 
-Database _open(String path) {
-  final db = sqlite3.open(path, mode: OpenMode.readOnly);
-  db.execute('PRAGMA busy_timeout = 2000');
-  return db;
-}
-
 /// [work] on the database at [path], or an empty list where there is none.
 List<T> _onDatabase<T>(String path, List<T> Function(Database) work) {
   if (!File(path).existsSync()) return [];
-  final db = _open(path);
+  final db = openMasterReads(path);
   try {
     return work(db);
   } finally {
@@ -474,22 +428,13 @@ int positionReaders() => (Platform.numberOfProcessors ~/ 2).clamp(1, 8);
 
 /// What the isolate for one [part] runs, made where nothing of the caller's
 /// comes along with it.
-CorpusPosition Function() _reachingPart(
-  String path,
+CorpusPosition Function(MasterReads) _reachingPart(
   Fen position,
   int part,
   int parts,
-) => () {
-  if (!File(path).existsSync()) {
-    return (games: PositionGames.none, answer: ExplorerAnswer.empty);
-  }
-  final db = _open(path);
-  try {
-    final games = gamesReaching(db, position, part: part, of: parts);
-    return (games: games, answer: games.answer());
-  } finally {
-    db.close();
-  }
+) => (db) {
+  final games = gamesReaching(db, position, part: part, of: parts);
+  return (games: games, answer: games.answer());
 };
 
 /// The games a search is held to, as a condition: a list of ids SQLite looks
@@ -531,43 +476,30 @@ GameCondition _all(List<GameCondition> conditions) => (
 );
 
 (CorpusPage, ShapeHits?) _search(
-  String path,
+  MasterReads db,
   CorpusFilter filter,
   _Among? among,
   ShapeHits? known,
 ) {
-  if (!File(path).existsSync()) {
-    return ((games: <CorpusGame>[], more: false), null);
-  }
-  final db = _open(path);
-  try {
-    final query = GameQuery(db, filter.rules, known: known);
-    final from = _all([
-      ?among?.condition,
-      (sql: notLeftOut(db), args: const []),
-    ]);
-    final few = among is _Ids;
-    final rows = switch (query.condition) {
-      final condition? => _pageOf(db, filter, _all([from, condition]), few),
-      // To put the strongest first every game has to be asked anyway.
-      null when filter.strongestFirst || few => switch (_kept(query, from)) {
-        final kept => _pageOf(db, filter, kept.condition, kept is _Ids),
-      },
-      null => _pageWalked(db, filter, query, from),
-    };
-    final moves = MasterMovetext(db);
-    return (
-      (
-        games: [
-          for (final row in rows.take(corpusPageGames)) _game(row, moves),
-        ],
-        more: rows.length > corpusPageGames,
-      ),
-      query.hits,
-    );
-  } finally {
-    db.close();
-  }
+  final query = GameQuery(db, filter.rules, known: known);
+  final from = _all([?among?.condition, (sql: notLeftOut(db), args: const [])]);
+  final few = among is _Ids;
+  final rows = switch (query.condition) {
+    final condition? => _pageOf(db, filter, _all([from, condition]), few),
+    // To put the strongest first every game has to be asked anyway.
+    null when filter.strongestFirst || few => switch (_kept(query, from)) {
+      final kept => _pageOf(db, filter, kept.condition, kept is _Ids),
+    },
+    null => _pageWalked(db, filter, query, from),
+  };
+  final moves = MasterMovetext(db);
+  return (
+    (
+      games: [for (final row in rows.take(corpusPageGames)) _game(row, moves)],
+      more: rows.length > corpusPageGames,
+    ),
+    query.hits,
+  );
 }
 
 /// The games of [from] that pass [query].
@@ -596,7 +528,7 @@ const _undated = "(date < '1' OR date >= '3')";
 /// The page [filter] asks for of the games [kept] keeps, and one more when
 /// there are more. [few] games are read and sorted whole.
 List<Row> _pageOf(
-  Database db,
+  MasterReads db,
   CorpusFilter filter,
   GameCondition kept,
   bool few,
@@ -647,7 +579,7 @@ List<Row> _pageOf(
 /// The same page when Dart has to be asked about each game: the games are
 /// walked in the order they are shown, only as far as the page reaches.
 List<Row> _pageWalked(
-  Database db,
+  MasterReads db,
   CorpusFilter filter,
   GameQuery query,
   GameCondition from,
@@ -678,39 +610,30 @@ List<Row> _pageWalked(
 }
 
 CorpusCount _count(
-  String path,
+  MasterReads db,
   CorpusFilter filter,
   PositionGames? among,
   ShapeHits? known,
 ) {
-  if (!File(path).existsSync()) return (games: 0, answer: null);
-  final db = _open(path);
-  try {
-    final query = GameQuery(db, filter.rules, known: known);
-    final from = among == null
-        ? (sql: notLeftOut(db), args: const <Object?>[])
-        : _Among.of(among).condition;
-    if (query.condition case final condition? when among == null) {
-      final (:sql, :args) = _all([from, condition]);
-      final rows = db.select(
-        'SELECT count(*) AS n FROM games WHERE $sql',
-        args,
-      );
-      return (games: rows.first['n'] as int, answer: null);
-    }
-    final kept = Uint8List(
-      among == null || among.length == 0 ? 0 : (among.ids.last >> 3) + 1,
-    );
-    var games = 0;
-    query.walk(from, (id) {
-      if (among != null) kept[id >> 3] |= 1 << (id & 7);
-      games++;
-      return true;
-    });
-    return (games: games, answer: among?.answer(kept));
-  } finally {
-    db.close();
+  final query = GameQuery(db, filter.rules, known: known);
+  final from = among == null
+      ? (sql: notLeftOut(db), args: const <Object?>[])
+      : _Among.of(among).condition;
+  if (query.condition case final condition? when among == null) {
+    final (:sql, :args) = _all([from, condition]);
+    final rows = db.select('SELECT count(*) AS n FROM games WHERE $sql', args);
+    return (games: rows.first['n'] as int, answer: null);
   }
+  final kept = Uint8List(
+    among == null || among.length == 0 ? 0 : (among.ids.last >> 3) + 1,
+  );
+  var games = 0;
+  query.walk(from, (id) {
+    if (among != null) kept[id >> 3] |= 1 << (id & 7);
+    games++;
+    return true;
+  });
+  return (games: games, answer: among?.answer(kept));
 }
 
 CorpusGame _game(Row row, MasterMovetext movetext) {

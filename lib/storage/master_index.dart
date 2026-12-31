@@ -29,6 +29,7 @@ import '../chess/game_shape.dart';
 import '../chess/packed_line.dart';
 import 'master_games_import.dart';
 import 'master_lines.dart';
+import 'master_reads.dart';
 import 'master_shapes.dart';
 
 /// The games no search, count or player's list shows: those whose moves
@@ -40,15 +41,15 @@ const leftOutTable =
     'CREATE TABLE IF NOT EXISTS left_out (id INTEGER PRIMARY KEY)';
 
 /// The condition that a row of `games` is not one of them.
-String notLeftOut(Database db) =>
+String notLeftOut(MasterReads db) =>
     _hasTable(db, 'left_out') ? 'id NOT IN (SELECT id FROM left_out)' : '1';
 
 /// How many there are.
-int gamesLeftOut(Database db) => _hasTable(db, 'left_out')
+int gamesLeftOut(MasterReads db) => _hasTable(db, 'left_out')
     ? db.select('SELECT count(*) AS n FROM left_out').first['n'] as int
     : 0;
 
-bool _hasTable(Database db, String name) => db.select(
+bool _hasTable(MasterReads db, String name) => db.select(
   "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
   [name],
 ).isNotEmpty;
@@ -65,10 +66,10 @@ enum IndexTable {
 
   /// Whether the file has the table; one written before it existed has not
   /// until something is imported or indexed.
-  bool isIn(Database db) => _hasTable(db, name);
+  bool isIn(MasterReads db) => _hasTable(db, name);
 
   /// How many games it holds.
-  int gamesIn(Database db) => isIn(db)
+  int gamesIn(MasterReads db) => isIn(db)
       ? db.select('SELECT coalesce(sum(games), 0) AS n FROM $name').first['n']
             as int
       : 0;
@@ -277,7 +278,7 @@ const _none = <IndexedGame>[];
 int _unindexed(Database db) {
   final games = db.select('SELECT count(*) AS n FROM games').first['n'] as int;
   final fewest = IndexTable.values
-      .map((table) => table.gamesIn(db))
+      .map((table) => table.gamesIn(MasterReads(db)))
       .reduce(min);
   return games - fewest;
 }

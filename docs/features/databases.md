@@ -191,10 +191,12 @@ rating or date rule it answers at once. `Material`,
 `Imbalance`, `Bishops` and `Castling` read the index below: one pass over a
 few hundred rows, then one bit per game. A newer search stops the one it
 overtakes, even inside a regular expression that would never end; there is no
-time limit, since a long count can be wanted. SQLite is never given a function
-of the app's to call: a search is stopped by killing its isolate, and one
-killed while SQLite is calling into it aborts the app. The rules only Dart can
-answer are asked of the rows as they come (`GameQuery.walk`). The first page shows as soon as it is found and the count follows.
+time limit, since a long count can be wanted. The search stops at its next row,
+and is killed only when it has not after half a second (`readStoppable`).
+SQLite is never given a function of the app's to call: a search killed while
+SQLite is calling into it aborts the app. The rules only Dart can answer are
+asked of the rows as they come (`GameQuery.walk`). The first page shows as soon
+as it is found and the count follows.
 
 **Index games** — games imported before the index existed have none, and a
 position, material or castling search skips them. `Index games` reads them a

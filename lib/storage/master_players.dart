@@ -12,6 +12,7 @@ import '../chess/players/master_names.dart';
 import '../diagnostics/log.dart';
 import 'master_book.dart' show MasterMovetext, masterGamePgn;
 import 'master_index.dart' show notLeftOut;
+import 'master_reads.dart';
 
 /// A name as the games write it, with the FIDE ID beside it; null when the
 /// games give none. The two together are what tells people apart.
@@ -49,7 +50,7 @@ final class MasterPerson {
 /// whatever name they carry, and games under another ID are not.
 List<MasterPerson> masterPeople(Database db, List<String> names, {int? fide}) {
   final rows = <MasterName, _Tally>{};
-  final kept = notLeftOut(db);
+  final kept = notLeftOut(MasterReads(db));
   void read(String where, Object value) {
     for (final row in db.select(_tallySql('$where AND $kept'), [
       value,
@@ -175,7 +176,7 @@ String gamesOfNameSql(String colour) =>
 /// cannot be read is left out and logged.
 List<String> masterGamesOf(Database db, List<MasterName> people) {
   final found = <int, Row>{};
-  final kept = notLeftOut(db);
+  final kept = notLeftOut(MasterReads(db));
   for (final (:name, :fide) in people) {
     for (final colour in const ['white', 'black']) {
       for (final row in db.select('${gamesOfNameSql(colour)} AND $kept', [
@@ -194,7 +195,7 @@ List<String> masterGamesOf(Database db, List<MasterName> people) {
       final byDate = day(b).compareTo(day(a));
       return byDate != 0 ? byDate : (b['id'] as int).compareTo(a['id'] as int);
     });
-  final moves = MasterMovetext(db);
+  final moves = MasterMovetext(MasterReads(db));
   final texts = <String>[];
   for (final game in games) {
     try {

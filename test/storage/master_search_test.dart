@@ -12,6 +12,7 @@ import 'package:chess_auto_prep/storage/master_corpus.dart';
 import 'package:chess_auto_prep/storage/master_games_import.dart';
 import 'package:chess_auto_prep/storage/master_index.dart';
 import 'package:chess_auto_prep/storage/master_lines.dart';
+import 'package:chess_auto_prep/storage/master_reads.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
@@ -402,7 +403,7 @@ void main() {
       next = (row['last'] as int) + 1;
     }
     expect(next, 2 * games.length + 1);
-    expect(IndexTable.shapes.gamesIn(check), 2 * games.length);
+    expect(IndexTable.shapes.gamesIn(MasterReads(check)), 2 * games.length);
   });
 
   test('the shape of a stored game is the shape of its moves', () {

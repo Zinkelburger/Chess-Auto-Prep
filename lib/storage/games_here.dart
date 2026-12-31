@@ -9,6 +9,7 @@ import 'package:sqlite3/sqlite3.dart';
 
 import 'master_book.dart' show MasterMovetext;
 import 'master_index.dart' show sameGame, sameGameColumns;
+import 'master_reads.dart';
 
 /// A game about to be stored, as far as another could be the same one.
 typedef ArrivingGame = ({
@@ -37,7 +38,7 @@ final class GamesHere {
   final PreparedStatement _one;
 
   /// Read once the first game is in, and with it the dictionary.
-  late final _movetext = MasterMovetext(_db);
+  late final _movetext = MasterMovetext(MasterReads(_db));
 
   /// The games of each day read so far, under a number of their players and
   /// length, which two different games of a day rarely share.

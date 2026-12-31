@@ -11,20 +11,20 @@
 /// a move sequence, which reads the stored moves.
 ///
 /// SQLite is given no function of ours to call. A search nobody waits for
-/// is stopped by killing its isolate, and an isolate killed while SQLite is
-/// calling into it takes the whole process down: SQLite carries on to the
-/// next row and calls again, which the VM answers by aborting.
+/// that does not stop by itself is killed (`master_reads.dart`), and an
+/// isolate killed while SQLite is calling into it takes the whole process
+/// down: SQLite carries on to the next row and calls again, which the VM
+/// answers by aborting.
 library;
 
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:sqlite3/sqlite3.dart';
-
 import '../chess/game_filter.dart';
 import '../chess/move_sequence.dart';
 import 'master_index.dart';
+import 'master_reads.dart';
 import 'master_shapes.dart';
 
 /// Which games pass each shape rule of a filter, kept between the pages of
@@ -85,7 +85,7 @@ final class GameQuery {
         .join(filter.any ? ' OR ' : ' AND ');
   }
 
-  final Database _db;
+  final MasterReads _db;
 
   final bool _any;
 
@@ -118,20 +118,20 @@ final class GameQuery {
         for (final header in rule.headersRead) header,
     }.toList();
     final readsMoves = _asked.any((rule) => rule.field == movesField);
-    final statement = _db.prepare(
-      'SELECT id, ${settles ? '($_sqlPart)' : '0'}, '
-      '${readsMoves ? 'movetext' : 'NULL'}'
-      '${[for (final header in columns) ', ${_columns[header]}'].join()} '
-      'FROM games WHERE ${also.sql}${narrows ? ' AND ($_sqlPart)' : ''}'
-      '${order == null ? '' : ' ORDER BY $order'}',
-    );
-    try {
+    final sql =
+        'SELECT id, ${settles ? '($_sqlPart)' : '0'}, '
+        '${readsMoves ? 'movetext' : 'NULL'}'
+        '${[for (final header in columns) ', ${_columns[header]}'].join()} '
+        'FROM games WHERE ${also.sql}${narrows ? ' AND ($_sqlPart)' : ''}'
+        '${order == null ? '' : ' ORDER BY $order'}';
+    _db.using(sql, (statement) {
       final rows = statement.selectCursor([
         if (settles) ..._args,
         ...also.args,
         if (narrows) ..._args,
       ]);
       while (rows.moveNext()) {
+        _db.goOn();
         final row = rows.current;
         String? header(String name) {
           final value = row.columnAt(3 + columns.indexOf(name));
@@ -147,9 +147,7 @@ final class GameQuery {
             (_any ? _asked.any(keeps) : _asked.every(keeps));
         if (kept && !visit(row.columnAt(0) as int)) return;
       }
-    } finally {
-      statement.close();
-    }
+    });
   }
 
   static const _columns = {
