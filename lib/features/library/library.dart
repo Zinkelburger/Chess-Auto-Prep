@@ -253,6 +253,7 @@ final class Library extends ChangeNotifier {
     final (folder, failed) = await _folderOf(into);
     if (failed != null) return failed;
     final ref = DocumentRef(p.join(folder, '$name.pgn'));
+    await _listBelow(into, ChapterRef.at(ref.path));
     final result = await _create(ref, name, side, rootMoves: rootMoves);
     if (result is! LibraryDone) return result;
     return LibraryAdded(ChapterRef.at(ref.path), chapters: 1, lines: 0);
@@ -271,6 +272,7 @@ final class Library extends ChangeNotifier {
     if (failed != null) return failed;
     final ref = DocumentRef(p.join(folder, '$name.pgn'));
     final games = writeChapter(board).substring(board.preamble.length);
+    await _listBelow(into, ChapterRef.at(ref.path));
     final result = await _create(ref, name, board.side, games: games);
     if (result is! LibraryDone) return result;
     return LibraryAdded(
@@ -306,6 +308,8 @@ final class Library extends ChangeNotifier {
       _run('rename ${ref.path}', () async {
         if (_unsaved(ref.path) case final unsaved?) return unsaved;
         if (ref.section case final section?) {
+          final renamed = ChapterRef.at(ref.path, section: name.trim());
+          await _listInPlace(ref, renamed);
           return _edits.editFile(
             ref,
             (file) {
@@ -323,8 +327,64 @@ final class Library extends ChangeNotifier {
           );
         }
         final to = p.join(p.dirname(ref.path), '$name.pgn');
+        await _listInPlace(ref, ChapterRef.at(to));
         return _relocate(ref, DocumentRef(to));
       });
+
+  /// Lists the chapters of [folder] in the order [chapters] stand from now on.
+  Future<LibraryResult> arrangeChapters(
+    RepertoireFolder folder,
+    List<ChapterRef> chapters,
+  ) => _run('order the chapters of ${folder.name}', () async {
+    if (!await _files.arrange(folder.path, chapters)) {
+      return const LibraryFailure('the order could not be written');
+    }
+    await catalog.relist();
+    return const LibraryDone();
+  });
+
+  /// Whether the chapters of [folder] can be put in an order: a repertoire
+  /// that is one file has them in the order the file does.
+  bool ordersChapters(RepertoireFolder folder) =>
+      folder.chapters.length > 1 &&
+      !folder.chapters.any((chapter) => chapter.path == folder.path);
+
+  /// Gives [added], about to be written into [into]'s folder, its place below
+  /// the chapters there. An order that cannot be kept, which is logged, only
+  /// lists it by its name.
+  Future<void> _listBelow(RepertoireFolder into, ChapterRef added) async {
+    final chapters = _listed(into.path)?.chapters ?? into.chapters;
+    // The name is taken, and the chapter that has it keeps its place.
+    if (chapters.contains(added)) return;
+    final folder = p.dirname(added.path);
+    await _files.arrange(folder, [
+      for (final ref in chapters)
+        // A repertoire that was one file has just moved into its folder.
+        if (ref.path == into.path)
+          ref.inFile(p.join(folder, p.basename(ref.path)))
+        else
+          ref,
+      added,
+    ]);
+  }
+
+  /// Gives [to], which [from] is about to be called, the place [from] has.
+  Future<void> _listInPlace(ChapterRef from, ChapterRef to) async {
+    for (final folder in repertoires) {
+      if (!ordersChapters(folder) || !folder.chapters.contains(from)) continue;
+      if (folder.chapters.contains(to)) return;
+      await _files.arrange(folder.path, [
+        for (final ref in folder.chapters) ...[ref, if (ref == from) to],
+      ]);
+    }
+  }
+
+  RepertoireFolder? _listed(String path) {
+    for (final folder in repertoires) {
+      if (folder.path == path) return folder;
+    }
+    return null;
+  }
 
   /// A chapter file moves to the other repertoire. A chapter of a course
   /// file is part of that file and goes where the file goes.
@@ -342,6 +402,7 @@ final class Library extends ChangeNotifier {
         final (folder, failed) = await _folderOf(to);
         if (failed != null) return failed;
         final target = p.join(folder, p.basename(ref.path));
+        await _listBelow(to, ChapterRef.at(target));
         return _relocate(ref, DocumentRef(target));
       });
 
@@ -430,6 +491,7 @@ final class Library extends ChangeNotifier {
     final chapter = picked();
     if (chapter == null) return _sourceChanged;
     final ref = ChapterRef.at(p.join(folder, '$name.pgn'));
+    await _listBelow(into, ref);
     final written = await _write(DocumentRef(ref.path), name, chapter.side);
     if (written is! store.Created) return _createResult(written);
     final now = picked();

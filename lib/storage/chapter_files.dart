@@ -216,6 +216,12 @@ abstract interface class ChapterFiles {
   /// which is what a restore can bring back.
   Future<DeletedListing> deleted();
 
+  /// Lists the chapters of [folder] in the order [chapters] stand from now on;
+  /// one not among them comes last. False, with nothing changed, for a
+  /// repertoire that is one file and has no folder to keep an order in, and
+  /// where it could not be written, which is logged.
+  Future<bool> arrange(String folder, List<ChapterRef> chapters);
+
   /// Takes away a repertoire folder whose chapters have all been deleted, so
   /// deleting a repertoire leaves nothing behind in the user's Documents.
   ///

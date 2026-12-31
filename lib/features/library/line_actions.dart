@@ -39,7 +39,12 @@ final class LineActions {
       initial: line.name,
     );
     if (name == null || name == line.name || !context.mounted) return;
-    // The chapter can have been edited while the dialog was up, and a game
+    this.name(context, line, name);
+  }
+
+  /// Calls [line] [name].
+  void name(BuildContext context, OutlineLine line, String name) {
+    // The chapter can have been edited while the name was typed, and a game
     // index names a place in the file rather than a line: renaming by the
     // index alone could put the name on somebody else's line.
     if (outline.nameOf(line.game) != line.name) {

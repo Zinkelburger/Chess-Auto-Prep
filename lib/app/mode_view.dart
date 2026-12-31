@@ -90,10 +90,8 @@ abstract base class ModeView {
   Widget list();
 
   /// The left column when the outline shares its room, a page each: the
-  /// list, the one button at the end of the pages' tabs, and what stands
-  /// over both pages.
-  ({Widget? action, Widget? over, Widget list}) get pagedList =>
-      (action: null, over: null, list: list());
+  /// list, and what stands over both pages.
+  ({Widget? over, Widget list}) get pagedList => (over: null, list: list());
 
   /// The top bar's menus here, in [TopMenu]'s order: only ones with something
   /// in them. Asked whenever [changes] says so, the engine's lines among it,

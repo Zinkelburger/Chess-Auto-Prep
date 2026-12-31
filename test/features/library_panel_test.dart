@@ -194,19 +194,24 @@ void main() {
     );
   });
 
-  testWidgets('a new repertoire asks for a name only, and opens', (
+  testWidgets('a new repertoire asks for its name and its side, and opens', (
     tester,
   ) async {
     await show(tester, []);
     await tester.tap(find.text('New repertoire'));
     await tester.pumpAndSettle();
-    expect(find.text('Playing side'), findsNothing);
     await tester.enterText(find.byType(TextField).last, 'Benoni');
     await tester.tap(find.text('Create'));
     await tester.pumpAndSettle();
+    expect(find.text('Pick White or Black'), findsOneWidget);
+    expect(fixture.store.documents, isEmpty);
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Black'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pick White or Black'), findsNothing);
+    await tester.tap(find.text('Create'));
+    await tester.pumpAndSettle();
     final text = fixture.textAt('/repertoires/Benoni/Main.pgn');
-    expect(text, startsWith('// Benoni\n'));
-    expect(text, isNot(contains('// Color:')), reason: 'asked on open');
+    expect(text, contains('// Color: Black\n'));
     expect(opened.single.path, '/repertoires/Benoni/Main.pgn');
   });
 

@@ -79,7 +79,7 @@ comes back to the level it was left on, and Back and Forward keep the id.
   keeps the scope, picks and pauses; `TrainingOptions` persists the repertoire,
   review choice and pauses. `TrainingQueues` is what of the scope is due, new,
   paused or next, worked out from both. `DueToday` counts what is due for the
-  list (`TodayButton`, `TodayProblem`), reading only the files with a line due today or tomorrow.
+  list and the Repertoire menu, reading only the files with a line due today or tomorrow.
   The lesson puts its position, verdict, arrows and slide on the board through
   one `BoardClaim` (`Trainer.board`, then `Trainer.recap` once it is over);
   `BoardBadge` in `workspace/board/` is the mark on a square's corner.

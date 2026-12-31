@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'file_names.dart';
 import 'form_dialog.dart';
+import 'problem_line.dart';
 import 'theme.dart';
 
 /// One more control under the name field, for a dialog that asks for a little
@@ -16,7 +17,8 @@ typedef NameDialogExtra =
 /// Asks for a name and answers the trimmed one, or null when the user backed
 /// out. A name the filesystem would refuse never leaves this dialog, unless
 /// [validator] says what this name must be instead — a chapter name, say,
-/// which is no file.
+/// which is no file. [extraProblem] says what [extra] still needs, under it,
+/// once the name will do.
 Future<String?> showNameDialog(
   BuildContext context, {
   required String title,
@@ -24,6 +26,7 @@ Future<String?> showNameDialog(
   required String confirm,
   String initial = '',
   NameDialogExtra? extra,
+  String? Function()? extraProblem,
   String? Function(String name) validator = nameProblem,
 }) => showDialog<String>(
   context: context,
@@ -33,6 +36,7 @@ Future<String?> showNameDialog(
     confirm: confirm,
     initial: initial,
     extra: extra,
+    extraProblem: extraProblem,
     validator: validator,
   ),
 );
@@ -44,6 +48,7 @@ class _NameDialog extends StatefulWidget {
     required this.confirm,
     required this.initial,
     required this.extra,
+    required this.extraProblem,
     required this.validator,
   });
 
@@ -52,6 +57,7 @@ class _NameDialog extends StatefulWidget {
   final String confirm;
   final String initial;
   final NameDialogExtra? extra;
+  final String? Function()? extraProblem;
   final String? Function(String name) validator;
 
   @override
@@ -61,6 +67,7 @@ class _NameDialog extends StatefulWidget {
 class _NameDialogState extends State<_NameDialog> {
   late final _field = TextEditingController(text: widget.initial);
   String? _problem;
+  String? _extraProblem;
 
   @override
   void dispose() {
@@ -79,11 +86,15 @@ class _NameDialogState extends State<_NameDialog> {
       setState(() => _problem = problem);
       return;
     }
+    if (widget.extraProblem?.call() case final problem?) {
+      setState(() => _extraProblem = problem);
+      return;
+    }
     Navigator.of(context).pop(name);
   }
 
   void _changed() {
-    if (mounted) setState(() {});
+    if (mounted) setState(() => _extraProblem = null);
   }
 
   @override
@@ -115,6 +126,7 @@ class _NameDialogState extends State<_NameDialog> {
           if (extra != null) ...[
             const SizedBox(height: Space.l),
             extra(context, _changed),
+            if (widget.extraProblem != null) ProblemLine(_extraProblem),
           ],
         ],
       ),

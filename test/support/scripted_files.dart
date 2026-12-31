@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:chess_auto_prep/storage/book_snapshot.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
+import 'package:chess_auto_prep/storage/chapter_order.dart';
 import 'package:chess_auto_prep/storage/deleted_chapters.dart';
 import 'package:chess_auto_prep/storage/document_ref.dart';
 import 'package:chess_auto_prep/storage/training_snapshot.dart';
@@ -88,6 +89,37 @@ final class ScriptedFiles implements ChapterFiles {
   Future<DeletedListing> deleted() async {
     await _wait();
     return deletedListing;
+  }
+
+  /// Whether an order asked for is kept.
+  bool arranges = true;
+
+  /// The orders kept, by folder.
+  final orders = <String, ChapterOrder>{};
+
+  @override
+  Future<bool> arrange(String folder, List<ChapterRef> chapters) async {
+    if (!arranges) return false;
+    final order = orders[folder] = ChapterOrder.of(folder, chapters);
+    if (listing case final Repertoires now) {
+      listing = Repertoires(
+        [
+          for (final listed in now.folders)
+            listed.path != folder
+                ? listed
+                : RepertoireFolder(
+                    name: listed.name,
+                    path: listed.path,
+                    modified: listed.modified,
+                    chapters: order.arrange(folder, listed.chapters),
+                  ),
+        ],
+        unreadable: now.unreadable,
+        revisions: now.revisions,
+        boundaries: now.boundaries,
+      );
+    }
+    return true;
   }
 
   @override

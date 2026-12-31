@@ -113,7 +113,7 @@ void main() {
       w.store.documents.keys.map((ref) => ref.path),
       contains('/repertoires/Pasted repertoire/Main.pgn'),
     );
-    expect(find.text('Which side is Main for?'), findsOneWidget);
+    expect(find.text('Which side is this repertoire for?'), findsOneWidget);
   });
 
   testWidgets('Paste PGN as repertoire in the File menu does the same', (

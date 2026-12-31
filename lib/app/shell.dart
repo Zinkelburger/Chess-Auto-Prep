@@ -699,10 +699,9 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
 
   /// The list and the outline in one column, a page each.
   Widget _pages() {
-    final (:action, :over, :list) = _view.pagedList;
+    final (:over, :list) = _view.pagedList;
     final positions = _columns.positionsShown;
     return NavigationPages(
-      action: positions ? null : action,
       over: positions ? null : over,
       list: positions
           ? _navigationList()

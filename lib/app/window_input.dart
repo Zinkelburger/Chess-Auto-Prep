@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 
 import '../diagnostics/log.dart';
 import '../storage/chapter_files.dart';
-import '../ui/options_dialog.dart';
+import '../ui/side_choice.dart';
 import '../workspace/document/study_picker.dart';
 
 /// What the workspace's requests read from the person at the window: the
@@ -12,8 +12,8 @@ import '../workspace/document/study_picker.dart';
 /// is the edge between the owner and the screen, so the requests can be
 /// tested with scripted answers.
 abstract interface class WindowInput {
-  /// Which side the chapter called [chapter] is for; null when the user
-  /// dismissed the question.
+  /// Which side the repertoire of the chapter called [chapter] is for; null
+  /// when the user dismissed the question.
   Future<Side?> sideFor(String chapter);
 
   /// The text on the clipboard; null when there is none.
@@ -45,11 +45,7 @@ final class DialogInput implements WindowInput {
       return null;
     }
     // Asked once per file, when the file does not say.
-    return showOptionsDialog(
-      context,
-      title: 'Which side is $chapter for?',
-      options: const [(Side.white, 'White'), (Side.black, 'Black')],
-    );
+    return showSideDialog(context, title: 'Which side is this repertoire for?');
   }
 
   @override

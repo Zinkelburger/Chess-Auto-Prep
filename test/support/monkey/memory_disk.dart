@@ -5,6 +5,7 @@ import 'package:chess_auto_prep/chess/pgn/chapter_heading.dart';
 import 'package:chess_auto_prep/chess/pgn/chapter_sections.dart';
 import 'package:chess_auto_prep/storage/book_snapshot.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
+import 'package:chess_auto_prep/storage/chapter_order.dart';
 import 'package:chess_auto_prep/storage/compound_commit.dart';
 import 'package:chess_auto_prep/storage/deleted_chapters.dart';
 import 'package:chess_auto_prep/storage/document_ref.dart';
@@ -423,7 +424,10 @@ final class _MemoryChapters implements ChapterFiles {
             name: p.basenameWithoutExtension(entry.key),
             path: entry.key,
             modified: _disk.now(),
-            chapters: List.unmodifiable(entry.value),
+            chapters: List.unmodifiable(
+              _orders[entry.key]?.arrange(entry.key, entry.value) ??
+                  entry.value,
+            ),
           ),
       ]),
       revisions: Map.unmodifiable(revisions),
@@ -467,6 +471,16 @@ final class _MemoryChapters implements ChapterFiles {
   Future<DeletedListing> deleted() async {
     await _disk._turn();
     return _disk._deletedUnder(repertoiresAt);
+  }
+
+  final _orders = <String, ChapterOrder>{};
+
+  @override
+  Future<bool> arrange(String folder, List<ChapterRef> chapters) async {
+    await _disk._turn();
+    if (folder.endsWith('.pgn')) return false;
+    _orders[folder] = ChapterOrder.of(folder, chapters);
+    return true;
   }
 
   // A folder is its files here, so an empty one is gone already.

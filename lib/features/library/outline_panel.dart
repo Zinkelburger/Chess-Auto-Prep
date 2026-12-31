@@ -13,6 +13,7 @@ import '../../ui/searched_scroll.dart';
 import '../../ui/theme.dart';
 import '../../workspace/document/document_session.dart';
 import 'chapter_actions.dart';
+import 'chapter_order_drag.dart';
 import 'chapter_outline.dart';
 import 'library.dart';
 import 'library_actions.dart';
@@ -287,6 +288,7 @@ class _OutlinePanelState extends State<OutlinePanel> {
         context,
         widget.library,
         chapter,
+        folder: widget.outline.repertoire,
         onRestored: widget.onOpen,
       );
     }
@@ -303,17 +305,28 @@ class _OutlinePanelState extends State<OutlinePanel> {
     ChapterOutline outline,
     OutlineChapter chapter,
   ) {
-    Widget row(BuildContext context) => ChapterRow(
-      chapter: chapter,
-      asking: widget.asking,
-      due: widget.dueIn?.call(chapter.ref) ?? 0,
-      onOpen: widget.onOpen,
-      menu: _chapterMenu(chapter.ref),
-      // Lines are dragged out of the open chapter, so every other chapter
-      // can take them and the open one cannot.
-      onDrop: chapter.open || widget.fixed
-          ? null
-          : (drag) => _actions.move(context, drag, chapter.ref),
+    final stays = widget.fixed || widget.asking;
+    Widget row(BuildContext _) => OrderedChapter(
+      library: widget.library,
+      folder: stays ? null : outline.repertoire,
+      chapter: chapter.ref,
+      child: ChapterRow(
+        chapter: chapter,
+        asking: widget.asking,
+        due: widget.dueIn?.call(chapter.ref) ?? 0,
+        onOpen: widget.onOpen,
+        onRename: stays || widget.library.busy
+            ? null
+            : (name) => unawaited(
+                nameChapter(context, widget.library, chapter.ref, name),
+              ),
+        menu: _chapterMenu(chapter.ref),
+        // Lines are dragged out of the open chapter, so every other chapter
+        // can take them and the open one cannot.
+        onDrop: chapter.open || widget.fixed
+            ? null
+            : (drag) => _actions.move(context, drag, chapter.ref),
+      ),
     );
     if (widget.asking) return [row];
     if (!chapter.open) {
@@ -360,6 +373,9 @@ class _OutlinePanelState extends State<OutlinePanel> {
       selected: _selected.contains(line.game),
       drag: widget.fixed ? null : _dragOf(line),
       onTap: () => _pick(line),
+      onRename: widget.fixed
+          ? null
+          : (name) => _actions.name(context, line, name),
       onDrop: (drag) =>
           _actions.move(context, drag, open, asSidelineOf: line.game),
       actions: widget.fixed

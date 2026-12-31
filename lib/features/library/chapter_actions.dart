@@ -7,6 +7,7 @@ import '../../ui/confirm_dialog.dart';
 import '../../ui/menu_entry.dart';
 import '../../ui/name_dialog.dart';
 import 'backup_history_dialog.dart';
+import 'chapter_order_drag.dart';
 import 'library.dart';
 import 'library_messages.dart';
 import 'library_state.dart';
@@ -15,12 +16,15 @@ import 'library_state.dart';
 /// the outline; off while a catalog change is in flight. An earlier version
 /// restored is a repertoire of its own, which goes to [onRestored].
 ///
+/// [folder] is the repertoire it is in, for its place among the chapters.
+///
 /// [context] outlives the dialogs these open, so it is a row's own or its
 /// panel's.
 List<Widget> chapterActions(
   BuildContext context,
   Library library,
   ChapterRef chapter, {
+  required RepertoireFolder? folder,
   required ValueChanged<ChapterRef> onRestored,
 }) => [
   rowAction(
@@ -29,6 +33,7 @@ List<Widget> chapterActions(
     busy: library.busy,
     icon: AppIcons.edit,
   ),
+  ...chapterOrderActions(context, library, folder, chapter),
   rowAction(
     'Move to',
     () => moveChapterFile(context, library, chapter),
@@ -72,15 +77,23 @@ Future<void> renameChapterFile(
     initial: chapter.name,
   );
   if (name == null || name == chapter.name || !context.mounted) return;
-  await announce(
-    context,
-    library.renameChapter(chapter, name),
-    thing: 'chapter',
-    name: name,
-    failed: 'Could not rename the chapter.',
-    reload: library.reloadOpenChapter,
-  );
+  await nameChapter(context, library, chapter, name);
 }
+
+/// Calls [chapter] [name], which was typed for it.
+Future<void> nameChapter(
+  BuildContext context,
+  Library library,
+  ChapterRef chapter,
+  String name,
+) => announce(
+  context,
+  library.renameChapter(chapter, name),
+  thing: 'chapter',
+  name: name,
+  failed: 'Could not rename the chapter.',
+  reload: library.reloadOpenChapter,
+);
 
 /// The repertoires this chapter is not already in, picked from a searchable
 /// list rather than a menu of every one of them.

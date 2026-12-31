@@ -1,12 +1,17 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../storage/chapter_files.dart';
 import '../../ui/app_icons.dart';
+import '../../ui/file_names.dart';
 import '../../ui/list_row.dart';
 import '../../ui/menu_entry.dart';
 import '../../ui/name_dialog.dart';
+import '../../ui/name_in_place.dart';
 import '../../ui/theme.dart';
 import 'chapter_actions.dart';
+import 'chapter_order_drag.dart';
 import 'library.dart';
 import 'library_actions.dart';
 import 'library_messages.dart';
@@ -64,13 +69,20 @@ class RepertoireTile extends StatelessWidget {
         ),
         if (expanded)
           for (final chapter in folder.chapters)
-            _ChapterRow(
+            OrderedChapter(
+              key: ValueKey(chapter),
               library: library,
+              folder: folder,
               chapter: chapter,
-              open: chapter == selected,
-              due: dueInChapter?.call(chapter) ?? 0,
-              onOpen: () => onOpen(chapter),
-              onRestored: onOpen,
+              child: _ChapterRow(
+                library: library,
+                folder: folder,
+                chapter: chapter,
+                open: chapter == selected,
+                due: dueInChapter?.call(chapter) ?? 0,
+                onOpen: () => onOpen(chapter),
+                onRestored: onOpen,
+              ),
             ),
       ],
     );
@@ -152,8 +164,21 @@ class _RepertoireRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return NameInPlace(
+      key: ValueKey(folder.path),
+      name: folder.name,
+      problem: nameProblem,
+      onRename: library.busy
+          ? null
+          : (name) => unawaited(nameRepertoire(context, library, folder, name)),
+      row: _row,
+    );
+  }
+
+  Widget _row(BuildContext context, {VoidCallback? edit, Widget? field}) {
     return ListRow(
       onTap: onToggle,
+      onDoubleTap: edit,
       padding: const EdgeInsets.fromLTRB(Space.s, 0, Space.m, 0),
       menu: _actions(context),
       child: Row(
@@ -164,18 +189,20 @@ class _RepertoireRow extends StatelessWidget {
           ),
           const SizedBox(width: Space.xs),
           Expanded(
-            child: Tooltip(
-              message: _more,
-              child: Text(
-                folder.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                // Folded, it still says that what is open is in it.
-                style: holdsOpen && !expanded
-                    ? const TextStyle(fontWeight: FontWeight.w600)
-                    : null,
-              ),
-            ),
+            child:
+                field ??
+                Tooltip(
+                  message: _more,
+                  child: Text(
+                    folder.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    // Folded, it still says that what is open is in it.
+                    style: holdsOpen && !expanded
+                        ? const TextStyle(fontWeight: FontWeight.w600)
+                        : null,
+                  ),
+                ),
           ),
           if (due > 0) RowFact('$due due'),
         ],
@@ -187,6 +214,7 @@ class _RepertoireRow extends StatelessWidget {
 class _ChapterRow extends StatelessWidget {
   const _ChapterRow({
     required this.library,
+    required this.folder,
     required this.chapter,
     required this.open,
     required this.due,
@@ -195,6 +223,7 @@ class _ChapterRow extends StatelessWidget {
   });
 
   final Library library;
+  final RepertoireFolder folder;
   final ChapterRef chapter;
 
   /// This is the chapter the workspace has open.
@@ -214,7 +243,13 @@ class _ChapterRow extends StatelessWidget {
       selected: open,
       onTap: onOpen,
       padding: const EdgeInsets.fromLTRB(Space.xl + Space.l, 0, Space.m, 0),
-      menu: chapterActions(context, library, chapter, onRestored: onRestored),
+      menu: chapterActions(
+        context,
+        library,
+        chapter,
+        folder: folder,
+        onRestored: onRestored,
+      ),
       child: Row(
         children: [
           Expanded(

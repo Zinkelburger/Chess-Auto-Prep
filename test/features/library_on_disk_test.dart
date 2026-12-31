@@ -141,6 +141,82 @@ void main() {
     expect(reviews(), contains(at('repertoires/Benoni/Modern Benoni.pgn')));
   });
 
+  List<String> chaptersOf(String name) => [
+    for (final chapter in named(name).chapters) chapter.name,
+  ];
+
+  test('a new chapter comes below the others, and one renamed keeps its '
+      'place', () async {
+    await library.createRepertoire('Benoni', Side.black);
+    await library.createChapter(named('Benoni'), 'Zeta');
+    await library.createChapter(named('Benoni'), 'Alpha');
+    expect(chaptersOf('Benoni'), ['Main', 'Zeta', 'Alpha']);
+    await library.renameChapter(chapter('Benoni', 'Main'), 'Zz');
+    expect(chaptersOf('Benoni'), ['Zz', 'Zeta', 'Alpha']);
+    // A name already taken moves nothing.
+    expect(
+      await library.createChapter(named('Benoni'), 'Zeta'),
+      isA<LibraryNameTaken>(),
+    );
+    expect(chaptersOf('Benoni'), ['Zz', 'Zeta', 'Alpha']);
+  });
+
+  test('chapters stay in the order they are put, over a rename and a '
+      'restart, and one moved in comes last', () async {
+    await library.createRepertoire('Benoni', Side.black);
+    await library.createChapter(named('Benoni'), 'Modern');
+    await library.createChapter(named('Benoni'), 'Czech');
+    final now = named('Benoni');
+    expect(
+      await library.arrangeChapters(now, now.chapters.reversed.toList()),
+      isA<LibraryDone>(),
+    );
+    expect(chaptersOf('Benoni'), ['Czech', 'Modern', 'Main']);
+    await library.renameRepertoire(named('Benoni'), 'Old Benoni');
+    await library.createRepertoire('Sidelines', Side.black);
+    await library.createChapter(named('Sidelines'), 'Alapin');
+    await library.moveChapter(
+      chapter('Sidelines', 'Alapin'),
+      named('Old Benoni'),
+    );
+    await library.refresh();
+    expect(chaptersOf('Old Benoni'), ['Czech', 'Modern', 'Main', 'Alapin']);
+  });
+
+  test('an order that cannot be read lists the chapters by name, and is kept '
+      'aside when a new one is written', () async {
+    await library.createRepertoire('Benoni', Side.black);
+    await library.createChapter(named('Benoni'), 'Alpha');
+    final file = File(at('repertoires/Benoni/.chapter-order.json'))
+      ..writeAsStringSync('not an order');
+    await library.refresh();
+    expect(chaptersOf('Benoni'), ['Alpha', 'Main']);
+    final now = named('Benoni');
+    await library.arrangeChapters(now, now.chapters.reversed.toList());
+    expect(chaptersOf('Benoni'), ['Main', 'Alpha']);
+    expect(file.readAsStringSync(), contains('"Main.pgn"'));
+    final kept = Directory(
+      p.join(support.path, 'recovery-quarantine'),
+    ).listSync(recursive: true).whereType<File>();
+    expect(kept.map((file) => file.readAsStringSync()), ['not an order']);
+  });
+
+  test('the chapters of a course file are ordered too', () async {
+    File(at('repertoires/Course/Course.pgn'))
+      ..createSync(recursive: true)
+      ..writeAsStringSync(
+        '// Color: White\n\n'
+        '[Event "Ruy"]\n[ChapterName "Open games"]\n\n1. e4 e5 *\n\n'
+        '[Event "Alapin"]\n[ChapterName "Sicilian"]\n\n1. e4 c5 *\n',
+      );
+    await library.refresh();
+    final now = named('Course');
+    await library.arrangeChapters(now, now.chapters.reversed.toList());
+    expect(chaptersOf('Course'), ['Sicilian', 'Open games']);
+    await library.renameChapter(chapter('Course', 'Sicilian'), 'Anti-Sicilian');
+    expect(chaptersOf('Course'), ['Anti-Sicilian', 'Open games']);
+  });
+
   test('a chapter moved to another repertoire keeps its rows', () async {
     await library.createRepertoire('Benoni', Side.black);
     await library.createChapter(named('Benoni'), 'Modern');

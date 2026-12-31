@@ -9,9 +9,9 @@ import '../features/library/library_panel.dart';
 import '../features/library/line_actions.dart';
 import '../features/library/repertoire_menu.dart';
 import '../features/trainer/due_today.dart';
-import '../features/trainer/today_button.dart';
 import '../features/trainer/trainer.dart';
 import '../features/trainer/trainer_state.dart';
+import '../features/trainer/training_problem.dart';
 import '../storage/chapter_files.dart';
 import '../ui/app_action.dart';
 import '../ui/app_keys.dart';
@@ -61,6 +61,7 @@ abstract base class _RepertoireView extends DocumentModeView {
     _modes.library,
     _modes.outline,
     _trainer,
+    _due,
     requests,
   ]);
 
@@ -129,11 +130,10 @@ abstract base class _RepertoireView extends DocumentModeView {
   @override
   void left() => _modes.library.listDeleted(false);
 
-  /// What is due stays in sight over the outline's page too.
+  /// A training file that cannot be read is said over the outline's page too.
   @override
-  ({Widget? action, Widget? over, Widget list}) get pagedList => (
-    action: _overPages(_today()),
-    over: _overPages(TodayProblem(due: _due)),
+  ({Widget? over, Widget list}) get pagedList => (
+    over: _overPages(TrainingProblem(due: _due)),
     list: _list(headed: false),
   );
 
@@ -146,8 +146,7 @@ abstract base class _RepertoireView extends DocumentModeView {
         : child,
   );
 
-  /// The list, [headed] by its name and what is due where no page tab names
-  /// it already.
+  /// The list, [headed] by its name where no page tab names it already.
   Widget _list({required bool headed}) => ListenableBuilder(
     listenable: Listenable.merge([workspace.session, _due, workspace.books]),
     builder: (context, _) => requests.editingBooks
@@ -162,22 +161,12 @@ abstract base class _RepertoireView extends DocumentModeView {
             selected: workspace.session.source,
             onOpen: _open,
             onMade: _doors().write,
-            today: headed ? _today() : null,
-            problem: headed ? TodayProblem(due: _due) : null,
+            problem: headed ? TrainingProblem(due: _due) : null,
             dueIn: _due.inRepertoire,
             dueInChapter: _due.inChapter,
             onTrain: _doors().trainRepertoire,
             headed: headed,
           ),
-  );
-
-  Widget _today() => TodayButton(
-    due: _due,
-    trainer: _trainer,
-    training: requests.training,
-    onReview: () => unawaited(_doors().startToday(due: true)),
-    onLearn: () => unawaited(_doors().startToday(due: false)),
-    onResume: _doors().resume,
   );
 
   @override
@@ -241,6 +230,33 @@ final class RepertoiresView extends _RepertoireView {
     if (opened is RequestDone) show(WorkspaceTab.replies);
   }
 
+  /// What there is to train now over the opening book in use: the lesson that
+  /// is paused, else the lines due, else new ones. Null with nothing to do.
+  AppAction? _today() {
+    if (_trainer.lesson?.suspended ?? false) {
+      return AppAction(
+        'Resume the lesson',
+        _doors().resume,
+        menu: TopMenu.repertoire,
+      );
+    }
+    if (_due.unreadable) return null;
+    return switch (_due.inUse) {
+      null => null,
+      0 when _due.anyNew != true => null,
+      0 => AppAction(
+        'Learn new lines',
+        () => unawaited(_doors().startToday(due: false)),
+        menu: TopMenu.repertoire,
+      ),
+      final lines => AppAction(
+        lines == 1 ? 'Review 1 line due' : 'Review $lines lines due',
+        () => unawaited(_doors().startToday(due: true)),
+        menu: TopMenu.repertoire,
+      ),
+    };
+  }
+
   /// The chapter as a repertoire — its gaps, its side, the search, and the file
   /// itself — or, on the analysis board, the search from it. Train is the card's own switch.
   @override
@@ -248,6 +264,7 @@ final class RepertoiresView extends _RepertoireView {
     final session = workspace.session;
     final chapter = session.isScratch ? null : session.chapter;
     return [
+      ?_today(),
       AppAction(
         'Expectimax from here',
         workspace.search.canStart ? menu.dialogs.search : null,

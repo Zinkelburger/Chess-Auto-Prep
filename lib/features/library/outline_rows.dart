@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../../storage/chapter_files.dart';
 import '../../ui/cut_name.dart';
+import '../../ui/file_names.dart';
 import '../../ui/list_row.dart';
 import '../../ui/move_notation.dart';
+import '../../ui/name_in_place.dart';
 import '../../ui/theme.dart';
 import '../../workspace/document/document_session.dart';
 import 'chapter_outline.dart';
@@ -21,6 +23,7 @@ class ChapterRow extends StatelessWidget {
     required this.onOpen,
     this.onDrop,
     this.menu,
+    this.onRename,
     this.asking = false,
     this.due = 0,
   });
@@ -41,27 +44,37 @@ class ChapterRow extends StatelessWidget {
   /// What can be done to the chapter; null for nothing.
   final List<Widget>? menu;
 
+  /// Calls the chapter what was typed over its name; null for nothing.
+  final ValueChanged<String>? onRename;
+
   @override
   Widget build(BuildContext context) {
-    final row = _row(context);
+    final row = NameInPlace(
+      key: ValueKey(chapter.ref),
+      name: chapter.name,
+      problem: chapter.ref.section == null ? nameProblem : chapterNameProblem,
+      onRename: onRename,
+      row: _row,
+    );
     final drop = onDrop;
     if (drop == null) return row;
     return LineDropTarget(accepts: (_) => true, onDrop: drop, child: row);
   }
 
-  Widget _row(BuildContext context) {
+  Widget _row(BuildContext context, {VoidCallback? edit, Widget? field}) {
     final theme = Theme.of(context);
     final heading = chapter.ref.heading;
     final rooted = !heading.startsAtTheStart;
     return ListRow(
       onTap: () => onOpen(chapter.ref),
+      onDoubleTap: edit,
       menu: menu,
       height: rooted ? outlineRowHeight + outlineRootHeight : outlineRowHeight,
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _nameRow(theme),
+          field ?? _nameRow(theme),
           if (rooted)
             Tooltip(
               message: asking ? '' : heading.rootText,
@@ -123,6 +136,7 @@ class LineRow extends StatelessWidget {
     this.drag,
     required this.onTap,
     this.onDrop,
+    this.onRename,
     this.actions,
   });
 
@@ -143,49 +157,64 @@ class LineRow extends StatelessWidget {
   /// Lines dropped on this one fold into it as variations.
   final ValueChanged<LineDrag>? onDrop;
 
+  /// Calls the line what was typed over its name; null for nothing.
+  final ValueChanged<String>? onRename;
+
   /// What can be done to the line; null for nothing.
   final List<Widget>? actions;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => NameInPlace(
+    key: ValueKey(line.game),
+    name: line.name,
+    problem: chapterNameProblem,
+    onRename: onRename,
+    row: _dragged,
+  );
+
+  Widget _dragged(BuildContext context, {VoidCallback? edit, Widget? field}) {
+    final row = _row(context, edit: edit, field: field);
     final drag = this.drag;
     final onDrop = this.onDrop;
-    if (drag == null || onDrop == null) return _row(context);
+    if (field != null || drag == null || onDrop == null) return row;
     return LineDropTarget(
       accepts: (dropped) => !dropped.games.contains(line.game),
       onDrop: onDrop,
       child: Draggable<LineDrag>(
         data: drag,
         feedback: LineDragChip(label: drag.label),
-        childWhenDragging: Opacity(opacity: 0.4, child: _row(context)),
-        child: _row(context),
+        childWhenDragging: Opacity(opacity: 0.4, child: row),
+        child: row,
       ),
     );
   }
 
-  Widget _row(BuildContext context) {
+  Widget _row(BuildContext context, {VoidCallback? edit, Widget? field}) {
     final moves = displaySan(context, line.moves);
     return ListRow(
       selected: current,
       picked: selected,
       onTap: onTap,
+      onDoubleTap: edit,
       padding: const EdgeInsets.only(
         left: Space.m + outlineIndent,
         right: Space.m,
       ),
       menu: actions,
-      child: Tooltip(
-        message: line.shared ? moves : '${line.name}\n$moves',
-        child: line.shared
-            ? Text(
-                moves,
-                overflow: TextOverflow.ellipsis,
-                style: monoText.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-              )
-            : _LineName(line.name),
-      ),
+      child:
+          field ??
+          Tooltip(
+            message: line.shared ? moves : '${line.name}\n$moves',
+            child: line.shared
+                ? Text(
+                    moves,
+                    overflow: TextOverflow.ellipsis,
+                    style: monoText.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  )
+                : _LineName(line.name),
+          ),
     );
   }
 }

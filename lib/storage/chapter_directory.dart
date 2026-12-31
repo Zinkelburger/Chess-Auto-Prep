@@ -10,6 +10,7 @@ import '../chess/pgn/chapter_sections.dart';
 import '../diagnostics/log.dart';
 import 'book_snapshot.dart';
 import 'chapter_files.dart';
+import 'chapter_order.dart';
 import 'deleted_chapters.dart';
 import 'directory_entries.dart';
 import 'document_probe.dart';
@@ -259,6 +260,26 @@ final class ChapterDirectory implements ChapterFiles {
   }
 
   @override
+  Future<bool> arrange(String folder, List<ChapterRef> chapters) async {
+    if (!p.isWithin(root.path, folder) || !await Directory(folder).exists()) {
+      return false;
+    }
+    try {
+      await _recovery.run(
+        () => writeChapterOrder(
+          Directory(folder),
+          ChapterOrder.of(folder, chapters),
+          support: _recovery.support,
+        ),
+      );
+      return true;
+    } on Object catch (error) {
+      log.w('keep the order of the chapters in $folder', error);
+      return false;
+    }
+  }
+
+  @override
   Future<void> removeIfEmpty(String folder) =>
       _cleanup(folder, () => _removeIfEmpty(folder));
 
@@ -399,6 +420,7 @@ final class ChapterDirectory implements ChapterFiles {
           name: p.basenameWithoutExtension(entry.path),
           modified: (await entry.stat()).modified,
           files: [entry],
+          order: null,
         ));
       } else if (entry is Directory) {
         try {
@@ -409,6 +431,7 @@ final class ChapterDirectory implements ChapterFiles {
             name: p.basename(entry.path),
             modified: (await entry.stat()).modified,
             files: files,
+            order: await readChapterOrder(entry),
           ));
         } on FileSystemException catch (error) {
           unreadable.add(
@@ -491,7 +514,9 @@ final class ChapterDirectory implements ChapterFiles {
             name: folder.name,
             path: folder.path,
             modified: modified,
-            chapters: List.unmodifiable(chapters),
+            chapters: List.unmodifiable(
+              folder.order?.arrange(folder.path, chapters) ?? chapters,
+            ),
           ),
         );
       }
@@ -514,6 +539,7 @@ typedef _FolderFiles = ({
   String name,
   DateTime modified,
   List<File> files,
+  ChapterOrder? order,
 });
 typedef _Inventory = ({
   List<_FolderFiles> folders,

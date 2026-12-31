@@ -13,7 +13,6 @@ class NavigationPages extends StatefulWidget {
     super.key,
     required this.list,
     required this.outline,
-    this.action,
     this.over,
     this.listLabel = 'Repertoires',
     this.selected,
@@ -22,11 +21,6 @@ class NavigationPages extends StatefulWidget {
 
   final Widget list;
   final Widget outline;
-
-  /// The one thing to do with all of it, a `ColumnAction`: at the end of the
-  /// tabs' line, or at the foot of a column with no room beside them, for it
-  /// comes and goes and must move no row.
-  final Widget? action;
 
   /// What stands over both pages, under the tabs.
   final Widget? over;
@@ -98,31 +92,8 @@ class _NavigationPagesState extends State<NavigationPages> {
     );
   }
 
-  /// Whether the action stands beside the tabs in a column [width] wide: by
-  /// the room its longest short word needs and not by what it says now, so
-  /// that it does not change places as it counts.
-  bool _beside(BuildContext context, double width) {
-    final words = Theme.of(
-      context,
-    ).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600);
-    double wide(String label) =>
-        wordsWidth(context, label, words) + 2 * columnActionInset;
-    return wide(widget.listLabel) +
-            wide('Chapters') +
-            Space.xs +
-            wide('Resume') +
-            ListFold.widthOf(context) +
-            Space.xs <=
-        width;
-  }
-
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, room) =>
-        _pages(context, _beside(context, room.maxWidth)),
-  );
-
-  Widget _pages(BuildContext context, bool beside) {
+  Widget build(BuildContext context) {
     final tabs = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -139,20 +110,7 @@ class _NavigationPagesState extends State<NavigationPages> {
             child: Row(
               children: [
                 Expanded(
-                  child: Row(
-                    children: [
-                      if (beside) tabs else Flexible(child: tabs),
-                      if (beside)
-                        if (widget.action case final action?)
-                          Expanded(
-                            child: Container(
-                              alignment: Alignment.centerRight,
-                              padding: const EdgeInsets.only(left: Space.xs),
-                              child: action,
-                            ),
-                          ),
-                    ],
-                  ),
+                  child: Align(alignment: Alignment.centerLeft, child: tabs),
                 ),
                 const ListFoldButton(),
               ],
@@ -174,16 +132,6 @@ class _NavigationPagesState extends State<NavigationPages> {
             ),
           ),
         ),
-        if (!beside)
-          if (widget.action case final action?)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: Space.m),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                heightFactor: 1,
-                child: action,
-              ),
-            ),
       ],
     );
   }

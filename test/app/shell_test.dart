@@ -579,7 +579,10 @@ void main() {
       'Deleted chapters',
       'Edit opening books',
     ]);
-    expect(await offered(TopMenu.repertoire), ['Expectimax from here']);
+    expect(await offered(TopMenu.repertoire), [
+      'Learn new lines',
+      'Expectimax from here',
+    ]);
 
     await showLibrary(tester);
     await tester.tap(inLibrary(find.text('Main')).last);
@@ -594,6 +597,7 @@ void main() {
       'Edit opening books',
     ]);
     expect(await offered(TopMenu.repertoire), [
+      'Learn new lines',
       'Expectimax from here',
       'Next gap',
       'Audit this chapter',
@@ -733,10 +737,10 @@ void main() {
     await showLibrary(tester);
     await tester.tap(inLibrary(find.text('Main')).first);
     await tester.pumpAndSettle();
-    expect(find.text('Which side is Main for?'), findsOneWidget);
+    expect(find.text('Which side is this repertoire for?'), findsOneWidget);
     await tester.tap(find.text('Black'));
     await tester.pumpAndSettle();
-    expect(find.text('Which side is Main for?'), findsNothing);
+    expect(find.text('Which side is this repertoire for?'), findsNothing);
     expect(w.session.chapter?.side, Side.black);
     expect(w.session.chapter?.sideStated, isTrue);
     await w.saver.flush();
@@ -748,7 +752,7 @@ void main() {
     await showLibrary(tester);
     await tester.tap(inLibrary(find.text('Main')).last);
     await tester.pumpAndSettle();
-    expect(find.text('Which side is Main for?'), findsNothing);
+    expect(find.text('Which side is this repertoire for?'), findsNothing);
   });
 
   testWidgets('the list is hidden from the end of its own top line, and the '

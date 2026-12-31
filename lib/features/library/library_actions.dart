@@ -1,8 +1,11 @@
+import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/material.dart';
 
 import '../../storage/chapter_files.dart';
 import '../../ui/confirm_dialog.dart';
 import '../../ui/name_dialog.dart';
+import '../../ui/side_choice.dart';
+import '../../ui/theme.dart';
 import '../../workspace/document/document_session.dart';
 import 'chapter_outline.dart';
 import 'library.dart';
@@ -13,23 +16,42 @@ import 'new_chapter_dialog.dart';
 /// The two ways to make something in Repertoires, which the list's buttons and
 /// the File menu both run.
 ///
-/// One question, the name. Which side a repertoire is for is asked when its
-/// chapter opens, which is now: the new repertoire opens at once.
+/// Both things a repertoire needs are asked at once, its name and its side,
+/// and it opens.
 Future<void> newRepertoire(
   BuildContext context,
   Library library,
   ValueChanged<ChapterRef> onOpen,
 ) async {
+  Side? side;
   final name = await showNameDialog(
     context,
     title: 'Create repertoire',
     label: 'Repertoire name',
     confirm: 'Create',
+    extra: (context, changed) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'Which side is it for?',
+          style: Theme.of(context).textTheme.bodyMedium,
+        ),
+        const SizedBox(height: Space.s),
+        SideChoice(
+          value: side,
+          onChanged: (chosen) {
+            side = chosen;
+            changed();
+          },
+        ),
+      ],
+    ),
+    extraProblem: () => side == null ? 'Pick White or Black' : null,
   );
   if (name == null || !context.mounted) return;
   final result = await announce(
     context,
-    library.createRepertoire(name),
+    library.createRepertoire(name, side),
     thing: 'repertoire',
     name: name,
     failed: 'Could not create the repertoire.',
@@ -82,14 +104,22 @@ Future<void> renameRepertoire(
     initial: folder.name,
   );
   if (name == null || name == folder.name || !context.mounted) return;
-  await announce(
-    context,
-    library.renameRepertoire(folder, name),
-    thing: 'repertoire',
-    name: name,
-    failed: 'Could not rename the repertoire.',
-  );
+  await nameRepertoire(context, library, folder, name);
 }
+
+/// Calls [folder] [name], which was typed for it.
+Future<void> nameRepertoire(
+  BuildContext context,
+  Library library,
+  RepertoireFolder folder,
+  String name,
+) => announce(
+  context,
+  library.renameRepertoire(folder, name),
+  thing: 'repertoire',
+  name: name,
+  failed: 'Could not rename the repertoire.',
+);
 
 Future<void> deleteRepertoire(
   BuildContext context,

@@ -1,7 +1,10 @@
+import 'dart:async';
 import 'dart:math' show max;
 
+import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
 
 import 'app_keys.dart';
 import 'app_menu.dart';
@@ -84,6 +87,7 @@ class ListRow extends StatefulWidget {
     this.selected = false,
     this.picked = false,
     this.onTap,
+    this.onDoubleTap,
     this.menu,
     this.menuTooltip = 'Actions',
     this.height = listRowHeight,
@@ -101,6 +105,10 @@ class ListRow extends StatefulWidget {
   final bool picked;
 
   final VoidCallback? onTap;
+
+  /// Runs on a second click close after the first, which still did [onTap] at
+  /// once: a click never waits to see whether another follows.
+  final VoidCallback? onDoubleTap;
 
   /// The row's actions, usually from `rowAction` or `menuEntries`; null for a
   /// row without any.
@@ -125,6 +133,43 @@ class ListRow extends StatefulWidget {
 
 class _ListRowState extends State<ListRow> {
   final _menu = MenuController();
+
+  /// Whether a second click now would make a double one: until a moment after
+  /// what the first did is on screen, so that a slow frame loses none.
+  bool _once = false;
+  Timer? _clicked;
+
+  @override
+  void dispose() {
+    _clicked?.cancel();
+    super.dispose();
+  }
+
+  void _tap() {
+    final keys = HardwareKeyboard.instance;
+    final twice = widget.onDoubleTap;
+    // With Ctrl or Shift held every click picks.
+    if (twice == null ||
+        keys.isShiftPressed ||
+        keys.isControlPressed ||
+        keys.isMetaPressed) {
+      return widget.onTap?.call();
+    }
+    _clicked?.cancel();
+    if (_once) {
+      _once = false;
+      return twice();
+    }
+    _once = true;
+    widget.onTap?.call();
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        if (mounted && _once) {
+          _clicked = Timer(kDoubleTapTimeout, () => _once = false);
+        }
+      })
+      ..ensureVisualUpdate();
+  }
 
   /// The menu, opened where the pointer is when it has one, else under the
   /// row.
@@ -160,7 +205,7 @@ class _ListRowState extends State<ListRow> {
           ? selectedTint
           : Colors.transparent,
       child: InkWell(
-        onTap: widget.onTap,
+        onTap: widget.onTap == null ? null : _tap,
         onSecondaryTapUp: menu == null
             ? null
             : (details) => _open(details.globalPosition),

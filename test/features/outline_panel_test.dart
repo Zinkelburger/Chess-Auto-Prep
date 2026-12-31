@@ -8,8 +8,10 @@ import 'package:chess_auto_prep/features/library/outline_rows.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart'
     show IoFailure, Opened;
+import 'package:chess_auto_prep/ui/list_row.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
 import 'package:chess_auto_prep/workspace/document/chapter_commands.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -292,6 +294,119 @@ void main() {
     await tester.tap(find.byTooltip('Show every line'));
     await tester.pumpAndSettle();
     expect(find.text('Indian'), findsOneWidget);
+  });
+
+  group('typing over a name', () {
+    Future<void> doubleClick(WidgetTester tester, Finder what) async {
+      await tester.tap(what);
+      await tester.pump(const Duration(milliseconds: 80));
+      await tester.tap(what);
+      await tester.pumpAndSettle();
+    }
+
+    final field = find.descendant(
+      of: find.byType(ListRow),
+      matching: find.byType(TextField),
+    );
+
+    testWidgets('a double click on a line edits it where it stands', (
+      tester,
+    ) async {
+      await show(tester);
+      await doubleClick(tester, find.text('Indian'));
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(fixture.session.cursor.currentMove?.san, 'Nf6', reason: 'gone to');
+      expect(tester.widget<TextField>(field).controller!.text, 'Indian');
+      await tester.enterText(field, 'Old Indian');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(field, findsNothing);
+      expect(find.text('Old Indian'), findsOneWidget);
+    });
+
+    testWidgets('Esc leaves the name, and a click elsewhere keeps what was '
+        'typed', (tester) async {
+      await show(tester);
+      await doubleClick(tester, find.text('Indian'));
+      await tester.enterText(field, 'Nonsense');
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.text('Indian'), findsOneWidget);
+
+      await doubleClick(tester, find.text('Indian'));
+      await tester.enterText(field, 'Old Indian');
+      await tester.tap(find.text("Queen's"));
+      await tester.pumpAndSettle();
+      expect(find.text('Old Indian'), findsOneWidget);
+    });
+
+    testWidgets('two slow clicks only go to the line', (tester) async {
+      await show(tester);
+      await tester.tap(find.text('Indian'));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(find.text('Indian'));
+      await tester.pumpAndSettle();
+      expect(field, findsNothing);
+    });
+
+    testWidgets('the open chapter is renamed the same way, and a name no '
+        'file can have stays in the field', (tester) async {
+      await show(tester);
+      await doubleClick(tester, find.text('Main'));
+      await tester.enterText(field, 'a/b');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(field, findsOneWidget);
+      await tester.enterText(field, 'Classical');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(fixture.textAt('/repertoires/KID/Classical.pgn'), isNotNull);
+    });
+  });
+
+  group('the order of the chapters', () {
+    List<String> names(WidgetTester tester) => [
+      for (final row in tester.widgetList<ChapterRow>(find.byType(ChapterRow)))
+        row.chapter.name,
+    ];
+
+    testWidgets('is changed by dragging one, to where the line shows', (
+      tester,
+    ) async {
+      await show(tester);
+      expect(names(tester), ['Main', 'Sidelines']);
+      final onto = tester.getRect(find.byType(ChapterRow).first);
+      final drag = await tester.startGesture(
+        tester.getCenter(find.text('Sidelines')),
+        kind: PointerDeviceKind.mouse,
+      );
+      await drag.moveBy(const Offset(0, -20));
+      await drag.moveTo(onto.topCenter + const Offset(0, 4));
+      await tester.pump();
+      await drag.up();
+      await tester.pumpAndSettle();
+      expect(names(tester), ['Sidelines', 'Main']);
+      expect(fixture.session.source, main, reason: 'and it stays open');
+    });
+
+    testWidgets('is changed from the right-click menu, as far as it goes', (
+      tester,
+    ) async {
+      await show(tester);
+      await openRowMenu(tester, find.text('Main'));
+      expect(
+        tester
+            .widget<MenuItemButton>(
+              find.widgetWithText(MenuItemButton, 'Move up'),
+            )
+            .onPressed,
+        isNull,
+      );
+      await tester.tap(find.text('Move down'));
+      await tester.pumpAndSettle();
+      expect(names(tester), ['Sidelines', 'Main']);
+    });
   });
 
   testWidgets('a line dragged onto another chapter moves there', (

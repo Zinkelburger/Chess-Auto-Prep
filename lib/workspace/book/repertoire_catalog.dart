@@ -79,6 +79,10 @@ final class RepertoireCatalog extends ChangeNotifier {
   Future<void> synchronize() =>
       _documents == null ? refresh() : (_reading ?? Future<void>.value());
 
+  /// Reads the listing again after a change that no chapter's text and no
+  /// file's name was part of: the order of the chapters.
+  Future<void> relist() => _refresh();
+
   Future<void> _refresh() {
     if (_disposed) return Future<void>.value();
     _dirty = true;

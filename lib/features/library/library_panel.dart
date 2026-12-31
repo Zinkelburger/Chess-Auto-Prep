@@ -22,7 +22,6 @@ class LibraryPanel extends StatefulWidget {
     required this.selected,
     required this.onOpen,
     ValueChanged<ChapterRef>? onMade,
-    this.today,
     this.problem,
     this.dueIn,
     this.dueInChapter,
@@ -40,11 +39,7 @@ class LibraryPanel extends StatefulWidget {
   /// Opens a chapter just made, to be written in.
   final ValueChanged<ChapterRef> onMade;
 
-  /// What there is to train today, at the end of the header's line once
-  /// there is a list.
-  final Widget? today;
-
-  /// What went wrong counting it, under that line.
+  /// What went wrong counting the lines due, under the header's line.
   final Widget? problem;
 
   /// How many lines of a repertoire are due; null while that is not known.
@@ -103,11 +98,7 @@ class _LibraryPanelState extends State<LibraryPanel> {
   Widget _repertoires(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      if (widget.headed)
-        PaneHeader(
-          'Your repertoires',
-          trailing: widget.library.repertoires.isEmpty ? null : widget.today,
-        ),
+      if (widget.headed) const PaneHeader('Your repertoires'),
       // An empty list has its own button, and nothing to search.
       if (widget.library.repertoires.isNotEmpty) ...[
         ?widget.problem,
