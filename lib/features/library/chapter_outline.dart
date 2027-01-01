@@ -9,10 +9,12 @@ import '../../chess/pgn/game_tree.dart';
 import '../../chess/pgn/move_label.dart';
 import '../../chess/pgn/tree_edit.dart';
 import '../../storage/chapter_files.dart';
+import '../../storage/chapter_tree.dart';
 import '../../storage/document_ref.dart';
 import '../../ui/selection.dart';
 import '../../workspace/document/document_session.dart';
 import '../../workspace/latest.dart';
+import 'chapter_start.dart' show movesPast;
 import 'library.dart';
 
 /// The moves of the lines above a row, merged by their common openings.
@@ -40,7 +42,15 @@ final class _SanTrie {
 
 /// One chapter of the open repertoire, as the outline lists it.
 final class OutlineChapter {
-  const OutlineChapter({required this.ref, required this.open, this.lines});
+  const OutlineChapter({
+    required this.ref,
+    required this.open,
+    this.lines,
+    this.depth = 0,
+    this.holds = 0,
+    this.nested = false,
+    this.start = '',
+  });
 
   final ChapterRef ref;
 
@@ -51,6 +61,19 @@ final class OutlineChapter {
   /// others: their files are not read until they are opened, and a count is
   /// not worth reading a book-sized chapter for.
   final int? lines;
+
+  /// How many chapters it is in, and how many are right in it.
+  final int depth;
+  final int holds;
+
+  /// Whether any chapter of the repertoire is in another, so that every row
+  /// keeps room for the mark that folds one.
+  final bool nested;
+
+  /// Where it starts, for the line under its name: the moves past the start of
+  /// the chapter it is in. Empty for one that starts where that does, and for
+  /// one called after those moves.
+  final String start;
 
   String get name => ref.name;
 }
@@ -260,13 +283,22 @@ final class ChapterOutline extends ChangeNotifier {
   /// The chapters of that repertoire that match the search, in file order.
   List<OutlineChapter> get chapters {
     final open = _session.source;
+    final folder = repertoire;
+    if (folder == null) return const [];
+    final searched = query.trim().isNotEmpty;
+    final tree = ChapterTree.of(folder.path, folder.chapters);
+    final nested = tree.nests;
     return [
-      for (final ref in repertoire?.chapters ?? const <ChapterRef>[])
-        if (_matches(ref.name.toLowerCase()) || _hasMatchingLine(ref))
+      for (final node in searched ? tree.all : _library.shownIn(folder))
+        if (_matches(node.ref.name.toLowerCase()) || _hasMatchingLine(node.ref))
           OutlineChapter(
-            ref: ref,
-            open: ref == open,
-            lines: ref == open ? _session.chapter?.gameCount : null,
+            ref: node.ref,
+            open: node.ref == open,
+            lines: node.ref == open ? _session.chapter?.gameCount : null,
+            depth: node.depth,
+            holds: searched ? 0 : node.children.length,
+            nested: nested,
+            start: startUnder(node),
           ),
     ];
   }
@@ -432,6 +464,17 @@ final class ChapterOutline extends ChangeNotifier {
     _current.dispose();
     super.dispose();
   }
+}
+
+/// Where the chapter of [node] starts, as a row under the one it is in has to
+/// say it: see [OutlineChapter.start].
+String startUnder(ChapterNode node) {
+  final past = movesPast(
+    node.parent?.ref.heading.rootMoves ?? const [],
+    node.ref.heading.rootMoves,
+  );
+  String bare(String words) => words.replaceAll(RegExp(r'[\s.]'), '');
+  return bare(past) == bare(node.ref.name) ? '' : past;
 }
 
 /// The words in the search field and the wait after them: the field shows

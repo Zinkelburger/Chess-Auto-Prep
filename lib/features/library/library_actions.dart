@@ -1,13 +1,15 @@
 import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/material.dart';
 
+import '../../chess/pgn/chapter_edit.dart';
+import '../../chess/pgn/line_edits.dart';
 import '../../storage/chapter_files.dart';
 import '../../ui/confirm_dialog.dart';
 import '../../ui/name_dialog.dart';
 import '../../ui/side_choice.dart';
+import '../../ui/status_bar.dart';
 import '../../ui/theme.dart';
-import '../../workspace/document/document_session.dart';
-import 'chapter_outline.dart';
+import 'chapter_start.dart';
 import 'library.dart';
 import 'library_messages.dart';
 import 'library_state.dart';
@@ -60,35 +62,120 @@ Future<void> newRepertoire(
   onOpen(result.first);
 }
 
-/// A chapter in the open repertoire, starting from the moves on the board
-/// when they are asked for. It opens at once, so the next move played goes
-/// into it rather than into the chapter the user just left.
+/// A chapter in the repertoire [into], or in its chapter [inside]. It opens at
+/// once, so the next move played goes into it rather than into the chapter the
+/// user just left.
 Future<void> newChapter(
   BuildContext context,
   Library library,
-  ChapterOutline outline,
-  DocumentSession session,
-  ValueChanged<ChapterRef> onOpen,
-) async {
-  final into = outline.repertoire;
-  final chapter = session.chapter;
-  if (into == null) return;
+  RepertoireFolder into,
+  ValueChanged<ChapterRef> onOpen, {
+  ChapterRef? inside,
+}) async {
   final wanted = await showNewChapterDialog(
     context,
-    fromBoard: chapter == null
-        ? null
-        : rootMovesFromBoard(chapter, session.cursor.value),
+    title: inside == null ? 'New chapter' : 'New chapter in ${inside.name}',
+    starts: _startsFor(library, into, inside),
+    inside: inside?.heading.rootMoves,
+    side: library.boardIn(into)?.side ?? Side.white,
   );
   if (wanted == null || !context.mounted) return;
   final result = await announce(
     context,
-    library.createChapter(into, wanted.name, rootMoves: wanted.rootMoves),
+    library.createChapter(
+      into,
+      wanted.name,
+      inside: inside,
+      rootMoves: wanted.rootMoves,
+    ),
     thing: 'chapter',
     name: wanted.name,
     failed: 'Could not create the chapter.',
   );
   if (!context.mounted || result is! LibraryAdded) return;
   onOpen(result.first);
+}
+
+/// Where a new chapter of [into] may start, the likeliest first: the position
+/// on the board when that is further on than the chapter [inside] starts and no
+/// chapter starts there yet, then where that one does, then the initial
+/// position.
+List<StartChoice> _startsFor(
+  Library library,
+  RepertoireFolder into,
+  ChapterRef? inside,
+) {
+  final held = inside?.heading.rootMoves ?? const <String>[];
+  final board = library.boardIn(into)?.moves;
+  final further =
+      board != null &&
+      board.length > held.length &&
+      // Another chapter has that start already.
+      !into.chapters.any(
+        (ref) => ref.heading.rootMoves.join(' ') == board.join(' '),
+      ) &&
+      '${board.join(' ')} '.startsWith(
+        held.isEmpty ? '' : '${held.join(' ')} ',
+      );
+  return _apart([
+    if (further) (label: 'Board position', moves: board),
+    if (held.isNotEmpty) (label: 'Outer chapter', moves: held),
+    if (!further && board != null) (label: 'Board position', moves: board),
+    (label: 'Initial position', moves: const []),
+  ]);
+}
+
+/// [starts] without the ones that come to the moves of one before.
+List<StartChoice> _apart(List<StartChoice> starts) {
+  final seen = <String>{};
+  return [
+    for (final start in starts)
+      if (seen.add(start.moves.join(' '))) start,
+  ];
+}
+
+/// Asks where [chapter] of [folder] starts, and starts it there.
+Future<void> startChapterElsewhere(
+  BuildContext context,
+  Library library,
+  RepertoireFolder folder,
+  ChapterRef chapter,
+) async {
+  final say = StatusScope.of(context);
+  final read = await library.chapterAt(chapter);
+  if (!context.mounted) return;
+  final moves = read == null ? null : startMoves(read);
+  if (read == null || moves == null) {
+    say(
+      read == null
+          ? 'Could not read the chapter.'
+          : 'Its lines start from a position that no moves lead to.',
+    );
+    return;
+  }
+  final board = library.boardIn(folder)?.moves;
+  final chosen = await showStartDialog(
+    context,
+    moves: moves,
+    starts: _apart([
+      if (board != null) (label: 'Board position', moves: board),
+      (label: 'Initial position', moves: const []),
+    ]),
+    side: read.side,
+    refusal: (moves) => switch (startSet(read, moves)) {
+      ChapterEditRefused() => 'No line of this chapter goes there.',
+      _ => null,
+    },
+  );
+  if (chosen == null || !context.mounted) return;
+  await announce(
+    context,
+    library.startChapter(chapter, chosen),
+    thing: 'chapter',
+    name: chapter.name,
+    failed: 'Could not change where the chapter starts.',
+    reload: library.reloadOpenChapter,
+  );
 }
 
 Future<void> renameRepertoire(

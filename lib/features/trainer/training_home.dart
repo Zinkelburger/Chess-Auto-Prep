@@ -282,7 +282,7 @@ class _TrainingHomeState extends State<TrainingHome> {
   Widget _chapters() {
     final chapters = [
       for (final chapter in _ready.chapters)
-        if (chapter.ref.name.toLowerCase().contains(_wanted)) chapter,
+        if (chapter.ref.fullName.toLowerCase().contains(_wanted)) chapter,
     ];
     if (chapters.isEmpty) return _nothing('No chapters here yet.');
     return ListView.builder(

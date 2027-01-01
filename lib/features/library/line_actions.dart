@@ -80,7 +80,7 @@ final class LineActions {
       label: (to) => switch (to) {
         _NewChapter(name: null) => 'New chapter',
         _NewChapter(:final name?) => 'New chapter “$name”',
-        _Existing(:final ref) => ref.name,
+        _Existing(:final ref) => ref.fullName,
       },
       hint: 'Type a chapter',
       empty: 'This repertoire has no other chapter.',

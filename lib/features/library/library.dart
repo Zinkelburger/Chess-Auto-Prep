@@ -7,9 +7,11 @@ import 'package:path/path.dart' as p;
 import '../../chess/pgn/chapter.dart';
 import '../../chess/pgn/chapter_edit.dart';
 import '../../chess/pgn/chapter_sections.dart';
+import '../../chess/pgn/line_edits.dart' show startPath, startSet;
 import '../../diagnostics/log.dart';
 import '../../storage/backup_history.dart';
 import '../../storage/chapter_files.dart';
+import '../../storage/chapter_tree.dart';
 import '../../storage/deleted_chapters.dart';
 import '../../storage/document_ref.dart';
 import '../../storage/pending_writes.dart';
@@ -23,6 +25,8 @@ import '../../workspace/book/repertoire_catalog.dart';
 import '../../workspace/document/document_saver.dart';
 import '../../workspace/document/document_session.dart';
 import '../../workspace/document/session_results.dart';
+import 'chapter_places.dart';
+import 'chapter_start.dart' show rootMovesFromBoard;
 import 'file_changes.dart';
 import 'file_edits.dart';
 import 'library_imports.dart';
@@ -241,22 +245,37 @@ final class Library extends ChangeNotifier {
 
   /// A chapter takes the side of the repertoire it is added to, read from a
   /// chapter already in it, so a Black repertoire does not grow a White one.
-  /// The answer names it, for the caller to open.
+  /// The answer names it, for the caller to open. It goes at the top of the
+  /// repertoire, or into the chapter [inside].
   /// [rootMoves] is where its lines start when that is not the start: the
   /// position the user had on the board when they asked for it.
   Future<LibraryResult> createChapter(
     RepertoireFolder into,
     String name, {
+    ChapterRef? inside,
     List<String> rootMoves = const [],
   }) => _run('create the chapter $name in ${into.name}', () async {
-    final side = await _sideOf(into);
+    final side = await _sideOf([?inside, ...into.chapters]);
     final (folder, failed) = await _folderOf(into);
     if (failed != null) return failed;
-    final ref = DocumentRef(p.join(folder, '$name.pgn'));
-    await _listBelow(into, ChapterRef.at(ref.path));
-    final result = await _create(ref, name, side, rootMoves: rootMoves);
+    final holder = switch (inside) {
+      null => folder,
+      // A repertoire that was one file has just moved into its folder.
+      _ when inside.path == into.path => chapterFolder(
+        inside.inFile(p.join(folder, p.basename(inside.path))),
+      ),
+      _ => chapterFolder(inside),
+    };
+    final ref = ChapterRef.at(p.join(holder, '$name.pgn'));
+    await _places.listBelow(into, folder, [ref]);
+    final result = await _create(
+      DocumentRef(ref.path),
+      name,
+      side,
+      rootMoves: rootMoves,
+    );
     if (result is! LibraryDone) return result;
-    return LibraryAdded(ChapterRef.at(ref.path), chapters: 1, lines: 0);
+    return LibraryAdded(ref, chapters: 1, lines: 0);
   });
 
   /// [board] — the analysis board — as a new chapter [name] of [into]. It
@@ -272,7 +291,7 @@ final class Library extends ChangeNotifier {
     if (failed != null) return failed;
     final ref = DocumentRef(p.join(folder, '$name.pgn'));
     final games = writeChapter(board).substring(board.preamble.length);
-    await _listBelow(into, ChapterRef.at(ref.path));
+    await _places.listBelow(into, folder, [ChapterRef.at(ref.path)]);
     final result = await _create(ref, name, board.side, games: games);
     if (result is! LibraryDone) return result;
     return LibraryAdded(
@@ -309,8 +328,9 @@ final class Library extends ChangeNotifier {
         if (_unsaved(ref.path) case final unsaved?) return unsaved;
         if (ref.section case final section?) {
           final renamed = ChapterRef.at(ref.path, section: name.trim());
-          await _listInPlace(ref, renamed);
-          return _edits.editFile(
+          if (_unsaved(chapterFolder(ref)) case final unsaved?) return unsaved;
+          await _places.listInPlace(ref, renamed);
+          final result = await _edits.editFile(
             ref,
             (file) {
               // Asked again after a rename that landed without saying so.
@@ -325,11 +345,48 @@ final class Library extends ChangeNotifier {
               SectionRename(path: ref.path, from: section, to: name.trim()),
             ]),
           );
+          return _places.followSection(result, ref, renamed);
         }
         final to = p.join(p.dirname(ref.path), '$name.pgn');
-        await _listInPlace(ref, ChapterRef.at(to));
-        return _relocate(ref, DocumentRef(to));
+        if (_unsaved(chapterFolder(ref)) case final unsaved?) return unsaved;
+        await _places.listInPlace(ref, ChapterRef.at(to));
+        return _places.relocate(ref, DocumentRef(to));
       });
+
+  /// Starts [ref], which has its file to itself, after [moves].
+  Future<LibraryResult> startChapter(ChapterRef ref, List<String> moves) =>
+      _run('start ${ref.path} elsewhere', () async {
+        if (_unsaved(ref.path) case final unsaved?) return unsaved;
+        final result = await _edits.editFile(ref, (c) => startSet(c, moves));
+        if (_session.source?.path == ref.path) {
+          if (_session.chapter case final chapter?) {
+            _session.cursor.goTo(startPath(chapter));
+          }
+        }
+        return result;
+      });
+
+  /// The moves to the position on the board and whose side it is seen from,
+  /// while a chapter of [folder] is on it: where a new chapter there is likely
+  /// to start.
+  ({List<String>? moves, Side side})? boardIn(RepertoireFolder folder) {
+    final chapter = _session.chapter;
+    final open = _session.source;
+    if (chapter == null ||
+        open == null ||
+        !folder.chapters.any((ref) => ref.path == open.path)) {
+      return null;
+    }
+    return (
+      moves: rootMovesFromBoard(chapter, _session.cursor.value),
+      side: chapter.side,
+    );
+  }
+
+  /// What is in [ref]: the chapter on the board as it is there, another as it
+  /// is on disk; null for one that cannot be read.
+  Future<Chapter?> chapterAt(ChapterRef ref) async =>
+      _session.source == ref ? _session.chapter : await chapterForSearch(ref);
 
   /// Lists the chapters of [folder] in the order [chapters] stand from now on.
   Future<LibraryResult> arrangeChapters(
@@ -343,54 +400,65 @@ final class Library extends ChangeNotifier {
     return const LibraryDone();
   });
 
-  /// Whether the chapters of [folder] can be put in an order: a repertoire
-  /// that is one file has them in the order the file does.
-  bool ordersChapters(RepertoireFolder folder) =>
-      folder.chapters.length > 1 &&
-      !folder.chapters.any((chapter) => chapter.path == folder.path);
+  /// Puts [chapter] of [folder] into the chapter [inside], or at the top of
+  /// the repertoire, next to [beside] there or last; see [ChapterPlaces.place].
+  Future<LibraryResult> placeChapter(
+    RepertoireFolder folder,
+    ChapterRef chapter, {
+    required ChapterRef? inside,
+    ChapterRef? beside,
+    bool after = true,
+  }) => _run('place ${chapter.path}', () async {
+    if (_unsavedWithin(chapter) case final unsaved?) return unsaved;
+    final result = await _places.place(
+      folder,
+      chapter,
+      inside: inside,
+      shared: sharesFile(chapter),
+      beside: beside,
+      after: after,
+    );
+    await catalog.relist();
+    return result;
+  });
 
-  /// Gives [added], about to be written into [into]'s folder, its place below
-  /// the chapters there. An order that cannot be kept, which is logged, only
-  /// lists it by its name.
-  Future<void> _listBelow(RepertoireFolder into, ChapterRef added) async {
-    final chapters = _listed(into.path)?.chapters ?? into.chapters;
-    // The name is taken, and the chapter that has it keeps its place.
-    if (chapters.contains(added)) return;
-    final folder = p.dirname(added.path);
-    await _files.arrange(folder, [
-      for (final ref in chapters)
-        // A repertoire that was one file has just moved into its folder.
-        if (ref.path == into.path)
-          ref.inFile(p.join(folder, p.basename(ref.path)))
-        else
-          ref,
-      added,
-    ]);
+  /// Whether the chapters of [folder] can be put in an order.
+  bool ordersChapters(RepertoireFolder folder) => ChapterPlaces.ordered(folder);
+
+  /// The chapters whose own are folded away in the lists, by
+  /// [chapterFolder]; for as long as the app runs.
+  final _folded = <String>{};
+
+  bool folded(ChapterRef chapter) => _folded.contains(chapterFolder(chapter));
+
+  /// The chapters of [folder] the lists show: all but those in a folded one.
+  List<ChapterNode> shownIn(RepertoireFolder folder) {
+    Iterable<ChapterNode> under(ChapterNode node) sync* {
+      yield node;
+      if (folded(node.ref)) return;
+      for (final child in node.children) {
+        yield* under(child);
+      }
+    }
+
+    return [
+      for (final root in ChapterTree.of(folder.path, folder.chapters).roots)
+        ...under(root),
+    ];
   }
 
-  /// Gives [to], which [from] is about to be called, the place [from] has.
-  Future<void> _listInPlace(ChapterRef from, ChapterRef to) async {
-    for (final folder in repertoires) {
-      if (!ordersChapters(folder) || !folder.chapters.contains(from)) continue;
-      if (folder.chapters.contains(to)) return;
-      await _files.arrange(folder.path, [
-        for (final ref in folder.chapters) ...[ref, if (ref == from) to],
-      ]);
-    }
-  }
-
-  RepertoireFolder? _listed(String path) {
-    for (final folder in repertoires) {
-      if (folder.path == path) return folder;
-    }
-    return null;
+  /// Hides or shows the chapters in [chapter].
+  void fold(ChapterRef chapter, {required bool folded}) {
+    final folder = chapterFolder(chapter);
+    if (folded ? !_folded.add(folder) : !_folded.remove(folder)) return;
+    notifyListeners();
   }
 
   /// A chapter file moves to the other repertoire. A chapter of a course
   /// file is part of that file and goes where the file goes.
   Future<LibraryResult> moveChapter(ChapterRef ref, RepertoireFolder to) =>
       _run('move ${ref.path} to ${to.name}', () async {
-        if (_unsaved(ref.path) case final unsaved?) return unsaved;
+        if (_unsavedWithin(ref) case final unsaved?) return unsaved;
         if (sharesFile(ref)) {
           return const LibraryFailure(
             'a chapter of a course file moves with its file',
@@ -402,16 +470,19 @@ final class Library extends ChangeNotifier {
         final (folder, failed) = await _folderOf(to);
         if (failed != null) return failed;
         final target = p.join(folder, p.basename(ref.path));
-        await _listBelow(to, ChapterRef.at(target));
-        return _relocate(ref, DocumentRef(target));
+        await _places.listBelow(to, folder, _places.moved(ref, target));
+        return _places.relocate(ref, DocumentRef(target));
       });
 
   /// A chapter file goes to the recovery folder; a chapter of a course file
   /// is its games, which are taken out of the file — undo puts them back —
-  /// and the file's other chapters stay.
+  /// and the file's other chapters stay. The chapters in it go first, each to
+  /// recovery, so one that refuses leaves it with the rest still in it.
   Future<LibraryResult> deleteChapter(ChapterRef ref) =>
       _run('delete ${ref.path}', () async {
-        if (_unsaved(ref.path) case final unsaved?) return unsaved;
+        if (_unsavedWithin(ref) case final unsaved?) return unsaved;
+        final within = await _removeFiles(chaptersIn(ref).reversed);
+        if (within is! LibraryDone) return within;
         if (sharesFile(ref)) {
           return _edits.editFile(
             ref,
@@ -420,6 +491,9 @@ final class Library extends ChangeNotifier {
         }
         return _remove(ref);
       });
+
+  /// The chapters in [ref], at every depth.
+  List<ChapterRef> chaptersIn(ChapterRef ref) => _places.inside(ref);
 
   /// Whether [ref] is one of several chapters its file holds by tag, so
   /// deleting it rewrites that file rather than moving one into recovery.
@@ -491,7 +565,7 @@ final class Library extends ChangeNotifier {
     final chapter = picked();
     if (chapter == null) return _sourceChanged;
     final ref = ChapterRef.at(p.join(folder, '$name.pgn'));
-    await _listBelow(into, ref);
+    await _places.listBelow(into, folder, [ref]);
     final written = await _write(DocumentRef(ref.path), name, chapter.side);
     if (written is! store.Created) return _createResult(written);
     final now = picked();
@@ -594,6 +668,10 @@ final class Library extends ChangeNotifier {
         null => null,
       };
 
+  /// The same for [chapter] and the chapters in it.
+  LibraryUnsaved? _unsavedWithin(ChapterRef chapter) =>
+      _unsaved(chapter.path) ?? _unsaved(chapterFolder(chapter));
+
   /// The same for the lines of the chapter on the board going elsewhere.
   LibraryUnsaved? get _unsavedHere =>
       _session.hasHeldEdits ? LibraryUnsaved(_session.source!.fileName) : null;
@@ -671,6 +749,12 @@ final class Library extends ChangeNotifier {
     if (open == _showing) return;
     _showing = open;
     if (open == null || !p.isWithin(_root, open.path)) return;
+    // The chapter on the board is in sight in the lists.
+    final hidden = _folded.where((folder) => p.isWithin(folder, open.path));
+    if (hidden.isNotEmpty) {
+      _folded.removeAll(hidden.toList());
+      notifyListeners();
+    }
     if (listsChapter(_state, open.path)) return;
     unawaited(refresh());
   }
@@ -723,10 +807,10 @@ final class Library extends ChangeNotifier {
         store.IoFailure(:final detail) => LibraryFailure(detail),
       };
 
-  /// The side [folder] trains, from the first chapter that can be read.
-  /// A folder nobody can read is White, which is what an unmarked chapter is.
-  Future<Side> _sideOf(RepertoireFolder folder) async {
-    for (final chapter in folder.chapters) {
+  /// The side [chapters] train, from the first that can be read. Where none
+  /// can it is White, which is what an unmarked chapter is.
+  Future<Side> _sideOf(List<ChapterRef> chapters) async {
+    for (final chapter in chapters) {
       if (await _store.open(chapter) case store.Opened(:final text)) {
         return chapterSide(text);
       }
@@ -739,6 +823,12 @@ final class Library extends ChangeNotifier {
     saver: _saver,
     session: _session,
     books: _books,
+  );
+
+  late final _places = ChapterPlaces(
+    files: _files,
+    changes: _changes,
+    repertoires: () => repertoires,
   );
 
   late final _imports = LibraryImports(
@@ -790,9 +880,20 @@ final class Library extends ChangeNotifier {
   /// A course file is listed once for each chapter it holds and goes to
   /// recovery once, whole.
   Future<LibraryResult> _deleteFolder(RepertoireFolder folder) async {
+    final removed = await _removeFiles(folder.chapters);
+    if (removed is LibraryDone &&
+        !folder.chapters.any((c) => c.path == folder.path)) {
+      await _files.removeIfEmpty(folder.path);
+    }
+    return removed;
+  }
+
+  /// The files of [chapters] to recovery one after another, stopping at the
+  /// first that refuses.
+  Future<LibraryResult> _removeFiles(Iterable<ChapterRef> chapters) async {
     final repointed = <records.RepointResult>[];
     final removed = <String>{};
-    for (final chapter in folder.chapters) {
+    for (final chapter in chapters) {
       final file = chapter.wholeFile;
       if (!removed.add(file.path)) continue;
       final result = await _remove(file);
@@ -801,9 +902,6 @@ final class Library extends ChangeNotifier {
         continue;
       }
       return LibraryStoppedAt(file.name, result);
-    }
-    if (!folder.chapters.any((c) => c.path == folder.path)) {
-      await _files.removeIfEmpty(folder.path);
     }
     return LibraryDone(training: foldedRepoint(repointed));
   }

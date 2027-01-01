@@ -8,7 +8,8 @@ actually play, and with the lines due today reviewed.
 
 Code: `lib/features/library/` (the `Library` owner, `LibraryPanel`,
 `OutlinePanel`, `ChapterOutline`, the menus' rows in `repertoire_menu.dart`,
-the chapters' order in `chapter_order_drag.dart`,
+where chapters stand and go in `chapter_places.dart` and
+`chapter_order_drag.dart`, where one starts in `chapter_start.dart`,
 line transfers, deleted chapters, version history, PGN drop),
 `lib/features/books/books_panel.dart`, and
 `lib/features/trainer/due_today.dart` with `training_problem.dart`; wired by
@@ -20,7 +21,8 @@ in `lib/workspace/book/`, the Replies tab (`replies.dart`, `replies_pane.dart`,
 `gap_hunt.dart`, `gap_tour.dart`, `gap_walk.dart`), the Audit tab
 (`chapter_audit.dart`, `audit_pane.dart`, `lib/chess/audit/`),
 `lib/storage/chapter_files.dart` (with `chapter_directory.dart`,
-`chapter_order.dart` and `deleted_chapters.dart`), `pgn_document_store.dart`, `training_records.dart`,
+`chapter_order.dart`, `chapter_tree.dart` and `deleted_chapters.dart`),
+`pgn_document_store.dart`, `training_records.dart`,
 `book_list.dart`, `book_file.dart`, `book_references.dart`, and
 `lib/chess/pgn/` (chapter, sections, import, LineID pins). Training itself is
 [training.md](training.md), the Expectimax tab [generation.md](generation.md),
@@ -47,10 +49,12 @@ column has two pages at every window width, `Repertoires` (the list) and
   `New chapter`, `Delete`. Rows are sorted by name. Expanding shows the
   chapter rows; the open chapter is highlighted, and while its repertoire is
   folded that row's name is bold. A double click types over the name.
-- **Chapter row** (in the list) — name, `2 due` when lines are; `Rename`, `Move
-  up`, `Move down`, `Move to` (another repertoire, picked from a searchable
-  list), `Version history`, `Delete` on a right click. Dragging it puts it
-  elsewhere among its repertoire's chapters. Row actions are disabled while
+- **Chapter row** (in the list) — name, `2 due` when lines are; a chapter that
+  is in another stands in from it, and one that has others has a `⌄` that hides
+  them. A right click has `New chapter inside`, `Starting position`, `Rename`,
+  `Move up`, `Move down`, `Move to` (a chapter of the repertoire, its top, or
+  another repertoire, picked from a searchable list), `Version history` and
+  `Delete`. Dragging it puts it beside another chapter or in it. Row actions are disabled while
   another catalog change runs.
 - **Deleted chapters** — in place of the list: `Back to repertoires`, one row
   per chapter with `Restore`; empty: `Chapters you delete can be restored
@@ -67,8 +71,9 @@ column has two pages at every window width, `Repertoires` (the list) and
   draft), `Proposed` for a draft or `3 due` when lines are, and how many lines
   it has on hover. Its menu is the one it has in the list, it is dragged the
   same way, and a double click types over its name.
-  The chapter's root moves are under the name when it does not start at the
-  initial position. Lines may be dropped on any chapter but the open one.
+  The moves a chapter starts after are under its name, for one in another only
+  those past that one's start, and none where the name says them (`4. d4`).
+  Opening a chapter in a folded one shows it. Lines may be dropped on any chapter but the open one.
 - **Outline line rows** — the open chapter's lines by name, the end of a name
   kept when it does not fit (`2.Nc3 Nf6… #7`) and the moves on hover; a line
   that shares its name with the others is shown by its moves. A search shows
@@ -210,16 +215,35 @@ opponent (needs 8+ lines), else the side most lines end on (4+ lines).
 Repertoire ▸ `Play as Black` / `Play as White` changes it later.
 
 **New chapter** — outline `+`, File ▸ `New chapter`, or a repertoire's or
-line's right click → name, plus `Starts`: `From here` (the board's moves become
-the chapter's `// Root:`) or `From the start` → the file opens at once with the
-repertoire's side → `A chapter named "X" already exists.`
+line's right click → a name and the starting position, shown on a small board:
+`Board position`, `Initial position`, or any moves typed in `After the moves`
+(`Nf6 cannot be played there.` while they cannot be). They become the chapter's
+`// Root:`. The file opens at once with the repertoire's side → `A chapter named
+"X" already exists.`
 
-**Order the chapters** — drag a chapter, in the outline or in the list, to where
-the line shows, or `Move up` / `Move down` on its right click. The order is kept
+**A chapter in a chapter** — right click ▸ `New chapter inside`, to any depth.
+It starts at the board's position when that is further on than the outer chapter
+starts and no chapter has it, else where the outer one does (`Outer chapter`),
+and is called after the moves between (`4. d4`) until a name is typed. A name
+typed that is moves from there starts it after them. Renaming, moving or deleting
+a chapter takes the ones in it along; if they cannot follow, neither goes.
+Deleting says how many go (`Delete “Cozio” and the 3 chapters in it?`), and each
+is restored by itself.
+
+**Change where a chapter starts** — the button under its name over the moves, on
+Edit (`Starts after 3... Nge7`), or right click ▸ `Starting position` → the same
+board and moves → the chapter opens there from then on. Its lines stay as they
+are, so a chapter that has some starts where one of them goes: `No line of this
+chapter goes there.` The chapters of a course file start where it does.
+
+**Order the chapters** — drag a chapter, in the outline or in the list: on the
+edge of another it lands beside it, where the line shows, and on the middle of
+another, which is tinted, in it. `Move up` / `Move down` on its right click go
+past the chapters beside it. A chapter of a course file stays on its level. The order is kept
 with the repertoire (`.chapter-order.json`). A chapter made or moved in comes
 last, and a renamed one keeps its place; until any of these happens they are
 sorted by file name. A repertoire that is one loose `.pgn` keeps its file's
-order. → `Could not keep the new order.`
+order. → `Could not move the chapter.`
 
 **Type over a name** — a double click on a line, a chapter in the outline or a
 repertoire puts its name in a field where it stands. Enter or a click elsewhere
@@ -346,7 +370,10 @@ longer available.`, `Could not rename the book.`, `Could not delete the book.`
 ## Data
 
 - `Documents/repertoires/<repertoire>/` is a repertoire. Every `.pgn` under
-  it, subfolders included, is a chapter file; dot-folders, `.import-*` staging
+  it, subfolders included, is a chapter file, and the chapters in `Cozio.pgn` are
+  the files of the folder `Cozio/` beside it (`storage/chapter_tree.dart`); those
+  in a chapter of a course file are in `<file>/<chapter>/`. A chapter in a folder
+  no chapter has the name of is listed in the nearest one there is; dot-folders, `.import-*` staging
   folders and `*_raw_games.pgn` are skipped. A `.pgn` directly under
   `repertoires/` is a repertoire of one chapter; adding or moving a chapter
   into it first moves the file into a `<name>/` folder.

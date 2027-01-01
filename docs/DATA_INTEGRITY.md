@@ -32,7 +32,7 @@ and is quarantined if unreadable; *derived* may be discarded and rebuilt.
 | Store | Path | Format | Authority |
 |---|---|---|---|
 | Repertoires | Documents `repertoires/<repertoire>/` | Chapter PGNs, or one course PGN with `[ChapterName]` games ([course files](ARCHITECTURE.md#course-files)) | Kept |
-| Order of the chapters | `.chapter-order.json` in the repertoire's folder | JSON: chapters by path below the folder and `[ChapterName]`; a chapter it does not name comes last | Kept |
+| Order of the chapters | `.chapter-order.json` in the repertoire's folder | JSON: chapters by path below the folder (those in `Cozio.pgn` are in `Cozio/`) and `[ChapterName]`; a chapter it does not name comes last | Kept |
 | Studies | Documents `studies/` | Multi-chapter PGNs | Kept |
 | PGN collections | Documents `pgn_collections/` | Imported PGN copies; `master games/` holds one file per player added from the master database | Kept |
 | Puzzles | Documents `tactics_sets/Default.pgn` | Puzzle PGN with an analysed-games line | Kept |

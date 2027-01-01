@@ -21,7 +21,9 @@ typedef SeenMove = List<(IndexedMove, ChapterRef)>;
 /// its own name there, else with whose it is, since every repertoire has its
 /// `Main`.
 String chapterNameIn(String? repertoire, ChapterRef ref) =>
-    ref.repertoire == repertoire ? ref.name : '${ref.repertoire} · ${ref.name}';
+    ref.repertoire == repertoire
+    ? ref.fullName
+    : '${ref.repertoire} · ${ref.fullName}';
 
 /// One move the book plays, and the chapters that play it.
 final class BookMove {

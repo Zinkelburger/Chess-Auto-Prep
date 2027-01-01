@@ -11,6 +11,7 @@ import '../../chess/pgn/chapter_sections.dart';
 import '../../chess/pgn/comment_edits.dart' as edits;
 import '../../chess/pgn/game_tree.dart';
 import '../../chess/pgn/games_written.dart';
+import '../../chess/pgn/line_edits.dart' as edits;
 import '../../chess/pgn/tree_edit.dart';
 import '../../chess/pv_text.dart';
 import '../../chess/repetition.dart';
@@ -772,7 +773,7 @@ final class DocumentSession extends ChangeNotifier {
     _putUp(
       (chapter: chapter, view: view),
       file: (ref: ref, readOnly: readOnly),
-      cursor: const NodePath.root(),
+      cursor: edits.startPath(chapter),
       writer: () {
         _saver.opened(ref, revision, readOnly: readOnly);
         if (carried != null) _saver.restoreUndo(carried);

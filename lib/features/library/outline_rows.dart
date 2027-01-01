@@ -1,12 +1,16 @@
+import 'dart:math' show min;
+
 import 'package:flutter/material.dart';
 
 import '../../storage/chapter_files.dart';
+import '../../ui/app_icons.dart';
 import '../../ui/cut_name.dart';
 import '../../ui/file_names.dart';
 import '../../ui/list_row.dart';
 import '../../ui/move_notation.dart';
 import '../../ui/name_in_place.dart';
 import '../../ui/theme.dart';
+import '../../ui/tool_button.dart';
 import '../../workspace/document/document_session.dart';
 import 'chapter_outline.dart';
 
@@ -26,9 +30,15 @@ class ChapterRow extends StatelessWidget {
     this.onRename,
     this.asking = false,
     this.due = 0,
+    this.folded = false,
+    this.onFold,
   });
 
   final OutlineChapter chapter;
+
+  /// Whether the chapters in it are hidden, and what turns that.
+  final bool folded;
+  final VoidCallback? onFold;
 
   /// Whether a lesson asks for moves, so the chapter's own are blank.
   final bool asking;
@@ -64,28 +74,45 @@ class ChapterRow extends StatelessWidget {
   Widget _row(BuildContext context, {VoidCallback? edit, Widget? field}) {
     final theme = Theme.of(context);
     final heading = chapter.ref.heading;
-    final rooted = !heading.startsAtTheStart;
+    final rooted = chapter.start.isNotEmpty;
     return ListRow(
       onTap: () => onOpen(chapter.ref),
       onDoubleTap: edit,
       menu: menu,
       height: rooted ? outlineRowHeight + outlineRootHeight : outlineRowHeight,
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      padding: EdgeInsets.only(
+        left: chapter.nested ? Space.xs : Space.m,
+        right: Space.m,
+      ),
+      child: Row(
         children: [
-          field ?? _nameRow(theme),
-          if (rooted)
-            Tooltip(
-              message: asking ? '' : heading.rootText,
-              child: Text(
-                asking ? '' : heading.rootText,
-                overflow: TextOverflow.ellipsis,
-                style: outlineRootText.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
+          if (chapter.nested)
+            ChapterIndent(
+              depth: chapter.depth,
+              holds: chapter.holds,
+              folded: folded,
+              onFold: onFold,
             ),
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                field ?? _nameRow(theme),
+                if (rooted)
+                  Tooltip(
+                    message: asking ? '' : heading.rootText,
+                    child: Text(
+                      asking ? '' : chapter.start,
+                      overflow: TextOverflow.ellipsis,
+                      style: outlineRootText.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
         ],
       ),
     );
@@ -123,6 +150,44 @@ class ChapterRow extends StatelessWidget {
   }
 }
 
+/// The room before the name of a chapter that is in others, and the mark that
+/// folds the ones in it. From the fourth level on the names go no further in.
+class ChapterIndent extends StatelessWidget {
+  const ChapterIndent({
+    super.key,
+    required this.depth,
+    required this.holds,
+    required this.folded,
+    required this.onFold,
+  });
+
+  final int depth;
+  final int holds;
+  final bool folded;
+  final VoidCallback? onFold;
+
+  /// How far in the name of a chapter [depth] deep stands.
+  static double of(int depth) =>
+      min(depth, 4) * outlineIndent + outlineFoldWidth;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: of(depth),
+    child: holds == 0
+        ? null
+        : Align(
+            alignment: Alignment.centerRight,
+            child: ToolButton(
+              icon: folded ? AppIcons.collapsed : AppIcons.expanded,
+              size: IconSize.menu,
+              extent: const Size.square(outlineFoldWidth),
+              tooltip: folded ? 'Show its chapters' : 'Hide its chapters',
+              onPressed: onFold,
+            ),
+          ),
+  );
+}
+
 /// One line of the open chapter: its name, or its moves when it has none of
 /// its own, and the menu of what can be done to it. The moves of a named line
 /// are on hover: a few letters of both would tell neither. It can be picked up and dropped on a
@@ -138,9 +203,13 @@ class LineRow extends StatelessWidget {
     this.onDrop,
     this.onRename,
     this.actions,
+    this.indent = Space.m + outlineIndent,
   });
 
   final OutlineLine line;
+
+  /// How far in it stands under its chapter.
+  final double indent;
 
   /// The cursor is on one of this line's moves.
   final bool current;
@@ -196,10 +265,7 @@ class LineRow extends StatelessWidget {
       picked: selected,
       onTap: onTap,
       onDoubleTap: edit,
-      padding: const EdgeInsets.only(
-        left: Space.m + outlineIndent,
-        right: Space.m,
-      ),
+      padding: EdgeInsets.only(left: indent, right: Space.m),
       menu: actions,
       child:
           field ??

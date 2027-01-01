@@ -82,4 +82,69 @@ void main() {
     final chapter = parseChapter(name: 'W', text: whiteChapter);
     expect(chapter.tree.rootFen, Fen.initial);
   });
+
+  group('moves as they are typed', () {
+    test('are read with or without their numbers', () {
+      for (final typed in [
+        '1. e4 e5 2. Nf3',
+        '1.e4 e5 2.Nf3',
+        'e4 e5 Nf3',
+        ' 1.e4  1...e5\n2.Nf3 ',
+      ]) {
+        expect(readMoves(typed).sans, ['e4', 'e5', 'Nf3']);
+        expect(readMoves(typed).stuckAt, isNull);
+      }
+      expect(readMoves('').sans, isEmpty);
+    });
+
+    test('castle with noughts too', () {
+      expect(readMoves('1.e4 e5 2.Nf3 Nc6 3.Bb5 Nf6 4.0-0').sans.last, 'O-O');
+    });
+
+    test('stop at the first that cannot be played', () {
+      final read = readMoves('1. e4 e5 2. Nf6 Nc6');
+      expect(read.sans, ['e4', 'e5']);
+      expect(read.stuckAt, 'Nf6');
+    });
+  });
+
+  group('the root line of a heading', () {
+    const heading = '// Main\n// Color: Black\n// Created on today\n\n';
+
+    test('goes under the side, is rewritten in place and taken out', () {
+      final rooted = preambleWithRoot(heading, ['e4', 'e5']);
+      expect(
+        rooted,
+        '// Main\n// Color: Black\n// Root: 1. e4 e5\n// Created on today\n\n',
+      );
+      expect(
+        preambleWithRoot(rooted, ['d4']),
+        rooted.replaceFirst('1. e4 e5', '1. d4'),
+      );
+      expect(preambleWithRoot(rooted, const []), heading);
+    });
+
+    test('keeps the line ends of the file', () {
+      final windows = heading.replaceAll('\n', '\r\n');
+      expect(
+        preambleWithRoot(windows, ['e4']),
+        contains('// Color: Black\r\n// Root: 1. e4\r\n// Created'),
+      );
+    });
+  });
+
+  test('the moves to where a chapter’s games start are those of its root line '
+      'up to there', () {
+    const heading = ChapterHeading(rootMoves: ['e4', 'e5', 'Nf3']);
+    expect(movesToRoot(heading, Fen.initial), isEmpty);
+    expect(movesToRoot(heading, heading.rootFen), ['e4', 'e5', 'Nf3']);
+    expect(
+      movesToRoot(heading, const ChapterHeading(rootMoves: ['e4']).rootFen),
+      ['e4'],
+    );
+    expect(
+      movesToRoot(heading, const ChapterHeading(rootMoves: ['d4']).rootFen),
+      isNull,
+    );
+  });
 }

@@ -105,13 +105,11 @@ class _OutlinePanelState extends State<OutlinePanel> {
   /// A chapter made with the board on a position can start there: that is
   /// how a chapter for one opening is set up, and its root is what the
   /// outline then prints under its name.
-  Future<void> _newChapter() => newChapter(
-    context,
-    widget.library,
-    widget.outline,
-    widget.session,
-    widget.onMade,
-  );
+  Future<void> _newChapter() async {
+    final into = widget.outline.repertoire;
+    if (into == null) return;
+    await newChapter(context, widget.library, into, widget.onMade);
+  }
 
   LineActions get _actions => LineActions(
     library: widget.library,
@@ -290,6 +288,7 @@ class _OutlinePanelState extends State<OutlinePanel> {
         chapter,
         folder: widget.outline.repertoire,
         onRestored: widget.onOpen,
+        onMade: widget.onMade,
       );
     }
     final history = chapterHistory(
@@ -313,6 +312,11 @@ class _OutlinePanelState extends State<OutlinePanel> {
       child: ChapterRow(
         chapter: chapter,
         asking: widget.asking,
+        folded: widget.library.folded(chapter.ref),
+        onFold: () => widget.library.fold(
+          chapter.ref,
+          folded: !widget.library.folded(chapter.ref),
+        ),
         due: widget.dueIn?.call(chapter.ref) ?? 0,
         onOpen: widget.onOpen,
         onRename: stays || widget.library.busy
@@ -334,13 +338,21 @@ class _OutlinePanelState extends State<OutlinePanel> {
         row,
         if (outline.query.trim().isNotEmpty)
           for (final line in outline.matchesIn(chapter.ref))
-            (_) => LineRow(line: line, onTap: () => widget.onOpen(chapter.ref)),
+            (_) => LineRow(
+              line: line,
+              indent: _lineIndent(chapter),
+              onTap: () => widget.onOpen(chapter.ref),
+            ),
       ];
     }
     final lines = outline.lines;
     return [
       row,
-      if (lines.isEmpty)
+      // A chapter that only holds others has no lines to miss.
+      if (lines.isEmpty &&
+          (chapter.holds == 0 ||
+              outline.atPosition ||
+              outline.query.trim().isNotEmpty))
         (_) => ListMessage(
           outline.query.trim().isNotEmpty
               ? 'Nothing matches "${outline.query}".'
@@ -349,26 +361,33 @@ class _OutlinePanelState extends State<OutlinePanel> {
               : 'No lines yet.',
           inset: Space.m,
         ),
-      for (final line in lines) (_) => _lineRow(line, chapter.ref),
+      for (final line in lines) (_) => _lineRow(line, chapter),
     ];
   }
+
+  double _lineIndent(OutlineChapter chapter) => chapter.nested
+      ? Space.xs + ChapterIndent.of(chapter.depth) + Space.m
+      : Space.m + outlineIndent;
 
   /// The row follows whether it is [ChapterOutline.isCurrent] by itself,
   /// so the cursor going from one line to another redraws those two rows
   /// and not the list.
-  Widget _lineRow(OutlineLine line, ChapterRef open) => ValueListenableBuilder(
-    valueListenable: widget.outline.isCurrent(line.game),
-    builder: (context, current, _) => _lineRowAt(line, open, current: current),
-  );
+  Widget _lineRow(OutlineLine line, OutlineChapter open) =>
+      ValueListenableBuilder(
+        valueListenable: widget.outline.isCurrent(line.game),
+        builder: (context, current, _) =>
+            _lineRowAt(line, open, current: current),
+      );
 
   Widget _lineRowAt(
     OutlineLine line,
-    ChapterRef open, {
+    OutlineChapter open, {
     required bool current,
   }) {
     _forgetStalePicks();
     return LineRow(
       line: line,
+      indent: _lineIndent(open),
       current: current,
       selected: _selected.contains(line.game),
       drag: widget.fixed ? null : _dragOf(line),
@@ -377,7 +396,7 @@ class _OutlinePanelState extends State<OutlinePanel> {
           ? null
           : (name) => _actions.name(context, line, name),
       onDrop: (drag) =>
-          _actions.move(context, drag, open, asSidelineOf: line.game),
+          _actions.move(context, drag, open.ref, asSidelineOf: line.game),
       actions: widget.fixed
           ? null
           : [

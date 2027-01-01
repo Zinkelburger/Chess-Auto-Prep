@@ -2,9 +2,12 @@ import 'package:dartchess/dartchess.dart' show Side;
 
 import 'chapter.dart';
 import 'chapter_edit.dart';
+import 'chapter_heading.dart';
 import 'game_text.dart';
+import 'game_tree.dart';
 import 'games_written.dart';
 import 'rewrite_gate.dart';
+import 'tree_edit.dart';
 
 /// Editing a chapter's lines as lines: what a line is called, whether it is
 /// in the file at all, and which side the whole chapter is for.
@@ -42,6 +45,63 @@ ChapterEdit sideSet(Chapter chapter, Side side) {
   if (chapter.side == side) return const ChapterUnchanged();
   return ChapterEdited(
     withSide(chapter, side),
+    GamesArranged(
+      order: [for (var index = 0; index < chapter.lines.length; index++) index],
+      before: chapter.lines.length,
+      heading: true,
+    ),
+  );
+}
+
+/// The moves [chapter] starts after, from the initial position: what its
+/// `// Root:` line says, or where its games start; null for games that start
+/// from a position no moves are known to.
+List<String>? startMoves(Chapter chapter) {
+  final heading = readHeading(chapter.preamble);
+  if (movesToRoot(heading, chapter.tree.rootFen) == null) return null;
+  return heading.rootMoves;
+}
+
+/// Where the move [chapter] starts after stands in its tree: the root, but for
+/// one whose games are written from further back than it starts.
+NodePath startPath(Chapter chapter) {
+  if (chapter.game != null) return const NodePath.root();
+  final heading = readHeading(chapter.preamble);
+  final before = movesToRoot(heading, chapter.tree.rootFen);
+  if (before == null) return const NodePath.root();
+  return pathOfSans(
+        chapter.tree,
+        heading.rootMoves.skip(before.length).toList(),
+      ) ??
+      const NodePath.root();
+}
+
+/// [chapter] starting after [moves]: its `// Root:` line, which is where it
+/// opens and what the lists say of it. Its games stay as they are, so a
+/// chapter with lines starts somewhere they go through.
+ChapterEdit startSet(Chapter chapter, List<String> moves) {
+  final heading = readHeading(chapter.preamble);
+  if (heading.rootMoves.join(' ') == moves.join(' ')) {
+    return const ChapterUnchanged();
+  }
+  final wanted = ChapterHeading(rootMoves: moves);
+  if (!chapter.tree.isEmpty) {
+    final before = movesToRoot(wanted, chapter.tree.rootFen);
+    if (before == null ||
+        pathOfSans(chapter.tree, moves.skip(before.length).toList()) == null) {
+      return const ChapterEditRefused('no line of this chapter goes there');
+    }
+  }
+  return ChapterEdited(
+    Chapter(
+      name: chapter.name,
+      side: chapter.side,
+      preamble: preambleWithRoot(chapter.preamble, moves),
+      lines: chapter.lines,
+      tree: chapter.tree.isEmpty && chapter.lines.isEmpty
+          ? GameTree(rootFen: wanted.rootFen)
+          : chapter.tree,
+    ),
     GamesArranged(
       order: [for (var index = 0; index < chapter.lines.length; index++) index],
       before: chapter.lines.length,

@@ -1,9 +1,11 @@
 import 'dart:io';
 
+import 'package:chess_auto_prep/chess/pgn/game_tree.dart';
 import 'package:chess_auto_prep/features/library/library.dart';
 import 'package:chess_auto_prep/features/library/library_state.dart';
 import 'package:chess_auto_prep/storage/chapter_directory.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
+import 'package:chess_auto_prep/storage/chapter_tree.dart';
 import 'package:chess_auto_prep/storage/deleted_chapters.dart';
 import 'package:chess_auto_prep/storage/pgn_file_store.dart';
 import 'package:chess_auto_prep/workspace/document/document_saver.dart';
@@ -231,6 +233,256 @@ void main() {
     );
     expect(exists('repertoires/Sidelines/Modern.pgn'), isTrue);
     expect(reviews(), contains(at('repertoires/Sidelines/Modern.pgn')));
+  });
+
+  group('a chapter in a chapter', () {
+    /// Benoni: Main, and Modern with `7. Nf3` in it, which holds `7... Bg7`.
+    Future<void> nested() async {
+      await library.createRepertoire('Benoni', Side.black);
+      await library.createChapter(named('Benoni'), 'Modern');
+      await library.createChapter(
+        named('Benoni'),
+        '7. Nf3',
+        inside: chapter('Benoni', 'Modern'),
+        rootMoves: ['d4'],
+      );
+      await library.createChapter(
+        named('Benoni'),
+        '7... Bg7',
+        inside: chapter('Benoni', '7. Nf3'),
+      );
+    }
+
+    /// Every chapter with how deep it is.
+    List<(String, int)> treeOf(String name) => [
+      for (final node in ChapterTree.of(
+        named(name).path,
+        named(name).chapters,
+      ).all)
+        (node.ref.name, node.depth),
+    ];
+
+    test('is a file in the folder with its name, to any depth', () async {
+      await nested();
+      expect(exists('repertoires/Benoni/Modern/7. Nf3/7... Bg7.pgn'), isTrue);
+      final made = File(at('repertoires/Benoni/Modern/7. Nf3.pgn'));
+      expect(
+        made.readAsStringSync(),
+        allOf(contains('// Color: Black'), contains('// Root: 1. d4')),
+      );
+      expect(treeOf('Benoni'), [
+        ('Main', 0),
+        ('Modern', 0),
+        ('7. Nf3', 1),
+        ('7... Bg7', 2),
+      ]);
+      expect(chapter('Benoni', '7... Bg7').repertoire, 'Benoni');
+      expect(
+        chapter('Benoni', '7... Bg7').fullName,
+        'Modern › 7. Nf3 › 7... Bg7',
+      );
+    });
+
+    test('may be called what one elsewhere is', () async {
+      await nested();
+      expect(
+        await library.createChapter(
+          named('Benoni'),
+          '7. Nf3',
+          inside: chapter('Benoni', 'Main'),
+        ),
+        isA<LibraryAdded>(),
+      );
+      expect(treeOf('Benoni').take(2), [('Main', 0), ('7. Nf3', 1)]);
+    });
+
+    test('goes along, with its training, when the one it is in is renamed or '
+        'moved', () async {
+      await nested();
+      trainOn('repertoires/Benoni/Modern/7. Nf3.pgn');
+      await session.open(chapter('Benoni', '7. Nf3'));
+      expect(
+        await library.renameChapter(chapter('Benoni', 'Modern'), 'Old'),
+        isA<LibraryDone>(),
+      );
+      expect(exists('repertoires/Benoni/Modern/7. Nf3.pgn'), isFalse);
+      expect(reviews(), contains(at('repertoires/Benoni/Old/7. Nf3.pgn')));
+      expect(session.source?.path, at('repertoires/Benoni/Old/7. Nf3.pgn'));
+      expect(treeOf('Benoni'), [
+        ('Main', 0),
+        ('Old', 0),
+        ('7. Nf3', 1),
+        ('7... Bg7', 2),
+      ]);
+
+      await library.createRepertoire('Sidelines', Side.black);
+      expect(
+        await library.moveChapter(chapter('Benoni', 'Old'), named('Sidelines')),
+        isA<LibraryDone>(),
+      );
+      expect(treeOf('Benoni'), [('Main', 0)]);
+      expect(treeOf('Sidelines'), [
+        ('Main', 0),
+        ('Old', 0),
+        ('7. Nf3', 1),
+        ('7... Bg7', 2),
+      ]);
+    });
+
+    test('a name its folder cannot take leaves both where they were', () async {
+      await nested();
+      Directory(at('repertoires/Benoni/Old')).createSync();
+      expect(
+        await library.renameChapter(chapter('Benoni', 'Modern'), 'Old'),
+        isA<LibraryNameTaken>(),
+      );
+      expect(treeOf('Benoni'), [
+        ('Main', 0),
+        ('Modern', 0),
+        ('7. Nf3', 1),
+        ('7... Bg7', 2),
+      ]);
+    });
+
+    test('is put into another, beside one and back at the top', () async {
+      await nested();
+      Future<LibraryResult> place(
+        String name, {
+        String? inside,
+        String? beside,
+        bool after = true,
+      }) => library.placeChapter(
+        named('Benoni'),
+        chapter('Benoni', name),
+        inside: inside == null ? null : chapter('Benoni', inside),
+        beside: beside == null ? null : chapter('Benoni', beside),
+        after: after,
+      );
+
+      expect(await place('7. Nf3', beside: 'Main'), isA<LibraryDone>());
+      expect(treeOf('Benoni'), [
+        ('Main', 0),
+        ('7. Nf3', 0),
+        ('7... Bg7', 1),
+        ('Modern', 0),
+      ]);
+      expect(
+        await place(
+          'Modern',
+          inside: '7. Nf3',
+          beside: '7... Bg7',
+          after: false,
+        ),
+        isA<LibraryDone>(),
+      );
+      expect(treeOf('Benoni'), [
+        ('Main', 0),
+        ('7. Nf3', 0),
+        ('Modern', 1),
+        ('7... Bg7', 1),
+      ]);
+      // Only the order, with every file where it is.
+      expect(
+        await place('7. Nf3', beside: 'Main', after: false),
+        isA<LibraryDone>(),
+      );
+      expect(chaptersOf('Benoni'), ['7. Nf3', 'Modern', '7... Bg7', 'Main']);
+      expect(
+        await place('7. Nf3', inside: '7... Bg7'),
+        isA<LibraryRefused>(),
+        reason: 'a chapter does not go into what is in it',
+      );
+    });
+
+    test('is deleted with the one it is in, and comes back', () async {
+      await nested();
+      expect(
+        await library.deleteChapter(chapter('Benoni', 'Modern')),
+        isA<LibraryDone>(),
+      );
+      expect(treeOf('Benoni'), [('Main', 0)]);
+      final gone = (await library.deleted() as DeletedChapters).chapters;
+      expect(
+        {for (final each in gone) (each.repertoire, each.name)},
+        {
+          ('Benoni', 'Modern'),
+          ('Benoni › Modern', '7. Nf3'),
+          ('Benoni › Modern › 7. Nf3', '7... Bg7'),
+        },
+      );
+      for (final each in gone) {
+        expect(await library.restoreChapter(each), isA<LibraryDone>());
+      }
+      expect(treeOf('Benoni').map((it) => it.$2), [0, 0, 1, 2]);
+    });
+
+    test('of a course file follows that chapter\u2019s name', () async {
+      File(at('repertoires/Course/Course.pgn'))
+        ..createSync(recursive: true)
+        ..writeAsStringSync(
+          '// Color: White\n\n'
+          '[Event "Ruy"]\n[ChapterName "Ruy: main?"]\n\n1. e4 e5 *\n\n'
+          '[Event "Alapin"]\n[ChapterName "Sicilian"]\n\n1. e4 c5 *\n',
+        );
+      await library.refresh();
+      await library.createChapter(
+        named('Course'),
+        'Cozio',
+        inside: chapter('Course', 'Ruy: main?'),
+      );
+      const deep = [('Ruy: main?', 0), ('Cozio', 1), ('Sicilian', 0)];
+      expect(treeOf('Course'), deep);
+      expect(
+        await library.renameChapter(chapter('Course', 'Ruy: main?'), 'Spanish'),
+        isA<LibraryDone>(),
+      );
+      expect(treeOf('Course'), [('Spanish', 0), ('Cozio', 1), ('Sicilian', 0)]);
+    });
+
+    test('of a repertoire that is one file gets a folder', () async {
+      File(at('repertoires/Italian.pgn'))
+        ..createSync(recursive: true)
+        ..writeAsStringSync('// Color: Black\n[Event "A"]\n\n1. e4 e5 *\n');
+      await library.refresh();
+      expect(
+        await library.createChapter(
+          named('Italian'),
+          'Ruy',
+          inside: named('Italian').chapters.single,
+        ),
+        isA<LibraryAdded>(),
+      );
+      expect(treeOf('Italian'), [('Italian', 0), ('Ruy', 1)]);
+    });
+  });
+
+  test('a chapter starts elsewhere, where its lines go', () async {
+    await library.createRepertoire('Ruy', Side.black);
+    final main = chapter('Ruy', 'Main');
+    expect(
+      await library.startChapter(main, ['e4', 'e5', 'Nf3']),
+      isA<LibraryDone>(),
+    );
+    expect(
+      File(main.path).readAsStringSync(),
+      contains('// Color: Black\n// Root: 1. e4 e5 2. Nf3\n'),
+    );
+    expect(chapter('Ruy', 'Main').heading.rootMoves, ['e4', 'e5', 'Nf3']);
+
+    await library.importText('[Event "A"]\n\n1. e4 e5 2. Nf3 *\n', name: 'A');
+    final lines = named('A').chapters.single;
+    await session.open(lines);
+    expect(await library.startChapter(lines, ['e4', 'e5']), isA<LibraryDone>());
+    expect(session.cursor.value, NodePath.of([0, 0]));
+    expect(await library.startChapter(lines, ['d4']), isA<LibraryFailure>());
+    await saver.flush();
+    await session.open(chapter('Ruy', 'Main'));
+    await session.open(lines);
+    expect(
+      session.cursor.value,
+      NodePath.of([0, 0]),
+      reason: 'it opens where it starts',
+    );
   });
 
   test('a chapter added to a single-file repertoire gets a folder', () async {

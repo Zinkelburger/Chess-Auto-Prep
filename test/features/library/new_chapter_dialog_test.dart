@@ -1,10 +1,12 @@
-// Repertoires’ New chapter: what it offers to start from, and what the
-// dialog answers for each choice.
+// Repertoires’ New chapter: where it can start, what it is called, and what
+// the dialog answers.
 
 import 'package:chess_auto_prep/chess/pgn/chapter.dart';
 import 'package:chess_auto_prep/chess/pgn/game_tree.dart';
+import 'package:chess_auto_prep/features/library/chapter_start.dart';
 import 'package:chess_auto_prep/features/library/new_chapter_dialog.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
+import 'package:chessground/chessground.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -43,14 +45,25 @@ void main() {
     });
   });
 
+  test('a chapter in another is named after the moves between them', () {
+    const cozio = ['e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'Nge7'];
+    expect(chapterNameFrom(cozio, [...cozio, 'd4']), '4. d4');
+    expect(chapterNameFrom(cozio, [...cozio, 'd4', 'exd4']), '4. d4 exd4');
+    expect(chapterNameFrom(cozio, cozio), '');
+    // Its chapter starts at the start: the last move says it.
+    expect(chapterNameFrom(const [], [...cozio, 'd4']), '4. d4');
+    expect(chapterNameFrom(const [], cozio), '3... Nge7');
+  });
+
   group('the dialog', () {
     late NewChapter? answered;
+    const gambit = (label: 'Board position', moves: ['e4', 'e5', 'f4']);
+    const initial = (label: 'Initial position', moves: <String>[]);
 
-    /// Opens the dialog over [fromBoard] and types [name] into it.
     Future<void> ask(
-      WidgetTester tester,
-      String name, {
-      List<String>? fromBoard,
+      WidgetTester tester, {
+      required List<StartChoice> starts,
+      List<String>? inside,
     }) async {
       answered = null;
       await tester.pumpWidget(
@@ -60,7 +73,8 @@ void main() {
             builder: (context) => TextButton(
               onPressed: () async => answered = await showNewChapterDialog(
                 context,
-                fromBoard: fromBoard,
+                starts: starts,
+                inside: inside,
               ),
               child: const Text('Ask'),
             ),
@@ -69,49 +83,105 @@ void main() {
       );
       await tester.tap(find.text('Ask'));
       await tester.pumpAndSettle();
-      await tester.enterText(
-        find.widgetWithText(TextField, 'Chapter name'),
-        name,
-      );
     }
+
+    Finder field(String label) => find.widgetWithText(TextField, label);
 
     Future<void> create(WidgetTester tester) async {
       await tester.tap(find.text('Create'));
       await tester.pumpAndSettle();
     }
 
-    testWidgets('starts from the board unless told otherwise', (tester) async {
-      await ask(tester, "King's Gambit", fromBoard: const ['e4', 'e5', 'f4']);
-      expect(find.text('From here'), findsOneWidget);
+    String shown(WidgetTester tester) => tester
+        .widget<StaticChessboard>(find.byType(StaticChessboard))
+        .fen
+        .split(' ')
+        .first;
+
+    testWidgets('starts from the board unless told otherwise, and shows '
+        'where', (tester) async {
+      await ask(tester, starts: const [gambit, initial]);
       expect(find.text('1.e4 e5 2.f4'), findsOneWidget);
+      expect(shown(tester), startsWith('rnbqkbnr/pppp1ppp/8/4p3/4PP2'));
+      await tester.enterText(field('Chapter name'), "King's Gambit");
       await create(tester);
-
       expect(answered?.name, "King's Gambit");
-      expect(answered?.rootMoves, ['e4', 'e5', 'f4']);
+      expect(answered?.rootMoves, gambit.moves);
     });
 
-    testWidgets('From the start drops the board moves', (tester) async {
-      await ask(tester, 'Open games', fromBoard: const ['e4', 'e5', 'f4']);
-      await tester.tap(find.text('From the start'));
+    testWidgets('goes back to the initial position with one press', (
+      tester,
+    ) async {
+      await ask(tester, starts: const [gambit, initial]);
+      await tester.tap(find.text('Initial position'));
       await tester.pumpAndSettle();
-      expect(
-        find.text('1.e4 e5 2.f4'),
-        findsNothing,
-        reason: 'the moves it would start after are shown only From here',
-      );
+      expect(shown(tester), startsWith('rnbqkbnr/pppppppp/8/8'));
+      await tester.enterText(field('Chapter name'), 'Open games');
       await create(tester);
-
-      expect(answered?.name, 'Open games');
       expect(answered?.rootMoves, isEmpty);
     });
 
-    testWidgets('with nothing on the board asks only the name', (tester) async {
-      await ask(tester, 'Main');
-      expect(find.text('From here'), findsNothing);
+    testWidgets('takes moves typed, and waits while one cannot be played', (
+      tester,
+    ) async {
+      await ask(tester, starts: const [initial]);
+      await tester.enterText(field('Chapter name'), 'Benoni');
+      await tester.enterText(field('After the moves'), '1. d4 Nf6 2. c5');
+      await tester.pumpAndSettle();
+      expect(find.text('c5 cannot be played there.'), findsOneWidget);
       await create(tester);
+      expect(answered, isNull);
+      expect(find.text('Create'), findsOneWidget);
 
-      expect(answered?.name, 'Main');
-      expect(answered?.rootMoves, isEmpty);
+      await tester.enterText(field('After the moves'), '1. d4 Nf6 2. c4 c5');
+      await tester.pumpAndSettle();
+      await create(tester);
+      expect(answered?.rootMoves, ['d4', 'Nf6', 'c4', 'c5']);
+    });
+
+    testWidgets('in a chapter, its name follows the moves until one is '
+        'typed', (tester) async {
+      await ask(
+        tester,
+        starts: const [
+          gambit,
+          (label: 'Outer chapter', moves: ['e4', 'e5']),
+        ],
+        inside: const ['e4', 'e5'],
+      );
+      expect(find.widgetWithText(TextField, '2. f4'), findsOneWidget);
+      await tester.enterText(field('After the moves'), 'e4 e5 Nf3');
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(TextField, '2. Nf3'), findsOneWidget);
+      await tester.enterText(field('Chapter name'), 'Knight');
+      await tester.enterText(field('After the moves'), 'e4 e5 Nc3');
+      await tester.pumpAndSettle();
+      await create(tester);
+      expect(answered?.name, 'Knight');
+      expect(answered?.rootMoves, ['e4', 'e5', 'Nc3']);
+    });
+
+    testWidgets('in a chapter, a name that is its next moves starts it after '
+        'them', (tester) async {
+      await ask(
+        tester,
+        starts: const [
+          (label: 'Outer chapter', moves: ['e4', 'e5']),
+          initial,
+        ],
+        inside: const ['e4', 'e5'],
+      );
+      await tester.enterText(field('Chapter name'), '2. f4 exf4');
+      await tester.pumpAndSettle();
+      expect(shown(tester), 'rnbqkbnr/pppp1ppp/8/8/4Pp2/8/PPPP2PP/RNBQKBNR');
+      await tester.enterText(field('Chapter name'), 'Gambits');
+      await tester.pumpAndSettle();
+      expect(find.text('1.e4 e5'), findsOneWidget);
+      await tester.enterText(field('Chapter name'), '2. f4');
+      await tester.pumpAndSettle();
+      await create(tester);
+      expect(answered?.name, '2. f4');
+      expect(answered?.rootMoves, ['e4', 'e5', 'f4']);
     });
   });
 }

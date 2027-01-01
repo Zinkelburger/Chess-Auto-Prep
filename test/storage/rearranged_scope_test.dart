@@ -131,6 +131,25 @@ void main() {
     expect(await File(ref.path).readAsString(), recoloured);
   });
 
+  test('a heading edit may write where the chapter starts', () async {
+    final ref = fixture.ref('KID/Main.pgn');
+    final revision = await fixture.put(ref, threeGames);
+    final started = threeGames.replaceFirst(
+      '// Color: White\n',
+      '// Color: White\n// Root: 1. d4\n',
+    );
+    final saved = await fixture.store.save(
+      ref,
+      started,
+      expected: revision,
+      scope: GamesRearranged(
+        GamesArranged(order: const [0, 1, 2], before: 3, heading: true),
+      ),
+    );
+    expect(saved, isA<Saved>());
+    expect(await File(ref.path).readAsString(), started);
+  });
+
   test('a heading edit may write the side line and nothing else', () async {
     final ref = fixture.ref('KID/Main.pgn');
     final revision = await fixture.put(ref, threeGames);
@@ -148,7 +167,7 @@ void main() {
 
     expect(
       (refused as SaveRefused).detail,
-      contains('beyond the playing side'),
+      contains('beyond its side and start'),
     );
     expect(await File(ref.path).readAsString(), threeGames);
   });

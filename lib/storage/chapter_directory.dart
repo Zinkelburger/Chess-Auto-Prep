@@ -11,6 +11,7 @@ import '../diagnostics/log.dart';
 import 'book_snapshot.dart';
 import 'chapter_files.dart';
 import 'chapter_order.dart';
+import 'chapter_tree.dart';
 import 'deleted_chapters.dart';
 import 'directory_entries.dart';
 import 'document_probe.dart';
@@ -514,9 +515,13 @@ final class ChapterDirectory implements ChapterFiles {
             name: folder.name,
             path: folder.path,
             modified: modified,
-            chapters: List.unmodifiable(
-              folder.order?.arrange(folder.path, chapters) ?? chapters,
-            ),
+            chapters: List.unmodifiable([
+              for (final node in ChapterTree.of(
+                folder.path,
+                folder.order?.arrange(folder.path, chapters) ?? chapters,
+              ).all)
+                node.ref,
+            ]),
           ),
         );
       }

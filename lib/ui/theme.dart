@@ -25,6 +25,9 @@ const listColumnWidth = 260.0;
 const outlineRowHeight = 30.0;
 const outlineIndent = 14.0;
 
+/// The mark beside a chapter's name that folds the chapters in it.
+const outlineFoldWidth = 20.0;
+
 /// The line under a chapter's name that says where it starts, and how its
 /// moves are set: mono at the small size.
 const outlineRootHeight = 16.0;

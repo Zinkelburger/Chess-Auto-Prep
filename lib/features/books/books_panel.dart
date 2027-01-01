@@ -274,7 +274,7 @@ class _BookEditorState extends State<_BookEditor> {
           ? chapters
           : [
               for (final chapter in chapters)
-                if (chapter.name.toLowerCase().contains(_query)) chapter,
+                if (chapter.fullName.toLowerCase().contains(_query)) chapter,
             ];
       if (!folderMatches && matching.isEmpty) continue;
       final open = _open.contains(folder.path) || !folderMatches;
@@ -550,11 +550,13 @@ class _ChapterRow extends StatelessWidget {
       children: [
         Checkbox(
           value: inBook,
-          semanticLabel: chapter.name,
+          semanticLabel: chapter.fullName,
           onChanged: onTick == null ? null : (value) => onTick!(value ?? false),
         ),
         const SizedBox(width: Space.xs),
-        Expanded(child: Text(chapter.name, overflow: TextOverflow.ellipsis)),
+        Expanded(
+          child: Text(chapter.fullName, overflow: TextOverflow.ellipsis),
+        ),
         ToolButton(
           icon: AppIcons.openElsewhere,
           tooltip: 'Open this chapter',

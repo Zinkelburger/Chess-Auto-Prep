@@ -431,7 +431,9 @@ except `_raw_games` sidecars), or the games of one course file that carry the
 same `[ChapterName]` (the Lichess study export's tag). `chapterSections`
 (`chess/pgn/chapter_sections.dart`) gives each named chapter `(path, section)`
 identity, even as the last chapter left; untagged games form the unnamed
-section. Listings walk nested folders without following symlinks or entering
+section. A chapter's own chapters are the files of the folder
+with its name (`ChapterTree`), and `ChapterPlaces` moves the two together.
+Listings walk nested folders without following symlinks or entering
 hidden recovery or staging folders. A `repertoires` (or other library) folder that is a link leading nowhere,
 as when its drive is not connected, is not an empty library and its files
 are not deleted: listings and opens answer unreadable, and an unfinished

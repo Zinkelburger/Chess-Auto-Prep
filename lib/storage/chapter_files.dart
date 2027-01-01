@@ -20,8 +20,8 @@ final class ChapterRef extends DocumentRef {
     this.section,
   }) : super(path);
 
-  /// The chapter a file path names: the file without `.pgn`, in the folder
-  /// whose name is the repertoire's — or, with [section], the games of that
+  /// The chapter a file path names: the file without `.pgn`, in the
+  /// repertoire whose folder it is in or under — or, with [section], the games of that
   /// file that carry that `[ChapterName]`, called by it. One rule, so a
   /// listing and a move cannot disagree about what a path means.
   factory ChapterRef.at(
@@ -29,12 +29,30 @@ final class ChapterRef extends DocumentRef {
     ChapterHeading heading = ChapterHeading.none,
     String? section,
   }) => ChapterRef(
-    repertoire: p.basename(p.dirname(path)),
+    repertoire: _repertoireOf(path),
     name: section ?? p.basenameWithoutExtension(path),
     path: path,
     heading: heading,
     section: section,
   );
+
+  /// The folder just under `repertoires/` that holds [path], however deep; for
+  /// any other document the folder it is in.
+  static String _repertoireOf(String path) {
+    final folders = p.split(p.dirname(path));
+    final root = folders.lastIndexOf('repertoires');
+    return root < 0 || root == folders.length - 1
+        ? folders.last
+        : folders[root + 1];
+  }
+
+  /// Its name after those of the chapters it is in, `Cozio › 4. d4`, for where
+  /// the list it stands in is not on screen.
+  String get fullName {
+    final folders = p.split(p.dirname(path));
+    final root = folders.lastIndexOf('repertoires');
+    return root < 0 ? name : [...folders.skip(root + 2), name].join(' › ');
+  }
 
   /// The `[ChapterName]` its games carry, or null for the games of the file
   /// that carry none — every game, in a file of one chapter.

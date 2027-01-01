@@ -220,7 +220,10 @@ void main() {
     await openRowMenu(tester, find.byType(ListRow).first);
     await tester.tap(find.text('New chapter'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).last, 'Volga');
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Chapter name'),
+      'Volga',
+    );
     await tester.tap(find.text('Create'));
     await tester.pumpAndSettle();
     expect(fixture.textAt('/repertoires/benko/Volga.pgn'), isNotNull);
@@ -320,10 +323,7 @@ void main() {
     await tester.tap(find.text('benko'));
     await tester.pumpAndSettle();
     await openMoveDialog(tester, 1);
-    expect(
-      find.text('There is no other repertoire to move it to.'),
-      findsOneWidget,
-    );
+    expect(find.text('There is nowhere else to move it to.'), findsOneWidget);
   });
 
   testWidgets('the move list is searchable and enter takes the one match', (

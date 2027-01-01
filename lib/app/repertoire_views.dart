@@ -8,6 +8,7 @@ import '../features/library/library_actions.dart';
 import '../features/library/library_panel.dart';
 import '../features/library/line_actions.dart';
 import '../features/library/repertoire_menu.dart';
+import '../features/library/start_button.dart';
 import '../features/trainer/due_today.dart';
 import '../features/trainer/trainer.dart';
 import '../features/trainer/trainer_state.dart';
@@ -87,19 +88,13 @@ abstract base class _RepertoireView extends DocumentModeView {
             : () => unawaited(newRepertoire(context, library, _doors().write)),
         menu: TopMenu.file,
       ),
-      if (_modes.outline.repertoire != null)
+      if (_modes.outline.repertoire case final into?)
         AppAction(
           'New chapter',
           library.busy
               ? null
               : () => unawaited(
-                  newChapter(
-                    context,
-                    library,
-                    _modes.outline,
-                    workspace.session,
-                    _doors().write,
-                  ),
+                  newChapter(context, library, into, _doors().write),
                 ),
           menu: TopMenu.file,
         ),
@@ -214,6 +209,15 @@ final class RepertoiresView extends _RepertoireView {
 
   @override
   bool get startsEditing => true;
+
+  @override
+  Widget? get underHeading => !_readEdit.editing.value
+      ? null
+      : StartButton(
+          library: _modes.library,
+          outline: _modes.outline,
+          session: workspace.session,
+        );
 
   @override
   void entered() => _readEdit.enter();

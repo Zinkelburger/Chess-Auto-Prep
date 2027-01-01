@@ -5,6 +5,8 @@ import 'package:chess_auto_prep/chess/fen.dart';
 import 'package:chess_auto_prep/chess/pgn/shown_names.dart';
 import 'package:chess_auto_prep/chess/tournament/config.dart';
 import 'package:chess_auto_prep/chess/tournament/result.dart';
+import 'package:chess_auto_prep/features/library/new_chapter_dialog.dart'
+    as repertoire;
 import 'package:chess_auto_prep/features/settings/lichess_account.dart';
 import 'package:chess_auto_prep/features/settings/setting_rows.dart';
 import 'package:chess_auto_prep/features/settings/settings_dialog.dart';
@@ -124,6 +126,17 @@ void main() {
           ).ignore(),
           (c) => showBoardEditor(c, initial: Fen.initial).ignore(),
           (c) => showNewChapterDialog(c).ignore(),
+          (c) => repertoire
+              .showNewChapterDialog(
+                c,
+                title: 'New chapter in Classical with 6.Bd3',
+                starts: const [
+                  (label: 'Board position', moves: ['e4', 'e5', 'Nf3', 'Nc6']),
+                  (label: 'Outer chapter', moves: ['e4', 'e5']),
+                  (label: 'Initial position', moves: []),
+                ],
+              )
+              .ignore(),
           (c) => tournamentSetup(
             c,
             engines: const [],

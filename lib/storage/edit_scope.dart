@@ -232,13 +232,13 @@ String? _arrangedHeading(
   return null;
 }
 
-/// An edit that declares the heading writes the playing side of a chapter
-/// or the analysed-games and mistake-count lines of a tactics set, which the
-/// review writes in the same save as a game's puzzles, and those are the lines of
-/// it it may write: everything else above the first game — the chapter's
-/// name, the date it was made, the root it was built from — has to come
-/// through as it was, but for the whitespace after it when the chapter was
-/// [emptied], as in [_headingKept].
+/// An edit that declares the heading writes the playing side of a chapter, the
+/// moves it starts after, or the analysed-games and mistake-count lines of a
+/// tactics set, which the review writes in the same save as a game's puzzles,
+/// and those are the lines of it it may write: everything else above the first
+/// game — the chapter's name, the date it was made — has to come through as it
+/// was, but for the whitespace after it when the chapter was [emptied], as in
+/// [_headingKept].
 String? _headingBeyondTheSide(String was, String now, {required bool emptied}) {
   final kept =
       was == now ||
@@ -247,10 +247,10 @@ String? _headingBeyondTheSide(String was, String now, {required bool emptied}) {
           now.substring(was.length).trim().isEmpty;
   return kept
       ? null
-      : 'the chapter heading would change beyond the playing side';
+      : 'the chapter heading would change beyond its side and start';
 }
 
-/// The heading without its `// Color:` line and a tactics set's
+/// The heading without its `// Color:` and `// Root:` lines and a tactics set's
 /// analysed-games and mistake-count lines, which is the part a heading edit
 /// may not touch. A
 /// byte-order mark at the start is kept apart, as [_cut] keeps it: the
@@ -261,6 +261,7 @@ String _besideTheSide(List<int> bytes, int heading) {
     if (mark > 0) '\uFEFF',
     for (final line in latin1.decoder.convert(bytes, mark, heading).split('\n'))
       if (!line.trim().startsWith('// Color:') &&
+          !line.trim().startsWith('// Root:') &&
           !line.startsWith(analyzedGamesPrefix) &&
           !line.startsWith(mistakeCountsPrefix))
         line,

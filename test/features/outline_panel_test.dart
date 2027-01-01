@@ -176,7 +176,11 @@ void main() {
             child: SizedBox(
               width: listColumnWidth,
               child: ChapterRow(
-                chapter: const OutlineChapter(ref: chapter, open: true),
+                chapter: const OutlineChapter(
+                  ref: chapter,
+                  open: true,
+                  start: '1.d4 Nf6 2.c4 g6',
+                ),
                 onOpen: (ref) => picked = ref,
               ),
             ),
@@ -706,7 +710,10 @@ void main() {
 
     await tester.tap(find.byTooltip('New chapter'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).last, 'Advance');
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Chapter name'),
+      'Advance',
+    );
     await tester.tap(find.widgetWithText(FilledButton, 'Create'));
     await tester.pumpAndSettle();
 
@@ -714,5 +721,133 @@ void main() {
     expect(opened.map((chapter) => chapter.path), [
       '/repertoires/KID/Advance.pgn',
     ], reason: 'the new chapter opens, so the next move goes into it');
+  });
+
+  group('chapters in chapters', () {
+    const start = ['e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'Nge7'];
+    ChapterRef at(String path, List<String> moves) => ChapterRef.at(
+      '/repertoires/Ruy/$path.pgn',
+      heading: ChapterHeading(rootMoves: moves),
+    );
+    final cozio = at('Cozio', start);
+    final d4 = at('Cozio/4. d4', [...start, 'd4']);
+    final c3 = at('Cozio/Quiet lines', [...start, 'c3']);
+
+    Future<void> showNested(WidgetTester tester) async {
+      fixture = await openLibrary(
+        [
+          RepertoireFolder(
+            name: 'Ruy',
+            path: '/repertoires/Ruy',
+            modified: DateTime.now(),
+            chapters: [cozio, d4, c3, at('Berlin', const [])],
+          ),
+        ],
+        text: '// Root: 1. e4 e5 2. Nf3 Nc6 3. Bb5 Nge7\n\n',
+        open: cozio,
+      );
+      outline = ChapterOutline(
+        library: fixture.library,
+        session: fixture.session,
+        debounce: Duration.zero,
+      );
+      opened = [];
+      addTearDown(() {
+        outline.dispose();
+        fixture.dispose();
+      });
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: darkTheme(),
+          home: Scaffold(
+            body: Align(
+              alignment: Alignment.topLeft,
+              child: SizedBox(
+                width: listColumnWidth,
+                child: OutlinePanel(
+                  outline: outline,
+                  library: fixture.library,
+                  session: fixture.session,
+                  onOpen: opened.add,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('stand in from the one they are in, and say only the moves '
+        'past its start', (tester) async {
+      await showNested(tester);
+      final outer = tester.getTopLeft(find.text('Cozio')).dx;
+      expect(tester.getTopLeft(find.text('4. d4')).dx, greaterThan(outer));
+      expect(tester.getTopLeft(find.text('Berlin')).dx, outer);
+      expect(find.text('1.e4 e5 2.Nf3 Nc6 3.Bb5 Nge7'), findsOneWidget);
+      expect(find.text('4.c3'), findsOneWidget);
+      // Its name says it.
+      expect(find.text('4.d4'), findsNothing);
+      // A chapter that holds others misses no lines.
+      expect(find.text('No lines yet.'), findsNothing);
+    });
+
+    testWidgets('fold away, and come back for the one that opens', (
+      tester,
+    ) async {
+      await showNested(tester);
+      await tester.tap(find.byTooltip('Hide its chapters'));
+      await tester.pumpAndSettle();
+      expect(find.text('4. d4'), findsNothing);
+      expect(find.text('Berlin'), findsOneWidget);
+      await fixture.session.open(d4);
+      await tester.pumpAndSettle();
+      expect(find.text('4. d4'), findsOneWidget);
+    });
+
+    testWidgets('are made from a right click on the chapter', (tester) async {
+      await showNested(tester);
+      await chooseFromRow(tester, find.text('Cozio'), 'New chapter inside');
+      expect(find.text('New chapter in Cozio'), findsOneWidget);
+      await tester.enterText(
+        find.widgetWithText(TextField, 'After the moves'),
+        '1. e4 e5 2. Nf3 Nc6 3. Bb5 Nge7 4. Nc3',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Create'));
+      await tester.pumpAndSettle();
+      expect(opened.single.path, '/repertoires/Ruy/Cozio/4. Nc3.pgn');
+      expect(
+        fixture.textAt('/repertoires/Ruy/Cozio/4. Nc3.pgn'),
+        contains('// Root: 1. e4 e5 2. Nf3 Nc6 3. Bb5 Nge7 4. Nc3\n'),
+      );
+    });
+
+    testWidgets('dropped on the middle of a chapter go into it, on its edge '
+        'beside it', (tester) async {
+      await showNested(tester);
+      Future<void> drag(String name, String onto, double down) async {
+        final row = find.ancestor(
+          of: find.text(onto),
+          matching: find.byType(ListRow),
+        );
+        final box = tester.getRect(row);
+        final held = await tester.startGesture(
+          tester.getCenter(find.text(name)),
+        );
+        await held.moveBy(const Offset(0, 20));
+        await held.moveTo(Offset(box.center.dx, box.top + box.height * down));
+        await tester.pump();
+        await held.up();
+        await tester.pumpAndSettle();
+      }
+
+      await drag('Berlin', 'Cozio', 0.5);
+      expect(fixture.textAt('/repertoires/Ruy/Cozio/Berlin.pgn'), isNotNull);
+      expect(fixture.textAt('/repertoires/Ruy/Berlin.pgn'), isNull);
+
+      await drag('4. d4', 'Cozio', 0.05);
+      expect(fixture.textAt('/repertoires/Ruy/4. d4.pgn'), isNotNull);
+    });
   });
 }

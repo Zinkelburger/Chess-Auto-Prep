@@ -36,8 +36,15 @@ final class DeletedChapter {
   /// When it was deleted, read off its recovery name.
   final DateTime deletedAt;
 
-  /// The repertoire's name, which is its folder's.
-  String get repertoire => p.basename(folder);
+  /// The repertoire it was deleted from, and the chapters in it that it was in:
+  /// `Ruy Lopez › Cozio`.
+  String get repertoire {
+    final folders = p.split(folder);
+    final root = folders.lastIndexOf('repertoires');
+    return root < 0 || root == folders.length - 1
+        ? folders.last
+        : folders.skip(root + 1).join(' › ');
+  }
 
   /// Where restoring it as [as] puts it: back in its folder, under its old
   /// name and extension (`.PGN` stays `.PGN`) unless the user chose another.

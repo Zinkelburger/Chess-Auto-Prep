@@ -3,19 +3,18 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../storage/chapter_files.dart';
+import '../../storage/chapter_tree.dart';
 import '../../ui/app_icons.dart';
 import '../../ui/file_names.dart';
 import '../../ui/list_row.dart';
 import '../../ui/menu_entry.dart';
-import '../../ui/name_dialog.dart';
 import '../../ui/name_in_place.dart';
 import '../../ui/theme.dart';
 import 'chapter_actions.dart';
 import 'chapter_order_drag.dart';
 import 'library.dart';
 import 'library_actions.dart';
-import 'library_messages.dart';
-import 'library_state.dart';
+import 'outline_rows.dart' show ChapterIndent;
 
 /// One repertoire in the list, and its chapters when it is open.
 class RepertoireTile extends StatelessWidget {
@@ -68,20 +67,21 @@ class RepertoireTile extends StatelessWidget {
           onTrain: onTrain,
         ),
         if (expanded)
-          for (final chapter in folder.chapters)
+          for (final node in library.shownIn(folder))
             OrderedChapter(
-              key: ValueKey(chapter),
+              key: ValueKey(node.ref),
               library: library,
               folder: folder,
-              chapter: chapter,
+              chapter: node.ref,
               child: _ChapterRow(
                 library: library,
                 folder: folder,
-                chapter: chapter,
-                open: chapter == selected,
-                due: dueInChapter?.call(chapter) ?? 0,
-                onOpen: () => onOpen(chapter),
+                node: node,
+                open: node.ref == selected,
+                due: dueInChapter?.call(node.ref) ?? 0,
+                onOpen: () => onOpen(node.ref),
                 onRestored: onOpen,
+                onMade: onMade,
               ),
             ),
       ],
@@ -120,24 +120,6 @@ class _RepertoireRow extends StatelessWidget {
         '${chapters == 1 ? '1 chapter' : '$chapters chapters'}';
   }
 
-  Future<void> _newChapter(BuildContext context) async {
-    final name = await showNameDialog(
-      context,
-      title: 'New chapter',
-      label: 'Chapter name',
-      confirm: 'Create',
-    );
-    if (name == null || !context.mounted) return;
-    final result = await announce(
-      context,
-      library.createChapter(folder, name),
-      thing: 'chapter',
-      name: name,
-      failed: 'Could not create the chapter.',
-    );
-    if (context.mounted && result is LibraryAdded) onMade(result.first);
-  }
-
   /// What can be done to the repertoire itself, off while a catalog change
   /// is in flight.
   List<Widget> _actions(BuildContext context) => [
@@ -150,7 +132,7 @@ class _RepertoireRow extends StatelessWidget {
     ),
     rowAction(
       'New chapter',
-      () => _newChapter(context),
+      () => newChapter(context, library, folder, onMade),
       busy: library.busy,
       icon: AppIcons.add,
     ),
@@ -215,16 +197,17 @@ class _ChapterRow extends StatelessWidget {
   const _ChapterRow({
     required this.library,
     required this.folder,
-    required this.chapter,
+    required this.node,
     required this.open,
     required this.due,
     required this.onOpen,
     required this.onRestored,
+    required this.onMade,
   });
 
   final Library library;
   final RepertoireFolder folder;
-  final ChapterRef chapter;
+  final ChapterNode node;
 
   /// This is the chapter the workspace has open.
   final bool open;
@@ -236,22 +219,32 @@ class _ChapterRow extends StatelessWidget {
 
   /// See [chapterActions].
   final ValueChanged<ChapterRef> onRestored;
+  final ValueChanged<ChapterRef> onMade;
 
   @override
   Widget build(BuildContext context) {
+    final chapter = node.ref;
+    final folded = library.folded(chapter);
     return ListRow(
       selected: open,
       onTap: onOpen,
-      padding: const EdgeInsets.fromLTRB(Space.xl + Space.l, 0, Space.m, 0),
+      padding: const EdgeInsets.fromLTRB(Space.l + Space.xs, 0, Space.m, 0),
       menu: chapterActions(
         context,
         library,
         chapter,
         folder: folder,
         onRestored: onRestored,
+        onMade: onMade,
       ),
       child: Row(
         children: [
+          ChapterIndent(
+            depth: node.depth,
+            holds: node.children.length,
+            folded: folded,
+            onFold: () => library.fold(chapter, folded: !folded),
+          ),
           Expanded(
             child: Tooltip(
               message: chapter.name,
