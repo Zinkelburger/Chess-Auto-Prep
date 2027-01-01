@@ -280,11 +280,12 @@ const searchRowHeight = 32.0;
 const searchShareWidth = 48.0;
 const searchValueWidth = 56.0;
 
-/// The move, the likeliest reply and how often, the button that says how many
+/// The move, the likeliest reply, how much of that is how often, the button that says how many
 /// traps a move sets with and without its word, how wide the move's column is
 /// before it says whose turn it is, and the score before the line.
 const searchMoveWidth = 56.0;
-const searchReplyWidth = 104.0;
+const searchReplyWidth = 92.0;
+const searchOftenWidth = 32.0;
 const searchTrapsWidth = 80.0;
 const searchTrapCountWidth = 40.0;
 const searchTurnWidth = 68.0;

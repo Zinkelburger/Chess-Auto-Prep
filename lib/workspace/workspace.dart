@@ -18,6 +18,7 @@ import 'review/chapter_audit.dart';
 import 'review/game_review.dart';
 import 'review/solitaire.dart';
 import 'search/board_search.dart';
+import 'search/chessdb_scores.dart';
 import 'search/finds.dart';
 
 /// The owners of the one workspace every mode shares: the document and its
@@ -37,6 +38,7 @@ final class Workspace {
     this.solitaire,
     this.audit,
     this.boardBook,
+    this.chessDb,
     required this.saver,
     required this.settings,
     required this.analysis,
@@ -67,6 +69,9 @@ final class Workspace {
   /// What the book in use says about the game on the board.
   final BoardBook? boardBook;
   final CollectionAnalysis? inspection;
+
+  /// ChessDB's word on the moves at the board, for the Expectimax table.
+  final ChessDbScores? chessDb;
 
   /// The same workspace while the collection's scratch tab owns the board.
   /// Only its document views are shown; source explorer/book owners stay parked.

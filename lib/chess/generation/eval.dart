@@ -65,3 +65,13 @@ double expectedScore(Eval eval) {
   if (eval.cp.abs() > mateSaturationCp) return eval.cp > 0 ? 1 : 0;
   return 1 / (1 + math.exp(-winProbSlope * eval.cp));
 }
+
+/// The score in centipawns that [expectedScore] gives [value] for, from the
+/// same side: what an expected score is shown as, to stand beside an engine's.
+/// A game won or lost for certain is a mate.
+Eval evalOfScore(double value) {
+  if (value >= 1) return const Eval(mateBaseCp);
+  if (value <= 0) return const Eval(-mateBaseCp);
+  final cp = -math.log(1 / value - 1) / winProbSlope;
+  return Eval(cp.round().clamp(-mateSaturationCp, mateSaturationCp));
+}

@@ -28,7 +28,7 @@ import '../../ui/tool_button.dart';
 import '../document/document_session.dart';
 import 'find_tree.dart';
 import 'finds.dart';
-import 'search_table.dart' show engineText;
+import 'score_text.dart';
 
 /// The Traps column: the positions the searches have pointed out, in the
 /// column a mode keeps its own list in. Each is drawn on a small board with

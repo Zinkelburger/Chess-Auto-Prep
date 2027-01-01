@@ -542,6 +542,14 @@ List<SettingRow> _expectimaxRows(Settings s, _Change change) {
       ),
       hint: SearchSettingCopy.source.$2,
     ),
+    SettingRow(
+      SearchSettingCopy.chessDbColumn.$1,
+      ToggleSetting(
+        value: e.chessDbColumn,
+        onChanged: (on) => set((now) => now.copyWith(chessDbColumn: on)),
+      ),
+      hint: SearchSettingCopy.chessDbColumn.$2,
+    ),
   ];
 }
 

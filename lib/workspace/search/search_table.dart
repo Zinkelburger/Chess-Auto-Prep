@@ -2,19 +2,17 @@ import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/material.dart';
 
 import '../../chess/fen.dart';
-import '../../chess/generation/draft_lines.dart' show scoreText;
-import '../../chess/generation/eval.dart';
 import '../../chess/generation/search_node.dart';
 import '../../chess/generation/sources.dart' show RepliesFrom;
 import '../../chess/generation/trap_scent.dart';
 import '../../chess/generation/traps.dart'
     show trapMinLossCp, trapMinShare, trapRepliesAt;
 import '../../chess/opponent_model.dart';
-import '../../engines/engine_line.dart' show Centipawns;
 import '../../ui/list_row.dart';
 import '../../ui/move_notation.dart';
 import '../../ui/theme.dart';
 import '../board/preview_target.dart';
+import 'score_text.dart';
 
 /// What the side a search was made for scores after a move, from 0 to 1; not
 /// [searched] while that search has only the engine's word for the move. Null
@@ -87,6 +85,10 @@ final class SearchRow {
 
   SideValue? valueFor(Side side) => side == Side.white ? white : black;
 }
+
+/// What ChessDB says of the moves at a position, by UCI and from White's
+/// side; null while it has not answered.
+typedef KnownScores = Map<String, int>?;
 
 /// The moves at one position, from the search made for [side] ([mine]) and
 /// the one made for the other side ([other]); either may be missing, or not
@@ -175,12 +177,13 @@ List<(MoveRef, SearchNode, double?, int?)> _movesOf(SearchNode? node) {
 }
 
 /// The Expectimax table: a row a move, with how often players make it or, at
-/// our move, the reply it meets most, what each side in [sides] is expected
-/// to score after it, and the engine's verdict from White's side. Clicking a
+/// our move, the reply it meets most, and what the move is worth: for each
+/// side in [sides] against the other as it plays, to the engine, and in
+/// ChessDB, all three evaluations from White's side. Clicking a
 /// row plays the move; resting on it reports where, for the floated board.
 ///
 /// The header and the rows share one set of [_Columns], spread evenly over
-/// the pane, so every number stands under its name. A move with traps in the
+/// the pane, so every number ends under the end of its name. A move with traps in the
 /// lines after it ends in a button that says how many and shows them
 /// ([onShowTraps]).
 class SearchTable extends StatelessWidget {
@@ -192,6 +195,7 @@ class SearchTable extends StatelessWidget {
     required this.sides,
     required this.engineDepthAt,
     this.scoredBy = 'Engine',
+    this.chessDb,
     required this.onHover,
     required this.onLeave,
     required this.onPlay,
@@ -206,8 +210,7 @@ class SearchTable extends StatelessWidget {
   /// Whether the side at the bottom of the board is the one to move.
   final bool ours;
 
-  /// The side at the bottom of the board, whose share of the points the
-  /// engine's number is said as on hover.
+  /// The side at the bottom of the board.
   final Side side;
 
   /// The sides a search was made for, a column each: both, or the one the
@@ -220,6 +223,10 @@ class SearchTable extends StatelessWidget {
   /// Who gave the engine column's scores: the engine, or ChessDB in a
   /// mainline book.
   final String scoredBy;
+
+  /// What ChessDB says of the moves here, for a column of its own; null for
+  /// none.
+  final ({KnownScores scores})? chessDb;
   final void Function(SearchRow row, Rect anchor) onHover;
   final VoidCallback onLeave;
   final ValueChanged<SearchRow> onPlay;
@@ -242,6 +249,7 @@ class SearchTable extends StatelessWidget {
       final columns = _Columns.fit(
         rows,
         sides: sides.length,
+        chessDb: chessDb != null,
         room: size.maxWidth - 2 * Space.m,
         // The columns grow with the text.
         scale: MediaQuery.textScalerOf(context).scale(1),
@@ -281,6 +289,7 @@ class SearchTable extends StatelessWidget {
                   side: side,
                   sides: sides,
                   columns: columns,
+                  chessDb: chessDb?.scores?[row.move.uci],
                   engineDepth: engineDepthAt(row.after),
                   shareTip: switch (row.shareFrom) {
                     final from? => shareTip?.call(from),
@@ -306,14 +315,15 @@ class SearchTable extends StatelessWidget {
 /// Which columns a pane has room for, and how wide each is.
 ///
 /// A column no row has anything for is left out. In a narrow pane the traps
-/// give up their word, then the reply goes, then the engine, which has a pane
-/// of its own; never how often a move is played. What is left over is shared
-/// out, so the columns stand evenly apart at any width.
+/// give up their word, then the reply goes, then ChessDB, then the engine,
+/// which has a pane of its own; never how often a move is played. What is left
+/// over is shared out, so the columns stand evenly apart at any width.
 final class _Columns {
   const _Columns._({
     required this.played,
     required this.replies,
     required this.engine,
+    required this.chessDb,
     required this._traps,
     required this._scale,
     required this._gap,
@@ -322,6 +332,7 @@ final class _Columns {
   factory _Columns.fit(
     List<SearchRow> rows, {
     required int sides,
+    required bool chessDb,
     required double room,
     required double scale,
   }) {
@@ -345,8 +356,10 @@ final class _Columns {
     // One rule for both turns, so the engine does not come and go as the
     // board is walked.
     final engine = takes(searchValueWidth);
+    final known = chessDb && engine && takes(searchValueWidth);
     final replies =
         engine &&
+        known == chessDb &&
         rows.any((row) => row.reply != null) &&
         takes(searchReplyWidth);
     final worded =
@@ -356,6 +369,7 @@ final class _Columns {
       played: played,
       replies: replies,
       engine: engine,
+      chessDb: known,
       traps: !trapped
           ? 0
           : worded
@@ -369,6 +383,7 @@ final class _Columns {
   final bool played;
   final bool replies;
   final bool engine;
+  final bool chessDb;
 
   /// How wide a trap button may be; 0 with no traps to show.
   final double _traps;
@@ -380,13 +395,13 @@ final class _Columns {
   double get share => searchShareWidth * _scale + _gap;
   double get value => searchValueWidth * _scale + _gap;
   double get reply => searchReplyWidth * _scale + _gap;
+
+  /// The reply's share, `100%` and all.
+  double get often => searchOftenWidth * _scale;
   double get traps => _traps == 0 ? 0 : _traps * _scale + _gap;
 
   /// Whether a trap button has room for its word.
   bool get trapWords => _traps == searchTrapsWidth;
-
-  /// The reply's own part of its column.
-  double get replyText => searchReplyWidth * _scale;
 
   /// Whether the move column has room for its longer name.
   bool get longName =>
@@ -438,18 +453,19 @@ class _Header extends StatelessWidget {
     final (prepared, modelled) = side == Side.white
         ? ('White', 'Black')
         : ('Black', 'White');
-    return 'What $prepared scores: $prepared plays its best moves, $modelled '
-        'replies the way players do.';
+    return 'The evaluation when $prepared plays its best moves and $modelled '
+        'replies the way players do. ${_whoseView(side)}';
   }
+
+  /// Which way the numbers go, for the side they are read for.
+  static String _whoseView(Side side) => side == Side.white
+      ? 'Higher is better for White.'
+      : 'Lower is better for Black.';
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final style = theme.textTheme.labelSmall;
-    final strong = style?.copyWith(
-      color: theme.colorScheme.onSurface,
-      fontWeight: FontWeight.w600,
-    );
     return SizedBox(
       height: searchHeaderHeight,
       child: Padding(
@@ -463,7 +479,7 @@ class _Header extends StatelessWidget {
             if (sides case [_])
               _tipped(
                 valueTip,
-                _Cell('Expected', width: columns.value, style: strong),
+                _Cell('Expected', width: columns.value, style: style),
               )
             else
               for (final each in sides)
@@ -472,26 +488,25 @@ class _Header extends StatelessWidget {
                   _Cell(
                     each == Side.white ? 'White' : 'Black',
                     width: columns.value,
-                    style: each == side ? strong : style,
+                    style: style,
                   ),
                 ),
             if (columns.engine)
               _tipped(
-                'The evaluation of the move, from White\'s side',
+                'The evaluation of the move with best play. '
+                '${_whoseView(side)}',
                 _Cell(scoredBy, width: columns.value, style: style),
               ),
+            if (columns.chessDb)
+              _tipped(
+                'What the ChessDB database says of the move. '
+                '${_whoseView(side)}',
+                _Cell('ChessDB', width: columns.value, style: style),
+              ),
             if (columns.replies)
-              _ReplyCell(
-                columns: columns,
-                tip:
-                    'The reply players make most after each move, and how '
-                    'often',
-                child: Text(
-                  'They play',
-                  style: style,
-                  maxLines: 1,
-                  softWrap: false,
-                ),
+              _tipped(
+                'The reply players make most after each move, and how often',
+                _Cell('They play', width: columns.reply, style: style),
               ),
             if (columns.traps > 0)
               // The buttons say `traps` themselves where they have the room.
@@ -530,32 +545,6 @@ class _Header extends StatelessWidget {
       tip == null ? child : Tooltip(message: tip, child: child);
 }
 
-/// The likeliest reply's place: a block of one width at its column's right,
-/// so that the moves in it start under each other.
-class _ReplyCell extends StatelessWidget {
-  const _ReplyCell({
-    required this.columns,
-    required this.tip,
-    required this.child,
-  });
-
-  final _Columns columns;
-  final String tip;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    width: columns.reply,
-    child: Align(
-      alignment: Alignment.centerRight,
-      child: SizedBox(
-        width: columns.replyText,
-        child: Tooltip(message: tip, child: child),
-      ),
-    ),
-  );
-}
-
 class _RowView extends StatelessWidget {
   const _RowView({
     super.key,
@@ -563,6 +552,7 @@ class _RowView extends StatelessWidget {
     required this.side,
     required this.sides,
     required this.columns,
+    required this.chessDb,
     required this.engineDepth,
     required this.onHover,
     required this.onLeave,
@@ -575,6 +565,10 @@ class _RowView extends StatelessWidget {
   final Side side;
   final List<Side> sides;
   final _Columns columns;
+
+  /// ChessDB's evaluation of the move from White's side; null for one it has
+  /// not given.
+  final int? chessDb;
   final int? engineDepth;
   final String? shareTip;
   final ValueChanged<Rect> onHover;
@@ -599,36 +593,48 @@ class _RowView extends StatelessWidget {
   }
 
   /// The reply the move meets most, a trap's marked `?` as in its own row,
-  /// and how often; a muted dash where the search has not asked. A long move
-  /// gives way to the number, and resting on it says it whole.
+  /// and right beside it how often, in the room of `100%` so that the moves
+  /// end under each other; a muted dash where the search has not asked. A long
+  /// move gives way to the number, and resting on it says it whole.
   Widget _reply(BuildContext context, TextStyle style) {
     final reply = row.reply;
     if (reply == null) {
-      return _ReplyCell(
-        columns: columns,
-        tip: 'The search has not asked',
-        child: Text('–', style: style),
+      return Tooltip(
+        message: 'The search has not asked',
+        child: _Cell('–', width: columns.reply, style: style),
       );
     }
     final (:move, :share, :from, :trap) = reply;
     final san = displaySan(context, '${move.san}${trap ? '?' : ''}');
     final often = _shareText(share, from);
-    return _ReplyCell(
-      columns: columns,
-      tip: '$san $often',
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              san,
-              style: style,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+    return Tooltip(
+      message: '$san $often',
+      child: SizedBox(
+        width: columns.reply,
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                san,
+                style: style,
+                textAlign: TextAlign.right,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
-          ),
-          const SizedBox(width: Space.xs),
-          Text(often, style: style, maxLines: 1, softWrap: false),
-        ],
+            const SizedBox(width: Space.s),
+            ConstrainedBox(
+              constraints: BoxConstraints(minWidth: columns.often),
+              child: Text(
+                often,
+                style: style,
+                textAlign: TextAlign.right,
+                maxLines: 1,
+                softWrap: false,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -688,19 +694,9 @@ class _RowView extends StatelessWidget {
     );
   }
 
-  /// The engine's number as the score beside it is written, so the two can
-  /// be compared, and its depth.
-  ///
-  /// Example: `+0.73 is 43.3% for Black. Depth 22`.
-  String _engineTip(int cp) {
-    final white = side == Side.white;
-    final share = scoreText(expectedScore(Eval(white ? cp : -cp)));
-    final depth = engineDepth == null
-        ? 'Depth unknown (saved or database result)'
-        : 'Depth $engineDepth';
-    return '${engineText(cp)} is $share for ${white ? 'White' : 'Black'}. '
-        '$depth';
-  }
+  String get _engineTip => engineDepth == null
+      ? 'Depth unknown (saved or database result)'
+      : 'Depth $engineDepth';
 
   /// A number nobody has given: a dash, never a level score.
   Widget _unscored(TextStyle style) => Tooltip(
@@ -708,8 +704,7 @@ class _RowView extends StatelessWidget {
     child: _Cell('–', width: columns.value, style: style),
   );
 
-  /// What [of] is expected to score after the move, bold for the board's
-  /// side: the number the table is there for.
+  /// What the move is worth to [of] against the other side as it plays.
   Widget _expected(
     Side of, {
     required TextStyle ink,
@@ -729,9 +724,9 @@ class _RowView extends StatelessWidget {
     ),
     (score: null, searched: true) => _unscored(muted),
     (:final score?, searched: true) => _Cell(
-      scoreText(score),
+      expectedText(score, of: of),
       width: columns.value,
-      style: of == side ? ink.copyWith(fontWeight: FontWeight.w600) : ink,
+      style: of == side ? ink : muted,
     ),
   };
 
@@ -756,12 +751,24 @@ class _RowView extends StatelessWidget {
                 switch (row.engineCp) {
                   null => _unscored(muted),
                   final cp => Tooltip(
-                    message: _engineTip(cp),
+                    message: _engineTip,
                     child: _Cell(
                       engineText(cp),
                       width: columns.value,
-                      style: muted,
+                      style: ink,
                     ),
+                  ),
+                },
+              if (columns.chessDb)
+                switch (chessDb) {
+                  null => Tooltip(
+                    message: 'ChessDB has no evaluation of this move',
+                    child: _Cell('–', width: columns.value, style: muted),
+                  ),
+                  final cp => _Cell(
+                    engineText(cp),
+                    width: columns.value,
+                    style: ink,
                   ),
                 },
               if (columns.replies) _reply(context, muted),
@@ -772,13 +779,6 @@ class _RowView extends StatelessWidget {
       ),
     );
   }
-}
-
-/// The engine's verdict from White's side, as the engine pane writes one;
-/// a mate the search found is `#`.
-String engineText(int cp) {
-  if (cp.abs() >= mateSaturationCp) return cp > 0 ? '+#' : '-#';
-  return Centipawns(cp).text;
 }
 
 /// [share], marked `~` where the model stood in for a database.
@@ -814,8 +814,9 @@ String bookScoreTip(Side side) {
   final (prepared, other) = side == Side.white
       ? ('White', 'Black')
       : ('Black', 'White');
-  return 'What $prepared scores: $prepared plays the chapter\'s move or '
-      'ChessDB\'s best, $other replies the way masters do.';
+  return 'The evaluation when $prepared plays the chapter\'s move or '
+      'ChessDB\'s best and $other replies the way masters do. '
+      '${_Header._whoseView(side)}';
 }
 
 /// Who gave a share, for its tooltip: the [database]'s games, or [model]

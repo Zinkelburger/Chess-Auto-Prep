@@ -4,7 +4,7 @@ import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/foundation.dart';
 
 import '../../chess/fen.dart';
-import '../../chess/generation/draft_lines.dart' show scoreIn;
+import '../../chess/generation/draft_lines.dart' show expectedIn;
 import '../../chess/opponent_model.dart';
 import '../../chess/pgn/game_tree.dart' show GameTree, NodePath;
 import '../../chess/pgn/move_label.dart';
@@ -37,7 +37,7 @@ final class ReplyRow {
     this.elsewhere,
     this.by,
     this.covered,
-    this.score,
+    this.expected,
   });
 
   /// Standard UCI, as the model names it.
@@ -74,10 +74,10 @@ final class ReplyRow {
   /// ([GapWalk.coveredAt]).
   final double? covered;
 
-  /// What a search said we score after this move of ours, as it wrote the
-  /// move's `[%score]` (`56.0%`), or null when no run reached it. Read from
-  /// the document, never computed here.
-  final String? score;
+  /// What a search said to expect of this move of ours, in centipawns from
+  /// White's side, or null when no run reached it. Read from the document,
+  /// never computed here.
+  final int? expected;
 }
 
 /// What the Replies table shows for the position on the board.
@@ -249,7 +249,11 @@ final class Replies extends ChangeNotifier {
           elsewhere: answer?.chapter,
           by: answer?.by,
           covered: walk?.coveredAt(after),
-          score: ourMove && played ? scoreIn(siblings[at].comment) : null,
+          expected: ourMove && played
+              ? expectedIn(
+                  siblings[at].comment,
+                )?.forUs(Side.white, _gaps.side).cp
+              : null,
         ),
       );
     }

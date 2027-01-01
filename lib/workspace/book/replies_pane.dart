@@ -11,6 +11,7 @@ import '../board/line_preview.dart';
 import '../board/move_hover.dart';
 import '../board/preview_target.dart';
 import '../document/document_session.dart';
+import '../search/score_text.dart';
 import 'book_mark.dart';
 import 'book_moves.dart';
 import 'gap_hunt.dart';
@@ -26,7 +27,7 @@ import 'replies.dart';
 /// opponent goes on with is answered, so a thin line shows before it is
 /// opened. At our own move a column
 /// after the move holds what a search said the move is worth, read off the
-/// document's `[%score]` tokens, or `not searched` where no run
+/// document's `[%expectimax]` tokens, or `not searched` where no run
 /// reached it, and is left out where none did; nothing is worked out while
 /// browsing. A reply the opponent plays
 /// often enough and no chapter of the book answers is a gap and its row says
@@ -156,7 +157,7 @@ class _RepliesPaneState extends State<RepliesPane>
         (walking || rows.any((row) => row.covered != null && !row.gap));
     // The values a search wrote into the document; the column is left out
     // where none did, rather than saying so on every row.
-    final valued = ourMove && rows.any((row) => row.score != null);
+    final valued = ourMove && rows.any((row) => row.expected != null);
     final marked = switch (widget.gaps.highlighted) {
       MissingReply(:final uci) => uci,
       _ => null,
@@ -459,11 +460,11 @@ class _ReplyRow extends StatelessWidget {
 
   /// What a search made of the move, or that none reached it.
   Widget _score(ThemeData theme) {
-    final value = row.score;
+    final value = row.expected;
     return Padding(
       padding: const EdgeInsets.only(right: Space.m),
       child: Text(
-        value == null ? 'not searched' : 'scores $value',
+        value == null ? 'not searched' : 'expected ${engineText(value)}',
         style: theme.textTheme.labelSmall,
       ),
     );

@@ -513,6 +513,7 @@ class _TabBody extends StatelessWidget {
         search: workspace.search,
         session: workspace.session,
         settings: workspace.settings,
+        chessDb: workspace.chessDb,
         onOpenChapter: hooks.onOpenChapter,
         onSaveBoard: hooks.onSaveBoard,
         draftOffer: hooks.draftOffer,

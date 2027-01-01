@@ -35,6 +35,7 @@ import '../workspace/review/chapter_audit.dart';
 import '../workspace/review/game_review.dart';
 import '../workspace/review/solitaire.dart';
 import '../workspace/search/board_search.dart';
+import '../workspace/search/chessdb_scores.dart';
 import '../workspace/search/finds.dart';
 import '../workspace/search/search_opponents.dart';
 import '../workspace/search/search_states.dart';
@@ -77,6 +78,7 @@ final class WorkspaceWiring {
     solitaire: _solitaire,
     audit: _audit,
     boardBook: _boardBook,
+    chessDb: _chessDb,
     saver: _saver,
     settings: _env.settings,
     analysis: _analysis,
@@ -220,6 +222,12 @@ final class WorkspaceWiring {
     finds: _finds,
     openings: _openings,
     clock: _env.now,
+  );
+
+  late final _chessDb = ChessDbScores(
+    session: _session,
+    settings: _env.settings,
+    lookups: _env.lookups,
   );
 
   late final _finds = Finds(
@@ -400,6 +408,7 @@ final class WorkspaceWiring {
     _review.dispose();
     _solitaire.dispose();
     _boardBook.dispose();
+    _chessDb.dispose();
     _inspection.dispose();
     _analysis.dispose();
     _replies.dispose();

@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:collection/collection.dart' show HeapPriorityQueue;
 
 import '../fen.dart';
@@ -591,29 +589,35 @@ String expectimaxText(double value) {
   } else if (value >= 0.99) {
     cp = cap;
   } else {
-    cp = (-math.log(1 / value - 1) / winProbSlope).round().clamp(-cap, cap);
+    cp = evalOfScore(value).cp.clamp(-cap, cap);
   }
   final pawns = (cp / 100).toStringAsFixed(2);
   return cp < 0 ? pawns : '+$pawns';
 }
 
-/// The score a search wrote in a move's comment, as [scoreText] writes it, or
-/// null: its `[%score]`, or what its `[%expectimax]` stands for. Beside a
-/// `[%games]` the `[%score]` is what players scored in that many database
-/// games, as drafts used to carry it, and says nothing of the search.
-String? scoreIn(String? comment) {
+/// What a search wrote in a move's comment that the side prepared may expect
+/// of it, as an evaluation from that side, or null: its `[%expectimax]`, or
+/// what its `[%score]` stands for. Beside a `[%games]` the `[%score]` is what
+/// players scored in that many database games, as drafts used to carry it, and
+/// says nothing of the search.
+Eval? expectedIn(String? comment) {
   if (comment == null) return null;
-  if (!comment.contains('[%games')) {
-    final score = _scoreToken.firstMatch(comment)?.group(1);
-    if (score != null) return score;
-  }
   final pawns = double.tryParse(
     _expectimaxToken.firstMatch(comment)?.group(1) ?? '',
   );
-  return pawns == null
-      ? null
-      : scoreText(expectedScore(Eval((pawns * 100).round())));
+  if (pawns != null) {
+    final cp = (pawns * 100).round();
+    // As far as the token goes is a game decided.
+    return cp.abs() < mateSaturationCp - 1
+        ? Eval(cp)
+        : Eval(cp.sign * mateBaseCp);
+  }
+  if (comment.contains('[%games')) return null;
+  final score = double.tryParse(
+    _scoreToken.firstMatch(comment)?.group(1) ?? '',
+  );
+  return score == null ? null : evalOfScore(score / 100);
 }
 
-final _scoreToken = RegExp(r'\[%score\s+([\d.]+%)\]');
+final _scoreToken = RegExp(r'\[%score\s+([\d.]+)%\]');
 final _expectimaxToken = RegExp(r'\[%expectimax\s+([^\]\s]+)\]');

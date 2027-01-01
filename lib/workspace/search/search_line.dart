@@ -1,18 +1,20 @@
+import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/material.dart';
 
 import '../../chess/fen.dart';
-import '../../chess/generation/draft_lines.dart' show scoreText;
 import '../../chess/generation/search_node.dart';
 import '../../chess/generation/traps.dart' show trapRepliesAt;
 import '../../ui/theme.dart';
 import '../board/move_hover.dart' show LineStep;
 import '../board/move_line_row.dart';
+import 'score_text.dart';
 
 /// A move of the search's line as the pane plays and points at it.
 typedef SearchStep = LineStep;
 
 /// The search's line from the board, in one row over the table and written
-/// as an engine line is: what the prepared side scores, then the prepared
+/// as an engine line is: what to expect from here as an evaluation from
+/// White's side, then the prepared
 /// side's best move, the reply players make most often, and so on to where
 /// the search ends. A reply that is a trap is marked `?`, as in the table.
 ///
@@ -32,7 +34,7 @@ class SearchLine extends StatelessWidget {
   /// The board's position in the search shown.
   final SearchNode node;
 
-  /// Whether that search prepares White: the score is the side's it is for.
+  /// Whether that search prepares White.
   final bool forWhite;
 
   /// Told the line as far as the move the pointer rests on.
@@ -54,9 +56,12 @@ class SearchLine extends StatelessWidget {
     return MoveLineRow(
       // A new position's line starts shut, whatever the last one was.
       key: ValueKey(node.fen.value),
-      score: scoreText(node.valuation.value),
+      score: expectedText(
+        node.valuation.value,
+        of: forWhite ? Side.white : Side.black,
+      ),
       scoreTip:
-          'What $prepared scores from here. The line is $prepared\'s best '
+          'What to expect from here. The line is $prepared\'s best '
           'moves and the reply $modelled plays most.',
       moves: [
         for (final (index, step) in line.indexed)

@@ -196,7 +196,7 @@ comes back to the level it was left on, and Back and Forward keep the id.
   with the chapter's own moves as pins (`chapterPins`), and, when asked, the
   other side's beside it; `BoardSearch.nodeAtBoard(side:)` reads either, and
   `workspace/search/search_table.dart` turns them into the Expectimax table's
-  value and Engine columns, each row with the traps below it
+  value and Engine columns beside ChessDB's (`ChessDbScores`, `workspace/search/chessdb_scores.dart`), each row with the traps below it
   (`chess/generation/trap_scent.dart`, kept by subtree); over the table
   `workspace/search/search_line.dart` writes the search's line from the board
   (`expectedLine` in `chess/generation/search_node.dart`) on the row the

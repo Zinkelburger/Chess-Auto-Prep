@@ -8,6 +8,7 @@ import '../../storage/chapter_files.dart';
 import '../../ui/theme.dart';
 import '../document/document_session.dart';
 import 'board_search.dart';
+import 'chessdb_scores.dart';
 import 'search_line.dart';
 import 'search_states.dart';
 import 'search_table.dart';
@@ -22,6 +23,7 @@ class SearchResults extends StatelessWidget {
     required this.search,
     required this.session,
     required this.book,
+    this.chessDb,
     required this.onHover,
     required this.onLeave,
     required this.onPlay,
@@ -34,6 +36,8 @@ class SearchResults extends StatelessWidget {
   /// The search builds a mainline book (`Build`) rather than running
   /// expectimax.
   final bool book;
+
+  final ChessDbScores? chessDb;
 
   /// The pointer rests on a row's move, or on the last of these of the
   /// line.
@@ -118,6 +122,12 @@ class SearchResults extends StatelessWidget {
               scoredBy: found.request.method == SearchMethod.mainline
                   ? 'ChessDB'
                   : 'Engine',
+              // A mainline book is ChessDB's word already.
+              chessDb:
+                  found.request.method != SearchMethod.mainline &&
+                      (chessDb?.shown ?? false)
+                  ? (scores: chessDb!.at(session.cursor.fen))
+                  : null,
               model: found.request.model,
               shareTip: (from) => repliesFromTip(
                 from,

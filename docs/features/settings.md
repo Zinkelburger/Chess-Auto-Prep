@@ -83,7 +83,7 @@ Places, in order:
   `Fall back to Maia`, `Fall back to Maia under` (both name the chosen
   model), `Depth` (0 = no limit),
   `Moves compared`, `Moves compared later`, `Search replies met once in`, `Engine depth`,
-  `Other side too`, `Evaluation`). See [generation](generation.md).
+  `Other side too`, `Evaluation`, `ChessDB column`). See [generation](generation.md).
 - **Files** — `Copy files from outside Documents when opened` (on; `Into
   Documents/pgn_collections, so they can be edited`).
 - **Accounts** — `Lichess`: the hint says where the account stands and the

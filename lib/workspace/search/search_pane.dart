@@ -14,6 +14,7 @@ import '../board/line_preview.dart';
 import '../board/move_hover.dart';
 import '../document/document_session.dart';
 import 'board_search.dart';
+import 'chessdb_scores.dart';
 import 'find_tree.dart' show lineWords;
 import 'search_form.dart';
 import 'search_line.dart';
@@ -36,9 +37,9 @@ import 'search_status.dart';
 ///
 /// The results are, for the position on the board, the search's line from it, written
 /// as an engine line is and played by a click, and every move the search
-/// looked at: what the side prepared scores after it in percent, its
-/// opponent replying as the model predicts, and what the engine alone says
-/// from White's side. Each move of theirs says how often it is played, each
+/// looked at: what it is worth with the opponent replying as the model
+/// predicts, what the engine alone says and what ChessDB does, all from
+/// White's side. Each move of theirs says how often it is played, each
 /// of ours the reply it meets most, a reply that is a trap by the one rule
 /// the Traps use is marked `?`, and a move with traps in the lines after
 /// it says how many. The
@@ -54,6 +55,7 @@ class SearchPane extends StatefulWidget {
     required this.search,
     required this.session,
     required this.settings,
+    this.chessDb,
     this.onOpenChapter,
     this.onSaveBoard,
     this.draftOffer,
@@ -67,6 +69,9 @@ class SearchPane extends StatefulWidget {
   /// Where the search's settings are kept: the bar, the gear and
   /// Settings ▸ Expectimax all change them here.
   final SettingsStore settings;
+
+  /// What ChessDB says of the moves at the board; null for no such column.
+  final ChessDbScores? chessDb;
 
   /// Opens the draft the lines were written to.
   final ValueChanged<ChapterRef>? onOpenChapter;
@@ -116,6 +121,15 @@ class _SearchPaneState extends State<SearchPane>
   void initState() {
     super.initState();
     _rowsFor = _rowsNow;
+    widget.chessDb?.watch();
+  }
+
+  @override
+  void didUpdateWidget(SearchPane old) {
+    super.didUpdateWidget(old);
+    if (old.chessDb == widget.chessDb) return;
+    old.chessDb?.unwatch();
+    widget.chessDb?.watch();
   }
 
   /// Merged anew each time the pane is rebuilt from above, so [changed]
@@ -137,6 +151,7 @@ class _SearchPaneState extends State<SearchPane>
 
   @override
   void dispose() {
+    widget.chessDb?.unwatch();
     _hover.dispose();
     super.dispose();
   }
@@ -225,6 +240,7 @@ class _SearchPaneState extends State<SearchPane>
       widget.session.anyChange,
       widget.settings,
       ?widget.search.finds,
+      ?widget.chessDb,
     ]),
     builder: (context, _) => LinePreviewOverlay(
       preview: _hover.preview,
@@ -284,6 +300,7 @@ class _SearchPaneState extends State<SearchPane>
     search: widget.search,
     session: widget.session,
     book: _book,
+    chessDb: widget.chessDb,
     onHover: (steps, anchor) =>
         _hover.rest(anchor, from: widget.session.cursor.fen, line: steps),
     onLeave: _hover.leave,

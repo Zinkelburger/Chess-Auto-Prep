@@ -11,7 +11,7 @@ choices).
 Code: `lib/workspace/search/board_search.dart` (`BoardSearch`, the one run at a time),
 `search_pane.dart` (with its `search_run_bar.dart`, `search_form.dart`,
 `search_status.dart` and `search_results.dart`), `search_settings.dart`, `search_line.dart`,
-`search_table.dart`,
+`search_table.dart`, `score_text.dart`, `chessdb_scores.dart` (ChessDB's column),
 `search_states.dart`, `search_drafts.dart` (a run's draft lines),
 `search_trees.dart` (the trees found, and where the board is in them),
 `search_tree_saver.dart`,
@@ -67,7 +67,7 @@ the board, the moves have the room and the settings are behind the gear.
     rarer than 1 in` N games (default 100; 0 skips none), `Engine depth`
     (default 14, 1–40), `Evaluation` (`Engine`, `ChessDB`, `Lichess`), `Other
     side too` (off; the board searched for the other side as well, for its
-    column, at about twice the time). Building lines has `Skip replies rarer
+    column, at about twice the time), `ChessDB column` (on). Building lines has `Skip replies rarer
     than 1 in` alone.
 
   What cannot be taken is said on the status line (`Opponent rating: 1100 to
@@ -95,25 +95,30 @@ the board, the moves have the room and the settings are behind the gear.
   stopped answering`, `Stopped at its limit`), and resting on the line says the
   rest. At
   its end: `Finish depth N` while a search with no depth runs.
-- **Line** — one row over the table, written as an engine line is: what the
-  side prepared scores from here, then the search's line from the board
-  (`52.1%  5.Nbd2 d6 6.c3`): our best move, the reply played most, and so on to
+- **Line** — one row over the table, written as an engine line is: what to
+  expect from here, then the search's line from the board
+  (`+0.23  5.Nbd2 d6 6.c3`): our best move, the reply played most, and so on to
   where the search ends, a trap reply marked `?`. Clicking a move plays the line up to it, which
   on a repertoire chapter adds it to the chapter; resting on one draws the
   line's first move on the board and floats the position of a later one; the chevron opens a long line out.
-- **Table** — at our move `Your move`, `Expected`, `Engine`, `They play`; at
-  theirs `Their reply`, `Played`, `Expected`, `Engine`; then a button on each
-  move with traps in the lines after it. The columns stand evenly apart, header
-  and rows alike. `Expected`, in bold, is the share of the points
-  the side prepared scores after the move when it plays its best and the other
-  replies as players do: `47.7%`, Black's own when Black is prepared. It is the
-  number in a draft's `[%score]` and in the Replies tab. (A `[%score]` beside a
-  `[%games]`, in older drafts, is what players scored in that many database
-  games; there the Replies tab reads the `[%expectimax]`.) With `Other side too`
-  the one column is two, `White` and `Black`: each side's own score in its own
-  search of the same board, the board's side in bold. `Engine` is the engine's
-  evaluation from White's side, as everywhere in the app; resting on it says the
-  same as a score for the side prepared (`+0.73 is 43.3% for Black. Depth 22`).
+- **Table** — at our move `Your move`, `Expected`, `Engine`, `ChessDB`, `They
+  play`; at theirs `Their reply`, `Played`, `Expected`, `Engine`, `ChessDB`; then
+  a button on each move with traps in the lines after it. The columns stand
+  evenly apart, header and rows alike. `Expected`, `Engine` and `ChessDB` are
+  evaluations from White's side, as everywhere in the app; resting on a column's
+  name says which way is better for the side prepared (`Lower is better for
+  Black.`). `Expected` is what the move is worth when the side
+  prepared plays its best and the other replies as players do: the evaluation
+  its expected share of the points stands for. Drafts carry that share in
+  `[%score]` and the evaluation, from the side prepared, in `[%expectimax]`,
+  which the Replies tab reads. (A `[%score]` beside a `[%games]`, in older
+  drafts, is what players scored in that many database games.) With `Other side
+  too` the one column is two, `White` and `Black`: each side's own search of the
+  same board. `Engine` is the engine's word alone, its depth on hover. `ChessDB`
+  is that database's, looked up online for the board's position once the board
+  has rested there, never searched for; a move it has not scored is a dash, and
+  with no answer from ChessDB there is no such column. `ChessDB column` in the
+  settings turns it off, and then no position is sent.
   `They play` is the reply a move of ours meets most and how often (`Bc5  47%`,
   a trap's marked `?`; a long move is cut before the number is, and said whole
   on hover); `Played` is how often players make the move, a column only where a
@@ -121,7 +126,7 @@ the board, the moves have the room and the settings are behind the gear.
   button reads `2 traps` and lists those two in the Traps list (on hover `2 traps in the
   lines after this move. The likeliest comes up in 1 of 12 games from here.`).
   A pane too narrow for all of them says `2` under `Traps`, then leaves out
-  `They play`, then `Engine`, never `Played` or `Expected`. A
+  `They play`, then `ChessDB`, then `Engine`, never `Played` or `Expected`. A
   model stand-in share reads `~38%` with `~ Estimated by Maia where database
   games are sparse.` (the model named is the one the search used); a trap reply is marked `?` (`Trap: Played 34%, loses 1.8
   against their best`). The Engine hover's depth can be `Depth unknown (saved or

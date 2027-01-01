@@ -96,6 +96,11 @@ abstract final class SearchSettingCopy {
     'What scores a position; the engine where a database cannot',
   );
 
+  static const chessDbColumn = (
+    'ChessDB column',
+    'Its evaluation of each move, looked up online',
+  );
+
   /// The evaluation sources by the name of what answers first.
   static const sources = [
     (EvaluationSource.stockfish, 'Engine'),

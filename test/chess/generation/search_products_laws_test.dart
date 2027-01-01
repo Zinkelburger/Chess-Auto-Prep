@@ -6,6 +6,7 @@ import 'dart:math' as math;
 
 import 'package:chess_auto_prep/chess/fen.dart';
 import 'package:chess_auto_prep/chess/generation/draft_lines.dart';
+import 'package:chess_auto_prep/chess/generation/eval.dart';
 import 'package:chess_auto_prep/chess/generation/finds.dart';
 import 'package:chess_auto_prep/chess/generation/search.dart';
 import 'package:chess_auto_prep/chess/generation/search_node.dart';
@@ -239,7 +240,11 @@ void _expectWritten(SearchNode tree, DraftEntry entry) {
       ).singleWhere((branch) => branch.uci == move.uci).child;
       final value = child.valuation.value;
       expect(move.comment, contains('[%expectimax ${expectimaxText(value)}]'));
-      expect(scoreIn(move.comment), scoreText(value));
+      expect(move.comment, contains('[%score ${scoreText(value)}]'));
+      final read = expectedIn(move.comment)!.cp;
+      final cp = evalOfScore(value).cp;
+      // The token stops short of a game decided, and is read as one there.
+      expect(read, value > 0.01 && value < 0.99 ? cp : cp.sign * mateBaseCp);
       expect(child.fen, move.fen);
       walk(move.children, child);
     }

@@ -365,7 +365,7 @@ void main() {
     fixture.dispose();
     fixture = await openSession(filledChapter);
     await show(tester);
-    expect(find.text('scores 56.0%'), findsOneWidget);
+    expect(find.text('expected +0.42'), findsOneWidget);
     expect(find.text('not searched'), findsOneWidget);
     fixture.session.cursor.forward();
     await tester.pumpAndSettle();

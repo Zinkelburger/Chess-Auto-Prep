@@ -357,26 +357,21 @@ void main() {
       }
       expect(
         find.byTooltip(
-          'What White scores: White plays its best moves, Black replies the '
-          'way players do.',
+          'The evaluation when White plays its best moves and Black replies '
+          'the way players do. Higher is better for White.',
         ),
         findsOneWidget,
       );
       expect(find.text('25%'), findsOneWidget);
-      // Qb4: White scores well against Black's likely play, Black a little
-      // over half with best play, and the engine is White's side's word.
-      expect(find.text('63.5%'), findsOneWidget);
-      expect(find.text('51.8%'), findsOneWidget);
-      expect(find.text('-0.20'), findsOneWidget);
-      // Qf6: each side's own share of the one point.
-      expect(find.text('50.9%'), findsOneWidget);
-      expect(find.text('49.1%'), findsOneWidget);
-      expect(find.text('+0.10'), findsOneWidget);
+      // Qb4: a pawn and a half for White against Black's likely play; with
+      // best play Black's search and the engine agree, both from White's side.
+      expect(find.text('+1.50'), findsOneWidget);
+      expect(find.text('-0.20'), findsNWidgets(2));
+      // Qf6: the two searches and the engine all say the same.
+      expect(find.text('+0.10'), findsNWidgets(3));
+      expect(find.textContaining('.0%'), findsNothing);
       expect(find.text('…'), findsOneWidget, reason: 'Qc5 is not searched');
-      expect(
-        find.byTooltip('-0.20 is 51.8% for Black. Depth 18'),
-        findsOneWidget,
-      );
+      expect(find.byTooltip('Depth 18'), findsOneWidget);
       await tester.tap(find.text('Qb4'));
       expect(played?.move.san, 'Qb4');
       expect(tester.takeException(), isNull);
@@ -415,7 +410,7 @@ void main() {
         ),
       );
       expect(find.textContaining('0.0'), findsNothing);
-      expect(find.textContaining('50.0%'), findsNothing);
+      expect(find.textContaining('0.00'), findsNothing);
       expect(find.byTooltip('Nothing has scored this move'), findsNWidgets(2));
     });
 
@@ -499,7 +494,7 @@ void main() {
       await at(280);
       expect(find.text('They play'), findsNothing);
       expect(find.text('12 traps'), findsOneWidget);
-      expect(find.text('56.0%'), findsOneWidget);
+      expect(find.text('+0.65'), findsOneWidget);
       expect(find.text('Engine'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
@@ -563,6 +558,77 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('every column ends under the end of its name, evenly apart, '
+        'with ChessDB\'s word beside the engine\'s', (tester) async {
+      const reply = (
+        move: MoveRef(uci: 'g7g6', san: 'g6'),
+        share: 0.45,
+        from: null,
+        trap: false,
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: darkTheme(),
+          home: Scaffold(
+            body: SizedBox(
+              width: 518,
+              child: SearchTable(
+                rows: const [
+                  SearchRow(
+                    move: MoveRef(uci: 'b1c3', san: 'Nc3'),
+                    after: Fen('after Nc3'),
+                    engineCp: 57,
+                    white: (score: 0.561, searched: true),
+                    reply: reply,
+                  ),
+                  SearchRow(
+                    move: MoveRef(uci: 'c2c3', san: 'c3'),
+                    after: Fen('after c3'),
+                    engineCp: 27,
+                    white: (score: 0.542, searched: true),
+                    reply: reply,
+                  ),
+                ],
+                ours: true,
+                side: Side.white,
+                sides: const [Side.white],
+                engineDepthAt: (_) => null,
+                chessDb: (scores: const {'b1c3': -12}),
+                onHover: (_, _) {},
+                onLeave: () {},
+                onPlay: (_) {},
+              ),
+            ),
+          ),
+        ),
+      );
+      double end(String text) => tester.getRect(find.text(text).first).right;
+      final ends = [
+        for (final (name, number) in [
+          ('Expected', '+0.67'),
+          ('Engine', '+0.57'),
+          ('ChessDB', '-0.12'),
+          ('They play', '45%'),
+        ])
+          () {
+            expect(end(name), moreOrLessEquals(end(number)), reason: name);
+            return end(name);
+          }(),
+      ];
+      expect(ends[1] - ends[0], moreOrLessEquals(ends[2] - ends[1]));
+      expect(
+        tester.getRect(find.text('45%').first).left -
+            tester.getRect(find.text('g6').first).right,
+        lessThan(Space.l),
+        reason: 'a reply and how often it is played are read together',
+      );
+      expect(
+        find.byTooltip('ChessDB has no evaluation of this move'),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('one side searched has one score column', (tester) async {
       await pump(tester, width: 480, sides: const [Side.black]);
       expect(find.text('Expected'), findsOneWidget);
@@ -619,8 +685,8 @@ void main() {
       expect(find.text('60%'), findsOneWidget);
       expect(
         find.byTooltip(
-          'What White scores: White plays its best moves, Black replies the '
-          'way players do.',
+          'The evaluation when White plays its best moves and Black replies '
+          'the way players do. Higher is better for White.',
         ),
         findsOneWidget,
       );

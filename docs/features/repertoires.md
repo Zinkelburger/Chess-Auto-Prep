@@ -124,7 +124,8 @@ column has two pages at every window width, `Repertoires` (the list) and
   come from the walk that finds the gaps, blank while it runs; a reply it left
   out as too rare reads `–`, and where it left out all of them there is no
   `Covered`. At our move, once any move there has a
-  stored score from a search, a column says it (`scores 52.1%`), or `not
+  stored score from a search, a column says it (`expected
+  +0.23`, from White's side), or `not
   searched`. Resting on a row draws the move on the board;
   clicking plays it. Empty: `Open a chapter to see what they play.`
 - **Audit tab** — an `Audit` button (`Stop` while running), a `ChessDB` chip

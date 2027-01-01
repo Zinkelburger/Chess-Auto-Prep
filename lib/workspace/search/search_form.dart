@@ -329,6 +329,15 @@ class _SearchFormState extends State<SearchForm> {
           onChanged: (on) => _change((o) => o.copyWith(bothSides: on)),
         ),
       ),
+      _SettingLine(
+        name: SearchSettingCopy.chessDbColumn.$1,
+        note: SearchSettingCopy.chessDbColumn.$2,
+        tick: _tick(
+          SearchSettingCopy.chessDbColumn.$1,
+          on: _options.chessDbColumn,
+          onChanged: (on) => _change((o) => o.copyWith(chessDbColumn: on)),
+        ),
+      ),
     ],
   ];
 

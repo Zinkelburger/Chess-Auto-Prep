@@ -568,23 +568,25 @@ void main() {
       expect(expectimaxText(0), '-89.99');
     });
 
-    test('the score is read back as written, or from the pawns where they '
-        'are all a comment carries', () {
+    test('is read back, or from the score where that is all a comment '
+        'carries', () {
       expect(scoreText(0.538), '53.8%');
-      expect(scoreIn('words [%expectimax +0.42] [%score 53.8%]'), '53.8%');
-      expect(scoreIn('[%expectimax +1.10]'), '60.0%');
-      expect(scoreIn('[%expectimax -1.10]'), '40.0%');
+      int? cp(String? comment) => expectedIn(comment)?.cp;
+      expect(cp('words [%expectimax +0.42] [%score 53.8%]'), 42);
+      expect(cp('[%score 60.0%]'), 110);
+      expect(cp('[%expectimax -1.10]'), -110);
+      expect(cp('[%expectimax +89.99]'), mateBaseCp, reason: 'decided');
       // Older drafts: the score of real games, beside how many they were.
       expect(
-        scoreIn(
+        cp(
           '[%eval -0.10] [%expectimax -0.02] [%myEase 1.00] '
           '[%score 100.0%] [%games 2]',
         ),
-        '49.8%',
+        -2,
       );
-      expect(scoreIn('[%score 46.2%] [%games 13]'), isNull);
-      expect(scoreIn('[%eval 0.3]'), isNull);
-      expect(scoreIn(null), isNull);
+      expect(cp('[%score 46.2%] [%games 13]'), isNull);
+      expect(cp('[%eval 0.3]'), isNull);
+      expect(cp(null), isNull);
     });
   });
 

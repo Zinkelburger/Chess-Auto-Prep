@@ -53,6 +53,7 @@ final class ExpectimaxOptions {
     this.replies = ReplySource.maia,
     this.maiaFallback = true,
     this.fallbackUnder = 10,
+    this.chessDbColumn = true,
   });
 
   final SearchMethod method;
@@ -89,6 +90,10 @@ final class ExpectimaxOptions {
   /// wherever it has a game, and the search stops where it has none.
   final bool maiaFallback;
   final int fallbackUnder;
+
+  /// Whether ChessDB is asked about the board's position, for a column beside
+  /// the search's own.
+  final bool chessDbColumn;
 
   static const defaults = ExpectimaxOptions();
 
@@ -128,6 +133,7 @@ final class ExpectimaxOptions {
     ReplySource? replies,
     bool? maiaFallback,
     int? fallbackUnder,
+    bool? chessDbColumn,
   }) => ExpectimaxOptions(
     method: method ?? this.method,
     depth: depth,
@@ -140,6 +146,7 @@ final class ExpectimaxOptions {
     replies: replies ?? this.replies,
     maiaFallback: maiaFallback ?? this.maiaFallback,
     fallbackUnder: fallbackUnder ?? this.fallbackUnder,
+    chessDbColumn: chessDbColumn ?? this.chessDbColumn,
   );
 
   /// These options with [depth], which may be none.
@@ -155,6 +162,7 @@ final class ExpectimaxOptions {
     replies: replies,
     maiaFallback: maiaFallback,
     fallbackUnder: fallbackUnder,
+    chessDbColumn: chessDbColumn,
   );
 
   Map<String, Object?> toJson() => {
@@ -169,6 +177,7 @@ final class ExpectimaxOptions {
     'replies': replies.name,
     'maiaFallback': maiaFallback,
     'fallbackUnder': fallbackUnder,
+    'chessDbColumn': chessDbColumn,
   };
 
   /// Reads [value]; a field that is missing, of the wrong type or out of
@@ -222,6 +231,9 @@ final class ExpectimaxOptions {
         1,
         maxFallbackUnder,
       ),
+      chessDbColumn: value['chessDbColumn'] is bool
+          ? value['chessDbColumn'] as bool
+          : defaults.chessDbColumn,
     );
   }
 
@@ -238,7 +250,8 @@ final class ExpectimaxOptions {
       source == other.source &&
       replies == other.replies &&
       maiaFallback == other.maiaFallback &&
-      fallbackUnder == other.fallbackUnder;
+      fallbackUnder == other.fallbackUnder &&
+      chessDbColumn == other.chessDbColumn;
 
   @override
   int get hashCode => Object.hash(
@@ -253,5 +266,6 @@ final class ExpectimaxOptions {
     replies,
     maiaFallback,
     fallbackUnder,
+    chessDbColumn,
   );
 }
