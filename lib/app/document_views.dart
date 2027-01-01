@@ -289,16 +289,9 @@ abstract base class _ReadingView extends DocumentModeView {
   void _addGame() =>
       unawaited(requests.studies.add([?gameDraft(workspace.session)]));
 
-  /// A move's menu adds the line through it to a study.
-  List<AppAction> _addLine(NodePath path) => [
-    AppAction(
-      'Add line to study',
-      () => unawaited(
-        requests.studies.add([?lineDraft(workspace.session, path)]),
-      ),
-      icon: AppIcons.add,
-    ),
-  ];
+  /// Adds the line through the move at [path] to a study.
+  void _addLine(NodePath path) =>
+      unawaited(requests.studies.add([?lineDraft(workspace.session, path)]));
 }
 
 /// The files the PGN Viewer has open or has had open.
@@ -504,6 +497,8 @@ final class ViewerView extends _ReadingView {
         menu: TopMenu.game,
       ),
       AppAction('Add game to study', _addGame, menu: TopMenu.game),
+      if (workspace.session.cursor.value case final at when !at.isRoot)
+        AppAction('Add line to study', () => _addLine(at), menu: TopMenu.game),
       if (review != null && review.annotated)
         AppAction(
           'Add mistakes to puzzles',
@@ -527,9 +522,6 @@ final class ViewerView extends _ReadingView {
 
   void _addSelection() =>
       unawaited(requests.studies.add(_modes.viewer.selectionDrafts()));
-
-  @override
-  MoveMenu get moveMenu => _addLine;
 
   /// Keeps the games that reach the position on the board, which is the
   /// analysis board's while that is the one shown.
@@ -618,7 +610,11 @@ final class StudyView extends _ReadingView {
           path,
           marks: workspace.settings.value.quizMarkers,
         ),
-        ..._addLine(path),
+        AppAction(
+          'Add line to study',
+          () => _addLine(path),
+          icon: AppIcons.add,
+        ),
       ];
 
   @override

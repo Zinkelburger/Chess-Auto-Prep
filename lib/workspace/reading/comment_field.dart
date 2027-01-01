@@ -77,24 +77,7 @@ class _CommentFieldState extends State<CommentField>
     super.initState();
     _focus.addListener(_onFocusChanged);
     widget.session.committingEditors.addListener(_commitBeforeCommand);
-    widget.session.cursor.noteAsked.addListener(_takeKeys);
     changed();
-    _takeKeys();
-  }
-
-  /// Puts the caret in the box when this note was asked to be written: once
-  /// the menu that asked has given the keys back.
-  void _takeKeys() {
-    final asked = widget.session.cursor.noteAsked.value;
-    if (asked == null) return;
-    WidgetsBinding.instance
-      ..addPostFrameCallback((_) {
-        final cursor = mounted ? widget.session.cursor : null;
-        if (cursor == null || cursor.noteAsked.value != asked) return;
-        cursor.noteAsked.value = null;
-        if (cursor.value == asked) _focus.requestFocus();
-      })
-      ..ensureVisualUpdate();
   }
 
   /// Words typed for the document this field was showing are written to it
@@ -103,9 +86,7 @@ class _CommentFieldState extends State<CommentField>
   void didUpdateWidget(CommentField old) {
     if (old.session != widget.session) {
       old.session.committingEditors.removeListener(_commitBeforeCommand);
-      old.session.cursor.noteAsked.removeListener(_takeKeys);
       widget.session.committingEditors.addListener(_commitBeforeCommand);
-      widget.session.cursor.noteAsked.addListener(_takeKeys);
       _commitOnceBuilt(old.session);
       _at = null;
     }
@@ -116,7 +97,6 @@ class _CommentFieldState extends State<CommentField>
   void dispose() {
     stopListening();
     widget.session.committingEditors.removeListener(_commitBeforeCommand);
-    widget.session.cursor.noteAsked.removeListener(_takeKeys);
     _focus.removeListener(_onFocusChanged);
     _commitOnceBuilt(widget.session);
     _focus.dispose();

@@ -174,7 +174,7 @@ class _BoardLineRowsState extends State<BoardLineRows> {
       onLeave: _leave,
       onPlay: (index) => _play(steps, index),
       menu: () => [
-        AppAction('Copy line PGN', () {
+        AppAction('Copy line', () {
           final all = _steps(row, row.pv.length);
           final text = lab.linePgnWith(pvMovesTo(all, all.length - 1));
           unawaited(Clipboard.setData(ClipboardData(text: text)));

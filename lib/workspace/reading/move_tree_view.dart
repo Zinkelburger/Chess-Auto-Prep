@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../chess/fen.dart';
-import '../../chess/pgn/board_shapes.dart';
 import '../../chess/pgn/comment_text.dart';
 import '../../chess/pgn/game_review.dart';
 import '../../chess/pgn/game_tree.dart';
@@ -523,12 +522,13 @@ final class _LineBuilder {
     );
   }
 
-  /// What can be done to the move at [path], and the moves each would act on.
+  /// What can be done to the move at [path], and the moves each would act on:
+  /// what everyone uses, what the mode adds, and the delete last. Anything else
+  /// that can be done has its place in the top bar or beside the moves.
   List<_MoveAction> _menu(MoveNode node, NodePath path) {
     final tree = session.tree;
     if (preview != null || tree == null) return const [];
     final still = _stillAt(path);
-    final folds = session.cursor.folds;
     // Off, not missing, where the file is only followed.
     VoidCallback? edit(VoidCallback run) =>
         session.takesHandEdits ? still(run) : null;
@@ -556,40 +556,19 @@ final class _LineBuilder {
         line == null ? null : MoveSpan.from(lines.first),
       ),
       entry(
+        'Copy line',
+        AppIcons.copy,
+        () => _copy(writeLineTo(tree, path)),
+        MoveSpan.upTo(path),
+      ),
+      for (final action in moveMenu(path))
+        entry(action.label, action.icon, still(action.run)),
+      entry(
         'Delete from here',
         AppIcons.delete,
         edit(() => onDeleteFrom(path)),
         MoveSpan.from(path),
       ),
-      if (shapesIn(node.comment).isNotEmpty)
-        entry(
-          'Remove shapes',
-          AppIcons.remove,
-          edit(() => removeShapes(session, path)),
-        ),
-      if (line != null)
-        entry('Fold this line', AppIcons.foldAll, still(() => onFold(line))),
-      if (tree.hasVariations)
-        folds.allFolded
-            ? entry(
-                openSideLines,
-                AppIcons.unfoldAll,
-                () => folds.turnAll(folded: false),
-              )
-            : entry(
-                foldSideLines,
-                AppIcons.foldAll,
-                () => folds.turnAll(folded: true),
-              ),
-      entry(
-        'Copy line PGN',
-        AppIcons.copy,
-        () => _copy(writeLineTo(tree, path)),
-        MoveSpan.upTo(path),
-      ),
-      entry('Copy FEN', AppIcons.copy, () => _copy(node.fen.value)),
-      for (final action in moveMenu(path))
-        entry(action.label, action.icon, still(action.run)),
     ];
   }
 

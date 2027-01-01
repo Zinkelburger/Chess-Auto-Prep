@@ -113,7 +113,7 @@ comes back to the level it was left on, and Back and Forward keep the id.
 - The viewer and Study share `_ReadingView` (`app/document_views.dart`). `DocumentSession.apply(writes:
   true)` is for Study's own commands, written even while edits are held. Both
   views supply Solitaire, My books, the book deviation line, `Analyze game` /
-  `Analyze all`, Play through, `Comment this move` and `Add line to study`,
+  `Analyze all`, Play through and `Add line to study`,
   and open tools under the moves (`opensBeside`).
 - `PgnViewer` owns the open file, its search, sort and followed player.
   `PgnViewer.recent` (`RecentPgns`) owns the files opened before with their

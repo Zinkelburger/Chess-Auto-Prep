@@ -135,8 +135,7 @@ shows the chapter among the study's games in the viewer; its **Open in
 Study** comes back.
 
 On Edit the strip under the moves has the glyphs and the comment field.
-A move's menu includes **Comment this move**
-and **Add line to study…**, and can be opened by right-click, Shift+F10, or
+A move's menu includes **Add line to study…**, and can be opened by right-click, Shift+F10, or
 the context-menu key while its move token is focused. Move-quality glyphs and
 positional evaluations are separate groups, so choosing `±` keeps an existing
 `!`. Comments retain embedded clocks, engine values and shapes. With Settings ▸ Training ▸

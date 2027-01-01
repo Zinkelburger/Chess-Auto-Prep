@@ -107,7 +107,7 @@ class LineFrame extends StatelessWidget {
     );
   }
 
-  static const _foldLabel = 'Fold this line';
+  static const _foldLabel = 'Collapse this line';
 
   BoxDecoration _rule(BuildContext context, {required bool lit}) {
     final scheme = Theme.of(context).colorScheme;

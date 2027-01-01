@@ -21,7 +21,7 @@ void main() {
                 onPressed: () =>
                     showActionContextMenu(context, const Offset(100, 100), [
                       AppAction(
-                        'Copy line PGN',
+                        'Copy line',
                         () => taken.add('copy'),
                         icon: Icons.content_copy,
                       ),
@@ -37,18 +37,18 @@ void main() {
     await tester.tap(find.text('Open'));
     await tester.pump();
     // No fade or grow: nothing is left to animate after one frame.
-    expect(find.text('Copy line PGN'), findsOneWidget);
+    expect(find.text('Copy line'), findsOneWidget);
     expect(tester.hasRunningAnimations, isFalse);
     expect(find.byIcon(Icons.content_copy), findsOneWidget);
     expect(
       tester.getTopLeft(find.text('Plain')).dx,
-      tester.getTopLeft(find.text('Copy line PGN')).dx,
+      tester.getTopLeft(find.text('Copy line')).dx,
     );
     expect(
       tester.getSize(find.byType(PopupMenuItem<VoidCallback>).first).height,
       menuRowHeight,
     );
-    await tester.tap(find.text('Copy line PGN'));
+    await tester.tap(find.text('Copy line'));
     await tester.pumpAndSettle();
     expect(taken, ['copy']);
   });

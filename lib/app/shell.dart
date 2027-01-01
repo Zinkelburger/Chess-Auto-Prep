@@ -27,7 +27,6 @@ import '../workspace/board/move_field.dart';
 import '../workspace/book/book_chip.dart';
 import '../workspace/book/repertoire_tree.dart' show TreePlace;
 import '../workspace/document/session_results.dart' show BoardHold;
-import '../workspace/reading/edit_switch.dart' show CardSide;
 import '../workspace/search/finds_panel.dart';
 import '../workspace/search/search_results.dart' show DraftOffer;
 import '../workspace/workspace.dart';
@@ -777,11 +776,6 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
       editing: _boardEditing,
       moves: _moves,
       hooks: WorkspaceHooks(
-        onAnnotate: !_inspecting && _view.editSwitch
-            ? _requests.training
-                  ? () => unawaited(_trainDoors.turn(CardSide.edit))
-                  : () => _editing.value = true
-            : null,
         editSwitch: !_inspecting && _view.editSwitch,
         onTurn: !_inspecting && _requests.mode == Mode.repertoires
             ? (side) => unawaited(_trainDoors.turn(side))

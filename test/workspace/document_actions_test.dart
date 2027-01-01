@@ -50,6 +50,17 @@ void main() {
     );
   });
 
+  test('the arrows of the move on the board are taken off from here', () async {
+    final session = fixture.session..cursor.goTo(NodePath.of([0]));
+    expect(labels(), isNot(contains('Remove arrows')));
+    session.setComment(NodePath.of([0]), 'Hold d5. [%cal Ge4d5]');
+    final entry = actions().singleWhere((a) => a.label == 'Remove arrows');
+    entry.run!();
+    expect(session.commentAt(NodePath.of([0])), startsWith('Hold d5.'));
+    expect(session.commentAt(NodePath.of([0])), isNot(contains('%cal')));
+    expect(labels(), isNot(contains('Remove arrows')));
+  });
+
   test('a hidden game takes no edits, so Edit is away', () {
     fixture.session.showOnlyTo(NodePath.of([0]));
     expect(labels(), isNot(contains('Edit moves')));

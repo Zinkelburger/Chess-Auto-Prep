@@ -236,9 +236,9 @@ class _Variation extends StatelessWidget {
 
 /// What a move or hand edit in a board's list offers on the right button,
 /// as the workspace's move list does: its variation promoted or made the
-/// main line, taking it out with what follows, the line up to it as PGN
-/// (crazyhouse with one board, BPGN with two), the board's FEN after it
-/// and, with two boards, the dual FEN.
+/// main line, the line up to it as PGN (crazyhouse with one board, BPGN
+/// with two), the board's FEN after it and, with two boards, the dual FEN, and
+/// last taking it out with what follows.
 List<AppAction> moveMenu(BughouseLab lab, int node) {
   final line = lab.line;
   final main = line.isMain(node);
@@ -256,12 +256,7 @@ List<AppAction> moveMenu(BughouseLab lab, int node) {
       icon: AppIcons.mainLine,
     ),
     AppAction(
-      'Delete from here',
-      () => lab.deleteFrom(node),
-      icon: AppIcons.delete,
-    ),
-    AppAction(
-      'Copy line PGN',
+      'Copy line',
       () => _copy(lab.linePgnThrough(node)),
       icon: AppIcons.copy,
     ),
@@ -276,6 +271,11 @@ List<AppAction> moveMenu(BughouseLab lab, int node) {
         after == null ? null : () => _copy(after.lichessDualFen),
         icon: AppIcons.copy,
       ),
+    AppAction(
+      'Delete from here',
+      () => lab.deleteFrom(node),
+      icon: AppIcons.delete,
+    ),
   ];
 }
 

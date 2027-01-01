@@ -3,10 +3,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../chess/pgn/board_shapes.dart' show shapesIn;
 import '../../chess/pgn/chapter.dart';
 import '../../ui/app_action.dart';
 import '../../ui/app_keys.dart';
 import '../../ui/confirm_dialog.dart';
+import 'chapter_commands.dart' show removeShapes;
 import 'document_session.dart';
 
 /// What can be done to the document on the board, whatever mode opened it:
@@ -45,6 +47,13 @@ List<AppAction> documentActions({
       whenOpen(() => _copy(gameText(session))),
       menu: TopMenu.board,
     ),
+    if (shapesIn(session.cursor.currentMove?.comment).isNotEmpty &&
+        session.takesHandEdits)
+      AppAction(
+        'Remove arrows',
+        () => removeShapes(session, session.cursor.value),
+        menu: TopMenu.board,
+      ),
     if (!editing.value && !editSwitch && session.takesHandEdits)
       AppAction(
         'Edit moves',

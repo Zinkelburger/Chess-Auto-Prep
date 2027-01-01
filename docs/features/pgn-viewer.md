@@ -291,7 +291,7 @@ Solitaire never writes the source file.
 game.
 
 **Add to study** — `Add game to study`, `Save selection to study`, `Save to
-study…` in Filter, `Add line to study` on a move's menu, solitaire's `Add to
+study…` in Filter, `Add line to study` in the Game menu (the line up to the move the board is on), solitaire's `Add to
 study…` → one study picker (chapter name for a single chapter, `New study`,
 typeable list). The mode stays; the status line names where the chapters went
 with `Open study`.

@@ -221,13 +221,13 @@ Top to bottom, left to right:
   sight, unless the reader had scrolled away from it.
 - **Folded side lines** (`reading/line_folds.dart`) — the `⌄` at the head of a
   variation, drawn while the pointer is in it, or the rule down its side, folds
-  it away, as does `Fold this line` in a move's menu. Folded, it is its first move, muted, beside the move it
+  it away (`Collapse this line`). Folded, it is its first move, muted, beside the move it
   replaces (`3. Nf3 d6! ›g5 ›h6`), and the line it interrupted reads on; a
   click opens it where it stands. The first move on screen that is still
   written keeps its height both ways, a line's first move as its folded name.
   The button at the end of the heading does it for every variation
-  (`Fold all side lines`, which leaves the main line with its notes, then `Open
-  all side lines`), as does a move's menu. The cursor going into a folded line opens the way to it;
+  (`Collapse all side lines`, which leaves the main line with its notes, then
+  `Expand all side lines`). The cursor going into a folded line opens the way to it;
   a line folded over the cursor has its tint. A game starts with its
   lines open three deep, and a line that leaves those folded: one click opens
   it with all that is under it. Where they come to more than some ten printed pages, as in a
@@ -377,13 +377,13 @@ Shortcuts lists it as `Play a move by typing it`.
 
 **Move menu** (right-click a move, Shift+F10) — `Promote variation` (the variation
 the move is in, one place up) and `Make main line`, both off on a main-line
-move, `Delete from here` (no confirmation; Ctrl+Z restores), `Remove
-shapes` (a move whose comment has arrows or circles), `Fold this line` (a move
-in a variation), `Fold all side lines` or `Open all side lines`, `Copy line PGN`, `Copy FEN`. While the pointer or the arrow
-keys are on `Promote variation`, `Make main line`, `Delete from here` or `Copy
-line PGN`, the moves it would act on are tinted. Plus the mode's entries (`Comment this move` and `Add line
-to study…` in the viewer and Study, the [quiz markers](study.md) in Study). `Comment this
-move` turns to Edit with the caret in the move's note.
+move, `Copy line` (the moves up to it, as PGN), and last `Delete from here` (no
+confirmation; Ctrl+Z restores). While the pointer or the arrow keys are on one
+of them the moves it would act on are tinted. Study has its own entries before
+`Delete from here`: `Add line to study…` and the [quiz markers](study.md).
+Everything else is elsewhere: `Copy FEN`, `Copy game PGN` and `Remove arrows`
+(the drawing on the move the cursor is on, while there is one) in the Board
+menu, collapsing on the lines themselves, the note under `Edit`.
 
 **Edit a note or glyph** — `Edit` at the card's foot in Repertoires, the viewer
 and Study, or Board ▸ `Edit moves` elsewhere and on the Analysis tab, opens the
@@ -423,8 +423,8 @@ analysis board, on Edit (the table above), and on Read once there are unsaved
 changes, which it joins; elsewhere it stays until the position changes. Drawn twice a shape
 goes; another colour recolours it. A left click on the board wipes only a
 drawing that is in no comment; the comment's shapes and the threat stay, and
-no click changes the document. `Remove shapes` in the move's menu takes all of
-a move's shapes out.
+no click changes the document. Board ▸ `Remove arrows` takes all of the
+move's shapes out.
 
 **Engine** — the switch, or `Engine on` in the `+` where reading hides it →
 starts or retries a

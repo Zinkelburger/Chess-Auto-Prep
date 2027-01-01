@@ -572,7 +572,7 @@ void main() {
       await pump(tester);
       await engineSays(tester, const ['e2e4', 'e7e5']);
       await rightClick(tester, find.text('1. e4'));
-      await tester.tap(find.text('Copy line PGN'));
+      await tester.tap(find.text('Copy line'));
       await tester.pumpAndSettle();
       expect(copied, ['[Variant "Crazyhouse"]\n\n1. e4 e5 *']);
     });
@@ -591,7 +591,7 @@ void main() {
       await pump(tester);
       await rightClick(tester, find.text('e5'));
       expect(find.text('Copy dual FEN'), findsNothing);
-      await tester.tap(find.text('Copy line PGN'));
+      await tester.tap(find.text('Copy line'));
       await tester.pumpAndSettle();
       await rightClick(tester, find.text('e5'));
       await tester.tap(find.text('Copy FEN'));
@@ -617,7 +617,7 @@ void main() {
         ..play(BoardNumber.two, 'd2d4');
       await pump(tester);
       await rightClick(tester, find.text('1. d4'));
-      await tester.tap(find.text('Copy line PGN'));
+      await tester.tap(find.text('Copy line'));
       await tester.pumpAndSettle();
       await rightClick(tester, find.text('1. d4'));
       await tester.tap(find.text('Copy dual FEN'));

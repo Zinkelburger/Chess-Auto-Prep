@@ -3,8 +3,6 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
-import '../ui/app_action.dart';
-import '../ui/app_icons.dart';
 import '../ui/list_row.dart';
 import '../ui/pane_tabs.dart';
 import '../ui/shown_scrollbars.dart';
@@ -563,16 +561,7 @@ class _MovesTab extends StatelessWidget {
     Widget reader() => TextFieldTapRegion(
       child: MoveTreeView(
         session: workspace.session,
-        moveMenu: (path) => [
-          if (hooks.onAnnotate != null)
-            AppAction('Comment this move', () {
-              workspace.session.cursor
-                ..goTo(path)
-                ..noteAsked.value = path;
-              hooks.onAnnotate!();
-            }, icon: AppIcons.comment),
-          ...?hooks.moveMenu?.call(path),
-        ],
+        moveMenu: hooks.moveMenu,
         heading: hooks.header
             ? _Heading(workspace: workspace, hooks: hooks)
             : null,

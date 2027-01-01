@@ -103,7 +103,7 @@ void main() {
         buttons: kSecondaryButton,
       );
       await tester.pumpAndSettle();
-      expect(find.text('Copy FEN'), findsOneWidget);
+      expect(find.text('Copy line'), findsOneWidget);
       await tester.tap(find.text('Delete from here'), warnIfMissed: false);
       await tester.pumpAndSettle();
       expect(text(kidMain), blackChapter);

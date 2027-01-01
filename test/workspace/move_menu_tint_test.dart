@@ -44,7 +44,7 @@ void main() {
     await tester.tap(find.textContaining('Nc6'), buttons: kSecondaryButton);
     await tester.pumpAndSettle();
     expect(tinted(), isEmpty);
-    await pointAt('Copy line PGN');
+    await pointAt('Copy line');
     expect(tinted(), ['e4', 'c5', 'Nf3', 'Nc6']);
     await pointAt('Delete from here');
     expect(tinted(), ['Nc6', 'd4']);
@@ -52,14 +52,12 @@ void main() {
     expect(tinted(), ['Nc6', 'd4']);
     await pointAt('Make main line');
     expect(tinted(), ['c5', 'Nf3', 'd6', 'Nc6', 'd4']);
-    await pointAt('Copy FEN');
-    expect(tinted(), isEmpty);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.pump();
     expect(tinted(), ['Nc6', 'd4'], reason: 'on Promote variation');
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
-    expect(find.text('Copy FEN'), findsNothing);
+    expect(find.text('Copy line'), findsNothing);
     expect(tinted(), isEmpty);
   });
 }

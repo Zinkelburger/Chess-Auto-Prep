@@ -155,14 +155,14 @@ void main() {
     await pump(tester, viewed.session);
     final folds = viewed.session.cursor.folds;
     expect(folds.allFolded, isFalse);
-    await tester.tap(find.byTooltip('Fold all side lines'));
+    await tester.tap(find.byTooltip('Collapse all side lines'));
     await tester.pump();
     expect(folds.allFolded, isTrue);
-    await tester.tap(find.byTooltip('Open all side lines'));
+    await tester.tap(find.byTooltip('Expand all side lines'));
     await tester.pump();
     expect(folds.isFolded(NodePath.of([1])), isFalse);
     await pump(tester, viewed.session, folds: false);
-    expect(find.byTooltip('Fold all side lines'), findsNothing);
+    expect(find.byTooltip('Collapse all side lines'), findsNothing);
   });
 
   testWidgets('a first variation moves nothing under the heading', (

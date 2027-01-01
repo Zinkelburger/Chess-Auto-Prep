@@ -26,11 +26,11 @@ const annotatedChapter = '''
 {Play the Exchange. [%eval 0.21]} 1. d4 ({A sideline. [%eval 0.05]} 1. c4 e5) 1... d5 {[%clk 0:29:41] Our move.} *
 ''';
 
-/// [onAnnotate] adds `Comment this move` to the menu, as the workspace does.
+/// [onAdded] adds an entry of the mode's own to the menu.
 Future<void> pumpTree(
   WidgetTester tester,
   SessionFixture fixture, {
-  VoidCallback? onAnnotate,
+  VoidCallback? onAdded,
 }) async {
   await tester.binding.setSurfaceSize(const Size(400, 600));
   await tester.pumpWidget(
@@ -39,12 +39,12 @@ Future<void> pumpTree(
       home: Scaffold(
         body: MoveTreeView(
           session: fixture.session,
-          moveMenu: onAnnotate == null
+          moveMenu: onAdded == null
               ? null
               : (path) => [
-                  AppAction('Comment this move', () {
+                  AppAction('Add line to study', () {
                     fixture.session.cursor.goTo(path);
-                    onAnnotate();
+                    onAdded();
                   }),
                 ],
         ),
@@ -96,12 +96,10 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.f10);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
     await tester.pumpAndSettle();
-    expect(find.text('Copy line PGN'), findsOneWidget);
+    expect(find.text('Copy line'), findsOneWidget);
   });
 
-  testWidgets('a move copies the line that leads to it, or its position', (
-    tester,
-  ) async {
+  testWidgets('a move copies the line that leads to it', (tester) async {
     final fixture = await openSession(twoLines);
     addTearDown(fixture.dispose);
     String? copied;
@@ -124,18 +122,9 @@ void main() {
 
     await tester.longPress(find.textContaining('Nf6'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Copy line PGN'));
+    await tester.tap(find.text('Copy line'));
     await tester.pumpAndSettle();
     expect(copied, '1. d4 Nf6 *');
-
-    await tester.longPress(find.textContaining('Nf6'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Copy FEN'));
-    await tester.pumpAndSettle();
-    expect(
-      copied,
-      startsWith('rnbqkb1r/pppppppp/5n2/8/3P4/8/PPP1PPPP/RNBQKBNR w'),
-    );
   });
 
   testWidgets('a move menu cannot delete from a file opened while it was '
@@ -174,24 +163,24 @@ void main() {
     expect((fixture.store.documents[other] as Opened).text, text);
   });
 
-  testWidgets('Comment this move declines a path that now names another '
+  testWidgets('Add line to study declines a path that now names another '
       'move', (tester) async {
     final fixture = await openSession(twoLines);
     addTearDown(fixture.dispose);
     var opened = false;
-    await pumpTree(tester, fixture, onAnnotate: () => opened = true);
+    await pumpTree(tester, fixture, onAdded: () => opened = true);
     final path = NodePath.of([0, 1]);
     await tester.longPress(find.textContaining('Nf6'));
     await tester.pumpAndSettle();
     makeMainLine(fixture.session, path);
     await tester.pump();
     expect(fixture.session.tree!.nodeAt(path)?.san, 'd5');
-    await tester.tap(find.text('Comment this move'));
+    await tester.tap(find.text('Add line to study'));
     await tester.pumpAndSettle();
     expect(opened, isFalse);
   });
 
-  testWidgets('Comment this move still works after a note lands on the '
+  testWidgets('Add line to study still works after a note lands on the '
       'move', (tester) async {
     final fixture = await openSession(twoLines);
     addTearDown(fixture.dispose);
@@ -200,7 +189,7 @@ void main() {
     await pumpTree(
       tester,
       fixture,
-      onAnnotate: () => editing = session.cursor.value,
+      onAdded: () => editing = session.cursor.value,
     );
     final path = NodePath.of([0, 0, 0]);
     await tester.longPress(find.textContaining('c4'));
@@ -208,7 +197,7 @@ void main() {
     session.setComment(NodePath.of([0, 0]), 'Annotations landed');
     session.setGlyph(path, 2);
     await tester.pump();
-    await tester.tap(find.text('Comment this move'));
+    await tester.tap(find.text('Add line to study'));
     await tester.pumpAndSettle();
     expect(editing, path);
     expect(session.cursor.currentMove?.san, 'c4');
@@ -231,29 +220,38 @@ void main() {
     expect(fixture.onDisk, contains('[Event "Renamed"]'));
   });
 
-  testWidgets('a move with arrows offers to remove them; one without does '
-      'not', (tester) async {
-    final fixture = await openSession('''
-// Color: White
-
-[Event "Drawn"]
-[Result "*"]
-
-1. e4 {Hold d5. [%cal Ge4d5,Rf1c4]} 1... e5 *
-''');
+  testWidgets('a move\'s menu is short: the mode\'s own before the delete, '
+      'which is last', (tester) async {
+    final fixture = await openSession(twoLines);
     addTearDown(fixture.dispose);
+    List<String> offered() => [
+      for (final label in tester.widgetList<Text>(
+        find.descendant(
+          of: find.bySubtype<PopupMenuEntry<VoidCallback>>(),
+          matching: find.byType(Text),
+        ),
+      ))
+        ?label.data,
+    ];
     await pumpTree(tester, fixture);
-    await tester.tap(find.text('1... e5'), buttons: kSecondaryButton);
+    await tester.tap(find.textContaining('Nf6'), buttons: kSecondaryButton);
     await tester.pumpAndSettle();
-    expect(find.text('Copy FEN'), findsOneWidget);
-    expect(find.text('Remove shapes'), findsNothing);
+    expect(offered(), [
+      'Promote variation',
+      'Make main line',
+      'Copy line',
+      'Delete from here',
+    ]);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
-    await tester.tap(find.textContaining('e4'), buttons: kSecondaryButton);
+    await pumpTree(tester, fixture, onAdded: () {});
+    await tester.tap(find.textContaining('Nf6'), buttons: kSecondaryButton);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Remove shapes'));
-    await tester.pumpAndSettle();
-    expect(fixture.onDisk, contains('1. e4 {Hold d5.}'));
+    expect(offered().sublist(2), [
+      'Copy line',
+      'Add line to study',
+      'Delete from here',
+    ]);
   });
 
   testWidgets('a move offers what can be done to it, and does it', (
@@ -583,7 +581,7 @@ void main() {
       return fixture;
     }
 
-    Finder mark() => find.byTooltip('Fold this line');
+    Finder mark() => find.byTooltip('Collapse this line');
 
     testWidgets('by the mark at their head, leaving their first move where '
         'they stood and the page still; a click opens them again', (
@@ -619,23 +617,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('2. f4'), findsNothing);
       expect(find.text('f4'), findsOneWidget);
-    });
-
-    testWidgets('by the menu of a move in them, and not of a main move', (
-      tester,
-    ) async {
-      await open(tester);
-      await tester.longPress(find.text('2. Nf3'));
-      await tester.pumpAndSettle();
-      expect(find.text('Fold this line'), findsNothing);
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await tester.pumpAndSettle();
-      await tester.longPress(find.text('Qh4+'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Fold this line'));
-      await tester.pumpAndSettle();
-      expect(find.text('Qh4+'), findsNothing, reason: 'the innermost line');
-      expect(find.text('2. f4'), findsOneWidget);
     });
 
     testWidgets('and open for the cursor, with every line on the way', (
@@ -779,7 +760,7 @@ void main() {
     testWidgets('by one named button each, and no other', (tester) async {
       final handle = tester.ensureSemantics();
       final fixture = await open(tester);
-      expect(find.bySemanticsLabel('Fold this line'), findsNWidgets(3));
+      expect(find.bySemanticsLabel('Collapse this line'), findsNWidgets(3));
       final unnamed = <SemanticsNode>[];
       void visit(SemanticsNode node) {
         final data = node.getSemanticsData();
@@ -836,13 +817,13 @@ void main() {
     await pumpTree(tester, fixture);
     int built() => find.byType(InkWell).evaluate().length;
 
-    expect(find.byTooltip('Fold this line'), findsNothing);
+    expect(find.byTooltip('Collapse this line'), findsNothing);
     expect(find.text('a5'), findsWidgets);
     expect(find.textContaining('words'), findsNothing);
 
     fixture.session.cursor.folds.turnAll(folded: false);
     await tester.pumpAndSettle();
-    expect(find.byTooltip('Fold this line'), findsWidgets);
+    expect(find.byTooltip('Collapse this line'), findsWidgets);
     expect(built(), lessThan(120));
     fixture.session.cursor.goTo(NodePath.of([...List.filled(79, 0), 7]));
     await tester.pumpAndSettle();

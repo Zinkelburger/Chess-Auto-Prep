@@ -195,15 +195,16 @@ it. All or nothing: `That line no longer fits the position.` Clicking the
 row outside its moves plays its move on that board; a `sit` row plays
 nothing. Board ▸ `Play best move` plays the first row's move on the board
 last used. The right button
-on a row offers `Copy line PGN`: the moves on the boards now followed by the
+on a row offers `Copy line`: the moves on the boards now followed by the
 line, as far as it plays, in the same form as a move's.
 **Move menu** — the right button on a move or hand edit in a board's list, as
 in the workspace: `Promote variation` (the variation it is in one place up),
 `Make main line` (its line the board's main line), both off when it already
-is; `Delete from here` (it and everything after it on that board, variations
-too; the other board keeps its moves); `Copy line PGN` (the line up to it as
+is; `Copy line` (the line up to it as
 the boards stood when it was played, in the order played), `Copy FEN` (that
-board's crazyhouse FEN just after it) and, with two boards, `Copy dual FEN`. A
+board's crazyhouse FEN just after it) and, with two boards, `Copy dual FEN`;
+last, `Delete from here` (it and everything after it on that board, variations
+too; the other board keeps its moves). A
 delete is refused if a surviving partner-board drop needs that capture, even
 beyond the cursor or in a variation: `Can't delete: P@d5 on board 2 would
 have no piece to drop.` With one board the line PGN is crazyhouse, from the line's start:

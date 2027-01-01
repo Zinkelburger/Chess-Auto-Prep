@@ -21,7 +21,6 @@ import 'workspace_tabs.dart';
 final class WorkspaceHooks {
   const WorkspaceHooks({
     this.header = true,
-    this.onAnnotate,
     this.editSwitch = false,
     this.onTurn,
     this.studyTools = false,
@@ -55,10 +54,6 @@ final class WorkspaceHooks {
     this.underHeading,
     this.chapterHeading = _no,
   });
-
-  /// Opens the edit strip on the move a right-click was on: `Comment this
-  /// move`.
-  final VoidCallback? onAnnotate;
 
   /// Whether the card has `Read | Edit` at its foot, the one control that
   /// turns editing on and off in the viewer and Study.

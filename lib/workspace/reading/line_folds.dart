@@ -4,10 +4,10 @@ import '../../chess/pgn/chapter_line.dart';
 import '../../chess/pgn/comment_text.dart';
 import '../../chess/pgn/game_tree.dart';
 
-/// What folds every side line and opens them again are called, at the heading
-/// and in a move's menu.
-const foldSideLines = 'Fold all side lines';
-const openSideLines = 'Open all side lines';
+/// What the heading's button is called: it folds every side line away, then
+/// opens them again.
+const foldSideLines = 'Collapse all side lines';
+const openSideLines = 'Expand all side lines';
 
 /// The document whose side lines are read: its [file], or the board that is
 /// in none, and which of its [games] is up when they are not one tree.

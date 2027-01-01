@@ -386,34 +386,6 @@ void main() {
     );
   });
 
-  testWidgets('a note asked for has the caret, whether its box is there yet '
-      'or not', (tester) async {
-    bool typing() => tester
-        .widget<TextField>(find.byType(TextField).first)
-        .focusNode!
-        .hasFocus;
-    final cursor = fixture.session.cursor
-      ..goTo(sicilian)
-      ..noteAsked.value = sicilian;
-    await pump(tester);
-    await tester.pump();
-    expect(typing(), isTrue);
-    FocusManager.instance.primaryFocus!.unfocus();
-    await tester.pump();
-    cursor.noteAsked.value = sicilian;
-    await tester.pumpAndSettle();
-    expect(typing(), isTrue);
-    expect(cursor.noteAsked.value, isNull);
-    // The board went elsewhere before the box took the keys.
-    FocusManager.instance.primaryFocus!.unfocus();
-    await tester.pump();
-    cursor
-      ..noteAsked.value = sicilian
-      ..goTo(const NodePath.root());
-    await tester.pumpAndSettle();
-    expect(typing(), isFalse);
-  });
-
   group('the caret', () {
     TextEditingController words(WidgetTester tester) =>
         tester.widget<TextField>(find.byType(TextField).first).controller!;
@@ -501,19 +473,6 @@ void main() {
       await undo(tester);
       expect(shown(tester), 'Closed');
     }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
-  });
-
-  testWidgets('a note asked for on a move since left is not asked for when it '
-      'is gone back to', (tester) async {
-    fixture.session.cursor
-      ..goTo(sicilian)
-      ..noteAsked.value = sicilian
-      ..goTo(const NodePath.root())
-      ..goTo(sicilian);
-    await pump(tester);
-    await tester.pumpAndSettle();
-    final field = tester.widget<TextField>(find.byType(TextField).first);
-    expect(field.focusNode!.hasFocus, isFalse);
   });
 
   testWidgets('a box that waits has no scrollbar for the words it hides', (
