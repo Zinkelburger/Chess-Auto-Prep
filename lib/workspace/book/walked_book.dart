@@ -61,6 +61,11 @@ final class WalkedBook {
   /// Whether a line of the open chapter comes to [position].
   bool opens(String position) => open?.movesAt(position) != null;
 
+  /// The moves of the open chapter that first come to [position], none where
+  /// it starts there; null when no line of it does.
+  List<String>? sansInOpen(String position) =>
+      opens(position) ? open!.into(position)?.sans ?? const [] : null;
+
   bool answers(String position) =>
       _has(open, position) || answeredBy(position) != null;
 

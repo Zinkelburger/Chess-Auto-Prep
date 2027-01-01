@@ -3,12 +3,14 @@ import 'dart:async';
 import 'package:collection/collection.dart' show IterableExtension;
 import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/foundation.dart';
+import 'package:path/path.dart' as p;
 
 import '../../chess/fen.dart';
 import '../../chess/pgn/comment_text.dart' show displayComment;
 import '../../chess/pgn/game_tree.dart';
 import '../../chess/repertoire_index.dart';
 import '../../storage/chapter_files.dart';
+import '../../storage/chapter_tree.dart' show chapterFolder;
 import '../document/document_session.dart';
 import 'books.dart';
 import 'repertoire_shelf.dart';
@@ -67,7 +69,8 @@ final class BookMove {
 /// The files are the [RepertoireShelf]'s, read once and again when one
 /// changes; the chapter on the board is taken from the session, as it
 /// stands, and counts although the book leaves it out or it is a draft: it
-/// is what the player is writing. A viewed game and the analysis board are
+/// is what the player is writing. So do the chapters in it, where its lines go
+/// on. A viewed game and the analysis board are
 /// nobody's book.
 ///
 /// Nothing is read until a table that shows marks is up ([watch]). It
@@ -165,10 +168,11 @@ final class BookMoves extends ChangeNotifier {
     return WalkedBook(open: open?.$2, others: beside(open?.$1, side));
   }
 
-  /// The book's chapters for [side] but [chapter], its repertoire's first.
+  /// The book's chapters for [side] and the ones in [chapter], but [chapter]
+  /// itself, its repertoire's first.
   List<(ChapterRef, RepertoireIndex)> beside(ChapterRef? chapter, Side side) {
     final others = [
-      for (final other in chapters(side))
+      for (final other in _around(chapter, side))
         if (other.$1 != chapter) other,
     ];
     bool near((ChapterRef, RepertoireIndex) other) =>
@@ -187,13 +191,19 @@ final class BookMoves extends ChangeNotifier {
   }
 
   /// What the active book's chapters for [side] play.
-  List<(ChapterRef, RepertoireIndex)> chapters(Side side) => [
-    for (final ref in _shelf.refs)
-      if (_books.includes(ref))
-        if (_liveFor(ref) ?? _shelf.indexOf(ref) case final index?
-            when index.side == side)
-          (ref, index),
-  ];
+  List<(ChapterRef, RepertoireIndex)> chapters(Side side) =>
+      _around(null, side);
+
+  /// [chapters], and the ones in [chapter] though the book leaves them out.
+  List<(ChapterRef, RepertoireIndex)> _around(ChapterRef? chapter, Side side) =>
+      [
+        for (final ref in _shelf.refs)
+          if (_books.includes(ref) ||
+              chapter != null && p.isWithin(chapterFolder(chapter), ref.path))
+            if (_liveFor(ref) ?? _shelf.indexOf(ref) case final index?
+                when index.side == side)
+              (ref, index),
+      ];
 
   /// [chapters] without their model games, which are there to be read and no
   /// part of the repertoire.
@@ -233,8 +243,9 @@ final class BookMoves extends ChangeNotifier {
   /// What the book says at [fen], for the player of [side], to a reader in
   /// [repertoire].
   BookHere at(Fen fen, Side side, {String? repertoire}) {
-    final chapters = this.chapters(side);
-    if (_open() case final open? when open.$2.side == side) {
+    final opened = _open();
+    final chapters = _around(opened?.$1, side);
+    if (opened case final open? when open.$2.side == side) {
       if (chapters.every((chapter) => chapter.$1 != open.$1)) {
         chapters.add(open);
       }

@@ -4,6 +4,7 @@ import 'analysis/engine_jobs.dart';
 import 'book/board_book.dart';
 import 'book/books.dart';
 import 'book/gap_hunt.dart';
+import 'book/gap_round.dart';
 import 'book/repertoire_shelf.dart';
 import 'book/repertoire_tree.dart';
 import 'book/replies.dart';
@@ -46,6 +47,7 @@ final class Workspace {
     required this.games,
     required this.replies,
     required this.gaps,
+    required this.round,
     required this.shelf,
     required this.books,
     required this.tree,
@@ -87,6 +89,7 @@ final class Workspace {
           games: games,
           replies: replies,
           gaps: gaps,
+          round: round,
           shelf: shelf,
           books: books,
           tree: tree,
@@ -105,6 +108,9 @@ final class Workspace {
   final GameFetcher games;
   final Replies replies;
   final GapHunt gaps;
+
+  /// The guided way through those gaps.
+  final GapRound round;
 
   /// Every repertoire file, indexed by position: the explorer's Book and My games
   /// read the same one.

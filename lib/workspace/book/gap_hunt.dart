@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/foundation.dart';
 
+import '../../chess/fen.dart';
 import '../../chess/opponent_model.dart';
 import '../../chess/pgn/game_tree.dart';
+import '../../chess/pgn/line_edits.dart' show startPath;
 import '../../chess/pgn/tree_edit.dart' show pathOfSans;
 import '../../diagnostics/log.dart';
 import '../../storage/chapter_files.dart';
@@ -22,6 +24,7 @@ import 'walked_book.dart';
 /// position, whatever is played on it; a chapter as its tree stands.
 typedef _Walked = ({
   Object over,
+  String from,
   Side side,
   OpponentModel model,
   int elo,
@@ -127,6 +130,16 @@ final class GapHunt extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Where the walk starts: where the chapter does, which may be further on
+  /// than its games.
+  Fen get _start {
+    final tree = _session.tree!;
+    final chapter = _session.chapter;
+    return chapter == null || _session.isScratch
+        ? tree.rootFen
+        : tree.fenAt(startPath(chapter));
+  }
+
   /// Where the open chapter holds [position]: on from the board if it does
   /// there, else where it first comes to it; null when it never does.
   NodePath? _pathTo(String position, WalkedBook book) {
@@ -176,6 +189,7 @@ final class GapHunt extends ChangeNotifier {
     final s = _settings.value;
     final wanted = (
       over: _session.isScratch ? tree.rootFen.position : tree,
+      from: _start.position,
       side: side,
       model: s.opponentModel,
       elo: s.opponentElo,
@@ -266,7 +280,7 @@ final class GapHunt extends ChangeNotifier {
       final book = _book.walked();
       _others = book.others;
       final walk = await walkGaps(
-        root: _session.tree!.rootFen,
+        root: _start,
         book: book,
         side: side,
         floor: 1 / _settings.value.coverOnceIn,

@@ -15,6 +15,7 @@ import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/book_moves_fixture.dart';
+import '../support/books_fixture.dart';
 import '../support/scripted_files.dart';
 import '../support/scripted_store.dart';
 import '../support/session_fixture.dart';
@@ -213,6 +214,47 @@ void main() {
     expect(gaps.highlighted, isA<DeadEnd>());
     fixture.session.cursor.back();
     expect(gaps.highlighted, isNull);
+  });
+
+  test('a chapter that starts further on than its games is walked from '
+      'there', () async {
+    gaps.dispose();
+    book.dispose();
+    fixture.dispose();
+    fixture = await openSession('''
+// Color: White
+// Root: 1. e4 e5 2. Nf3
+
+[Event "Open"]
+
+1. e4 e5 2. Nf3 *
+''');
+    book = over(files);
+    gaps = hunt();
+    await pumpEventQueue();
+    expect(gaps.walk!.reachOf(Fen.initial.position), isNull);
+    expect(gaps.walk!.gaps, isEmpty);
+  });
+
+  test('a chapter in the open one answers though the book in use leaves it '
+      'out', () async {
+    final ref = chapterRef('KID', 'Main/Sicilian');
+    const text = '// Color: White\n\n[Event "x"]\n\n1. e4 c5 2. c3 *\n';
+    fixture.store.documents[ref] = Opened(text, scriptedRevision(text));
+    files.listing = Repertoires([
+      folder('KID', ['Main', 'Main/Sicilian']),
+    ]);
+    gaps.dispose();
+    book.dispose();
+    book = BookOver(
+      fixture.session,
+      files: files,
+      store: fixture.store,
+      books: booksWith({'Other'}),
+    );
+    gaps = hunt();
+    await pumpEventQueue();
+    expect(gaps.walk!.gaps.whereType<MissingReply>(), isEmpty);
   });
 
   test('turning the board of a chapter over walks nothing again', () async {

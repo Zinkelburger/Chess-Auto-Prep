@@ -225,6 +225,7 @@ class _ReadingCard extends StatelessWidget {
                   session: workspace.session,
                   child: _forkLine(editing),
                 ),
+              if (hooks.underMoves case final under?) _underMoves(under),
               // However long the note, the strip leaves the panes over it
               // their least height and scrolls. It follows the panes: the
               // Notes tab takes the note from it.
@@ -234,6 +235,9 @@ class _ReadingCard extends StatelessWidget {
                     0,
                     card.maxHeight -
                         _footMost(context) -
+                        (hooks.underMoves == null
+                            ? 0
+                            : rowExtent(context, repliesStatusHeight)) -
                         cardPanesMinHeight(context),
                   ),
                 ),
@@ -307,6 +311,16 @@ class _ReadingCard extends StatelessWidget {
       ),
     );
   }
+
+  /// What the mode says under the moves, told whether they are in sight.
+  Widget _underMoves(Widget Function({required bool movesUp}) under) =>
+      ValueListenableBuilder(
+        valueListenable: _Changes(
+          view.layout ?? view.tabs,
+          () => view._up.contains(WorkspaceTab.moves),
+        ),
+        builder: (context, up, _) => under(movesUp: up),
+      );
 
   Widget _forkLine(ValueListenable<bool> editing) => ValueListenableBuilder(
     valueListenable: editing,

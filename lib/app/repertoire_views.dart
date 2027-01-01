@@ -3,10 +3,12 @@ import 'dart:async';
 import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/material.dart';
 
+import '../chess/pgn/line_edits.dart' show startMoves;
 import '../features/books/books_panel.dart';
 import '../features/library/library_actions.dart';
 import '../features/library/library_panel.dart';
 import '../features/library/line_actions.dart';
+import '../features/library/make_chapters.dart';
 import '../features/library/repertoire_menu.dart';
 import '../features/library/start_button.dart';
 import '../features/trainer/due_today.dart';
@@ -16,7 +18,9 @@ import '../features/trainer/training_problem.dart';
 import '../storage/chapter_files.dart';
 import '../ui/app_action.dart';
 import '../ui/app_keys.dart';
+import '../workspace/book/gap_strip.dart';
 import '../workspace/book/repertoire_tree.dart' show TreePlace;
+import '../workspace/book/replies.dart' show RepliesShown;
 import '../workspace/document/chapter_commands.dart';
 import '../workspace/document/session_results.dart';
 import '../workspace/workspace.dart';
@@ -219,6 +223,69 @@ final class RepertoiresView extends _RepertoireView {
           session: workspace.session,
         );
 
+  /// The gaps of the chapter being written, and the round through them.
+  @override
+  Widget Function({required bool movesUp})? get underMoves =>
+      !_readEdit.editing.value
+      ? null
+      : ({required movesUp}) => GapStrip(
+          session: workspace.session,
+          gaps: workspace.gaps,
+          round: workspace.round,
+          atRest: movesUp,
+          onOpen: _openPlace,
+          onMakeChapters: _makeChapters,
+        );
+
+  Future<bool> _openPlace(TreePlace place) async =>
+      await requests.readInRepertoires(place.ref, place.sans) is RequestDone;
+
+  /// What makes chapters of the moves at the board's position; null where
+  /// there are none to offer or the moves to it are not known.
+  VoidCallback? _makeChapters(BuildContext context) {
+    final into = _modes.outline.repertoire;
+    final session = workspace.session;
+    final open = session.source;
+    final chapter = session.chapter;
+    if (into == null || open == null || chapter == null) return null;
+    if (chapter.game != null || !session.takesHandEdits) return null;
+    if (_modes.library.busy || startMoves(chapter) == null) return null;
+    final options = _chapterMoves();
+    if (options.isEmpty) return null;
+    return () => unawaited(
+      makeChapters(
+        context,
+        _modes.library,
+        into,
+        open,
+        moves: _modes.library.boardIn(into)?.moves ?? const [],
+        options: options,
+      ),
+    );
+  }
+
+  /// The moves played at the board's position that lead to nothing the book
+  /// holds, most often played first. Those ticked are the replies that need
+  /// an answer, or of our own the ones often played.
+  List<ChapterMove> _chapterMoves() {
+    final walk = workspace.gaps.walk;
+    final RepliesShown(:rows, :ourMove) = switch (workspace.replies.table) {
+      final RepliesShown shown => shown,
+      _ => const RepliesShown([], ourMove: false),
+    };
+    return [
+      for (final row in rows)
+        if (walk != null && !walk.book.holds(row.after.position))
+          ChapterMove(
+            san: row.san,
+            share: row.share,
+            likely: ourMove ? row.share >= _oftenPlayed : row.gap,
+          ),
+    ];
+  }
+
+  static const _oftenPlayed = 0.1;
+
   @override
   void entered() => _readEdit.enter();
 
@@ -226,12 +293,6 @@ final class RepertoiresView extends _RepertoireView {
   void left() {
     super.left();
     _readEdit.leave();
-  }
-
-  /// A gap in another chapter: that chapter, with the replies beside it.
-  Future<void> _openGap(TreePlace place) async {
-    final opened = await requests.readInRepertoires(place.ref, place.sans);
-    if (opened is RequestDone) show(WorkspaceTab.replies);
   }
 
   /// What there is to train now over the opening book in use: the lesson that
@@ -290,12 +351,15 @@ final class RepertoiresView extends _RepertoireView {
       // The analysis board is no repertoire: no gaps, no audit and no side.
       if (chapter != null) ...[
         AppAction(
-          'Next gap',
-          workspace.gaps.canNextGap
-              ? () => workspace.gaps.nextGap(
-                  open: (place) => unawaited(_openGap(place)),
-                )
+          'Fill gaps',
+          workspace.round.canStart
+              ? () => workspace.round.start(_openPlace)
               : null,
+          menu: TopMenu.repertoire,
+        ),
+        AppAction(
+          'Make chapters',
+          _makeChapters(menu.context),
           menu: TopMenu.repertoire,
         ),
         if (workspace.audit case final audit?)

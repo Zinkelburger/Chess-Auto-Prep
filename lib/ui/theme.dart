@@ -301,6 +301,9 @@ const repliesStatusHeight = 44.0;
 
 /// The narrowest Replies line with room for the symbol on `Next gap`.
 const repliesStatusBreak = 280.0;
+
+/// The narrowest gap strip with its words and its buttons on one line.
+const gapStripBreak = 360.0;
 const replyShareWidth = engineScoreWidth;
 const replyCoveredWidth = 48.0;
 

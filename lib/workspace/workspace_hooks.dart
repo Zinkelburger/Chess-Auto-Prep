@@ -52,6 +52,7 @@ final class WorkspaceHooks {
     this.paneActions,
     this.explorerFileBar,
     this.underHeading,
+    this.underMoves,
     this.chapterHeading = _no,
   });
 
@@ -74,6 +75,10 @@ final class WorkspaceHooks {
   /// Under the heading: what the mode has to say about the game before it
   /// is read, such as where it left the user's book.
   final Widget? underHeading;
+
+  /// Under the moves, whatever tab is up: what the mode says about the document as a whole
+  /// while it is written, told whether the moves are in sight.
+  final Widget Function({required bool movesUp})? underMoves;
 
   /// Whether a game is headed by its chapter's name, as Study's list and tab
   /// call it.

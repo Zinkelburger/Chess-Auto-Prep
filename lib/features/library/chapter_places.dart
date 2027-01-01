@@ -41,8 +41,6 @@ final class ChapterPlaces {
       for (final listed in _repertoires())
         if (listed.path == into.path) ...listed.chapters,
     ];
-    // The name is taken, and the chapter that has it keeps its place.
-    if (chapters.contains(added.first)) return;
     await _files.arrange(folder, [
       for (final ref in chapters.isEmpty ? into.chapters : chapters)
         // A repertoire that was one file has just moved into its folder.
@@ -50,7 +48,9 @@ final class ChapterPlaces {
           ref.inFile(p.join(folder, p.basename(ref.path)))
         else
           ref,
-      ...added,
+      // One whose name is taken keeps its place.
+      for (final ref in added)
+        if (!chapters.contains(ref)) ref,
     ]);
   }
 

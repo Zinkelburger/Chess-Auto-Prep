@@ -53,6 +53,10 @@ final class DeadEnd extends Gap {
     : super(unanswered: at);
 }
 
+/// A move of the opponent's as it is written, `4.` and `O-O`, and how often
+/// they play it where they do.
+typedef Reply = ({String number, String san, double share});
+
 /// What a walk over a book found, asked by position.
 final class GapWalk {
   GapWalk._(this.book, this._root, this._spots, this._asked, this._unanswered);
@@ -81,6 +85,20 @@ final class GapWalk {
       _spots.entries.map((entry) => MapEntry(entry.key, entry.value.reach));
 
   double? reachOf(String position) => _spots[position]?.reach;
+
+  /// The reply that comes to [position] most often; null where the walk
+  /// started there or never came.
+  Reply? replyTo(String position) {
+    final spot = _spots[position];
+    final by = spot?.by;
+    if (spot == null || by == null) return null;
+    final fen = spot.fen;
+    return (
+      number: fen.whiteToMove ? '${fen.fullMove - 1}...' : '${fen.fullMove}.',
+      san: by.$3,
+      share: spot.reach / by.$1.reach,
+    );
+  }
 
   /// The move of ours at [position] that comes into the book by another order
   /// of moves, where the book has none written there; null for the rest.

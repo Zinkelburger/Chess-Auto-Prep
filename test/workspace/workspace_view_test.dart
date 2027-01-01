@@ -17,6 +17,7 @@ import 'package:chess_auto_prep/workspace/board/board_view.dart';
 import 'package:chess_auto_prep/workspace/board/game_counter.dart';
 import 'package:chess_auto_prep/workspace/board/move_field.dart';
 import 'package:chess_auto_prep/workspace/book/gap_hunt.dart';
+import 'package:chess_auto_prep/workspace/book/gap_round.dart';
 import 'package:chess_auto_prep/workspace/book/repertoire_shelf.dart';
 import 'package:chess_auto_prep/workspace/book/repertoire_tree.dart';
 import 'package:chess_auto_prep/workspace/book/replies.dart';
@@ -125,6 +126,8 @@ void main() {
     final books = booksWith();
     final tree = RepertoireTree(session: session, shelf: shelf, books: books);
     addTearDown(tree.dispose);
+    final round = GapRound(session: session, gaps: gaps);
+    addTearDown(round.dispose);
     return Workspace(
       session: session,
       saver: saver,
@@ -134,6 +137,7 @@ void main() {
       games: games,
       replies: replies,
       gaps: gaps,
+      round: round,
       shelf: shelf,
       books: books,
       tree: tree,

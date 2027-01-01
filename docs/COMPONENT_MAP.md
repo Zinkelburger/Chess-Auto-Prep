@@ -230,6 +230,11 @@ comes back to the level it was left on, and Back and Forward keep the id.
   what is covered and which gaps are ahead. `linesFor(side)` is the chapters
   without their model games. `WalkedBook.comingBack` is the one rule for a
   position no line answers but a move of ours takes back into the book.
+- `workspace/book/gap_round.dart` (`GapRound`, `Workspace.round`) takes the board
+  through the gaps `GapHunt` found, `start(open)`, `next()` and `end()`;
+  `gap_strip.dart` (`GapStrip`) is the line under the moves that drives it, put
+  there through `WorkspaceHooks.underMoves`. `features/library/make_chapters.dart`
+  asks which moves get a chapter, and `Library.createChapters` makes them.
 - `workspace/board/move_hover.dart` (`MoveHover`) is what resting on a move
   does in every pane: it writes the move to a `PointedMove`
   (`session.cursor.pointed`, or a board's own), which that board draws, or

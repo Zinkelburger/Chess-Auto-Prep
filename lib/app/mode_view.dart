@@ -148,6 +148,10 @@ abstract base class ModeView {
   /// read; null for nothing.
   Widget? get underHeading => null;
 
+  /// Under the moves, whatever tab is up, told whether the moves are in sight; null for
+  /// nothing.
+  Widget Function({required bool movesUp})? get underMoves => null;
+
   /// Whether the board has only what is in use under it while reading.
   bool get quietReading => false;
 

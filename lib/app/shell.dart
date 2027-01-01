@@ -783,6 +783,7 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
         studyTools: !_inspecting && _view.studyTools,
         header: _view.header,
         underHeading: _inspecting ? null : _view.underHeading,
+        underMoves: _inspecting ? null : _view.underMoves,
         chapterHeading: () => !_inspecting && _view.chapterHeading,
         // The Analysis tab is there to analyze: its engine is on hand.
         quietBoard: !_inspecting && _view.quietReading && !_boardEditing.value,

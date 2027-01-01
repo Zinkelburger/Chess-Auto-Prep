@@ -110,6 +110,13 @@ column has two pages at every window width, `Repertoires` (the list) and
   brings the moves up first where another tab has their place. Also
   available from a pane's `+`: `Notes`, `Replies`, `Audit`, `Analysis`, `Game
   review`. Train opens one pane with `Train` and `Moves`.
+- **Gap strip** — on Edit, one line under the moves while the chapter leaves
+  likely replies of the opponent's unanswered, and gone when it leaves none. At
+  such a position it names them, `Missing 4. O-O, c3, d4`, as many as fit;
+  elsewhere it counts them, `6 unanswered replies`. Beside it `Fill gaps` and,
+  where two or more are missing at the board's position, `Make chapters`. At
+  rest it is there while Moves is up; during a round, on every tab. In a narrow
+  card the buttons stand under the words.
 - **Replies tab** — status line `87% covered · 4 gaps · Maia 2200` (the
   opponent model and its rating, `DSC 2200` with DSC; a narrow pane drops the
   model first, then the word `covered`, and resting on the line says all of it and what
@@ -120,7 +127,8 @@ column has two pages at every window width, `Repertoires` (the list) and
   is), each with how much of what they play from there is answered (`18%`), or
   `gap`. Both the line and the rows speak from the board's position on, by every
   chapter of the opening book in use: the ones the Explorer's ticks come from,
-  and the open chapter. An answer in any of them counts, and what it leads to is
+  the open chapter and the chapters in it. They are looked for from where the
+  chapter starts. An answer in any of them counts, and what it leads to is
   followed into its chapter. A reply nobody wrote is no gap where a move of ours
   comes back into the book; resting on the name says which (`Nc6 comes to 40)
   Four Knights`). Where the open chapter has two moves of ours the weaker counts;
@@ -155,7 +163,7 @@ to repertoire`, then `Version history` of the open chapter, `Deleted chapters`
 and `Edit opening books`; Board — `Flip board`, `New analysis tab`, `Edit
 position…`, `Paste FEN`, `Copy FEN`, `Copy game PGN`; Repertoire — what there is
 to train now (`Review 12 lines due`, else `Learn new lines`, or `Resume the
-lesson`; gone with nothing to do), `Expectimax from here`, `Add to <chapter>` (on a draft), `Next gap`, `Audit this chapter`,
+lesson`; gone with nothing to do), `Expectimax from here`, `Add to <chapter>` (on a draft), `Fill gaps`, `Make chapters`, `Audit this chapter`,
 `Play as Black` / `Play as White`, and `Rename`, `Move`, `Delete`, which ask
 whether the line, the chapter or the repertoire is meant; on Train `Learn` and
 `Review` in their place. On the analysis board Repertoire has the first two.
@@ -315,8 +323,25 @@ with age](../ARCHITECTURE.md#backups), down to one a week. Choosing one that
 has gone since the list was read says `That version has since thinned out.` and
 reads the list again. A file with none gets a small `No earlier versions.`
 
-**Replies and Next gap** — the Replies tab follows the board. `Next gap` (tab
-button or Repertoire) goes round the gaps on from the board's position,
+**Fill gaps** — the gap strip's button, or Repertoire ▸ `Fill gaps`, goes
+through the unanswered replies one by one: those at the board's position if
+there are any, else all of the chapter's, its own before those in the chapters
+it leads into, the likeliest first. Each time the reply is already played on the
+board and the strip says `2/6 · 4. c3, played 29% · Play your answer`, with
+`Done` and `Skip`. Once there is an answer it says `Add more, or continue` and
+`Continue` goes to the next (`Finish` after the last), in another chapter where
+the gap is in one. A reply skipped is taken out of the chapter again unless
+something was written about it. What the answers leave open in turn is counted
+when the round is over. Opening another chapter by hand ends it.
+
+**Make chapters** — the gap strip's button, or Repertoire ▸ `Make chapters`,
+lists the moves played at the board's position that no chapter has, each with how
+often it is played: at the opponent's move the ones that need an answer are
+ticked, at ours the ones played at least one time in ten. `Create 5 chapters`
+makes one inside the open chapter for each tick, named after the move (`4. d4`)
+and starting after it, empty. `Fill gaps` then goes from one to the next.
+
+**Replies and Next gap** — the Replies tab follows the board. `Next gap` goes round the gaps on from the board's position,
 most-reached first: a missing reply lands on the position before it with its row
 tinted. One in another chapter opens that chapter there, on its Replies. The
 round goes on after an answer is written to the gap it came to; from anywhere

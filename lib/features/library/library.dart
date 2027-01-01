@@ -254,7 +254,17 @@ final class Library extends ChangeNotifier {
     String name, {
     ChapterRef? inside,
     List<String> rootMoves = const [],
-  }) => _run('create the chapter $name in ${into.name}', () async {
+  }) => createChapters(into, [
+    (name: name, rootMoves: rootMoves),
+  ], inside: inside);
+
+  /// [createChapter] for each of [chapters], listed in their order. One that
+  /// cannot be made keeps none of the others back; the answer is its.
+  Future<LibraryResult> createChapters(
+    RepertoireFolder into,
+    List<({String name, List<String> rootMoves})> chapters, {
+    ChapterRef? inside,
+  }) => _run('create ${chapters.length} chapters in ${into.name}', () async {
     final side = await _sideOf([?inside, ...into.chapters]);
     final (folder, failed) = await _folderOf(into);
     if (failed != null) return failed;
@@ -266,16 +276,26 @@ final class Library extends ChangeNotifier {
       ),
       _ => chapterFolder(inside),
     };
-    final ref = ChapterRef.at(p.join(holder, '$name.pgn'));
-    await _places.listBelow(into, folder, [ref]);
-    final result = await _create(
-      DocumentRef(ref.path),
-      name,
-      side,
-      rootMoves: rootMoves,
-    );
-    if (result is! LibraryDone) return result;
-    return LibraryAdded(ref, chapters: 1, lines: 0);
+    ChapterRef refOf(String name) => ChapterRef.at(p.join(holder, '$name.pgn'));
+    await _places.listBelow(into, folder, [
+      for (final chapter in chapters) refOf(chapter.name),
+    ]);
+    LibraryResult? refused;
+    for (final (:name, :rootMoves) in chapters) {
+      final result = await _create(
+        DocumentRef(refOf(name).path),
+        name,
+        side,
+        rootMoves: rootMoves,
+      );
+      if (result is! LibraryDone) refused ??= result;
+    }
+    return refused ??
+        LibraryAdded(
+          refOf(chapters.first.name),
+          chapters: chapters.length,
+          lines: 0,
+        );
   });
 
   /// [board] — the analysis board — as a new chapter [name] of [into]. It

@@ -262,6 +262,25 @@ void main() {
         (node.ref.name, node.depth),
     ];
 
+    test('several are made at once, in their order; a name taken keeps '
+        'only its own back', () async {
+      await nested();
+      final result = await library.createChapters(named('Benoni'), [
+        (name: '7. e4', rootMoves: ['e4']),
+        (name: '7. Nf3', rootMoves: ['d4']),
+        (name: '7. g3', rootMoves: ['g3']),
+      ], inside: chapter('Benoni', 'Modern'));
+      expect(result, isA<LibraryNameTaken>());
+      expect(treeOf('Benoni'), [
+        ('Main', 0),
+        ('Modern', 0),
+        ('7. Nf3', 1),
+        ('7... Bg7', 2),
+        ('7. e4', 1),
+        ('7. g3', 1),
+      ]);
+    });
+
     test('is a file in the folder with its name, to any depth', () async {
       await nested();
       expect(exists('repertoires/Benoni/Modern/7. Nf3/7... Bg7.pgn'), isTrue);

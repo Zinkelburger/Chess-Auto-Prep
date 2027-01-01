@@ -599,7 +599,8 @@ void main() {
     expect(await offered(TopMenu.repertoire), [
       'Learn new lines',
       'Expectimax from here',
-      'Next gap',
+      'Fill gaps',
+      'Make chapters',
       'Audit this chapter',
       'Play as White',
       'Rename',

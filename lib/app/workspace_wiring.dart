@@ -18,6 +18,7 @@ import '../workspace/analysis/engine_jobs.dart';
 import '../workspace/book/board_book.dart';
 import '../workspace/book/books.dart';
 import '../workspace/book/gap_hunt.dart';
+import '../workspace/book/gap_round.dart';
 import '../workspace/book/repertoire_catalog.dart';
 import '../workspace/book/repertoire_shelf.dart';
 import '../workspace/book/repertoire_tree.dart';
@@ -86,6 +87,7 @@ final class WorkspaceWiring {
     games: _games,
     replies: _replies,
     gaps: _gaps,
+    round: _round,
     shelf: _shelf,
     books: _books,
     tree: _tree,
@@ -170,6 +172,7 @@ final class WorkspaceWiring {
     settings: _env.settings,
     book: _tree.moves,
   );
+  late final _round = GapRound(session: _session, gaps: _gaps);
   late final _replies = Replies(
     session: _session,
     model: _replyModel,
@@ -412,6 +415,7 @@ final class WorkspaceWiring {
     _inspection.dispose();
     _analysis.dispose();
     _replies.dispose();
+    _round.dispose();
     _gaps.dispose();
     _explorer.dispose();
     _fileTree.dispose();
