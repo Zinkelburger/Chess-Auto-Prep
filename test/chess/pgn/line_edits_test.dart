@@ -1,7 +1,10 @@
 // A line is one game of the chapter file, so renaming or removing one is an
 // edit to whole games. What matters is that nothing else in the file moves.
+import 'package:chess_auto_prep/chess/fen.dart';
 import 'package:chess_auto_prep/chess/pgn/chapter.dart';
 import 'package:chess_auto_prep/chess/pgn/chapter_edit.dart';
+import 'package:chess_auto_prep/chess/pgn/chapter_edits.dart';
+import 'package:chess_auto_prep/chess/pgn/chapter_heading.dart';
 import 'package:chess_auto_prep/chess/pgn/game_text.dart';
 import 'package:chess_auto_prep/chess/pgn/line_edits.dart';
 import 'package:chess_auto_prep/chess/pgn/line_moves.dart';
@@ -203,4 +206,51 @@ void main() {
   test('setting the side it already has writes nothing', () {
     expect(sideSet(white(), Side.white), isA<ChapterUnchanged>());
   });
+
+  group('where a chapter starts', () {
+    Chapter read(String text) => parseChapter(name: 'New', text: text);
+    Chapter started(Chapter chapter, List<String> moves) {
+      final after = edited(startSet(chapter, moves)).chapter;
+      final again = read(writeChapter(after));
+      expect(again.tree.rootFen, after.tree.rootFen);
+      return again;
+    }
+
+    const introduced =
+        '// Color: Black\n\n[Event "Repertoire Line"]\n[White "Training"]\n'
+        '[Black "Me"]\n[Result "*"]\n\n{Why the Sicilian} *\n';
+
+    test('with only an introduction, its board starts there too', () {
+      final chapter = started(read(introduced), ['e4', 'c5']);
+      expect(chapter.tree.rootFen, chapterRoot(['e4', 'c5']));
+      expect(chapter.tree.rootComment, 'Why the Sicilian');
+      expect(startMoves(chapter), ['e4', 'c5']);
+      expect(holdsOnlyIntroduction(chapter), isTrue);
+    });
+
+    test('with only an introduction, it can be moved again and back', () {
+      final sicilian = started(read(introduced), ['e4', 'c5']);
+      final queens = started(sicilian, ['d4']);
+      expect(queens.tree.rootFen, chapterRoot(['d4']));
+      expect(startMoves(queens), ['d4']);
+      expect(writeChapter(started(queens, const [])), introduced);
+    });
+
+    test('says what it wrote', () {
+      final games = edited(startSet(read(introduced), ['d4'])).games;
+      expect(games.rewritten, {0});
+      expect(games.heading, isTrue);
+    });
+
+    test('leaves games with moves as they are, and the side unsaid', () {
+      final chapter = read('[Event "A"]\n\n1. e4 c5 2. Nf3 *\n');
+      final after = edited(startSet(chapter, ['e4']));
+      expect(after.games.rewritten, isEmpty);
+      expect(after.chapter.lines.single.text, chapter.lines.single.text);
+      expect(after.chapter.sideStated, isFalse);
+      expect(startSet(chapter, ['d4']), isA<ChapterEditRefused>());
+    });
+  });
 }
+
+Fen chapterRoot(List<String> moves) => ChapterHeading(rootMoves: moves).rootFen;

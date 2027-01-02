@@ -290,6 +290,20 @@ void main() {
     },
   );
 
+  test('a note before a variation that is the host move goes after it', () {
+    final host = oneGame('[Event "Host"]\n\n1. e4 c5 2. Nf3 *\n');
+    final folded = oneGame(
+      '[Event "Folded"]\n\n1. e4 e5 ({Sharper.} 1... c5) 2. d4 *\n',
+    );
+    final after = edited(
+      lineGraftedInto(host, host: 0, line: folded.lines.single),
+    );
+    expect(
+      after.chapter.lines.single.text,
+      endsWith('1. e4 c5 {Sharper.} (1... e5 2. d4) 2. Nf3 *'),
+    );
+  });
+
   test('a folded line that adds only a note is still an edit', () {
     final before = oneGame(
       '[Event "A"]\n[Result "*"]\n\n1. d4 d5 2. c4 *\n\n'

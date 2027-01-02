@@ -608,6 +608,19 @@ void main() {
     });
   });
 
+  test('a chapter with only an introduction starts elsewhere', () async {
+    await library.createRepertoire('Ruy', Side.black);
+    final main = chapter('Ruy', 'Main');
+    File(main.path).writeAsStringSync(
+      '// Color: Black\n\n[Event "Words"]\n[Result "*"]\n\n{Why} *\n',
+    );
+    expect(await library.startChapter(main, ['d4']), isA<LibraryDone>());
+    await session.open(main);
+    final tree = session.chapter!.tree;
+    expect(tree.rootComment, 'Why');
+    expect(tree.rootFen.whiteToMove, isFalse);
+  });
+
   test('a chapter starts elsewhere, where its lines go', () async {
     await library.createRepertoire('Ruy', Side.black);
     final main = chapter('Ruy', 'Main');

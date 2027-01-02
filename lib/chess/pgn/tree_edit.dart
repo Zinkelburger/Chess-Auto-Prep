@@ -207,11 +207,11 @@ GameTree withChildAdded(GameTree tree, NodePath at, MoveNode node) =>
 GameTree withChildFirst(GameTree tree, NodePath parent, int index) =>
     _rebuilt(tree, parent.indexes, (children) {
       if (index <= 0 || index >= children.length) return children;
-      return [
+      return mainMoveFirst([
         children[index],
         ...children.take(index),
         ...children.skip(index + 1),
-      ];
+      ]);
     });
 
 /// [tree] without the child at [index] of the node at [parent], and without
@@ -219,8 +219,32 @@ GameTree withChildFirst(GameTree tree, NodePath parent, int index) =>
 GameTree withChildRemoved(GameTree tree, NodePath parent, int index) =>
     _withMoveEdit(tree, parent, (children) {
       if (index < 0 || index >= children.length) return children;
-      return [...children]..removeAt(index);
+      return mainMoveFirst([...children]..removeAt(index));
     });
+
+/// [siblings] with a note before the first of them written after it: what
+/// was a variation is the line now, and only a variation can have a note
+/// before its first move ([MoveNode.startingComment]).
+List<MoveNode> mainMoveFirst(List<MoveNode> siblings) {
+  final main = siblings.firstOrNull;
+  final before = main?.startingComment;
+  if (main == null || before == null) return siblings;
+  return [
+    MoveNode(
+      san: main.san,
+      uci: main.uci,
+      fen: main.fen,
+      spelling: main.spelling,
+      comment: switch (main.comment) {
+        final after? when before.trim().isNotEmpty => '$before $after',
+        final after => after ?? before,
+      },
+      nags: main.nags,
+      children: main.children,
+    ),
+    ...siblings.skip(1),
+  ];
+}
 
 /// Where the moves [path] names in [before] are in [after].
 ///

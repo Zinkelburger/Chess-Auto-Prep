@@ -1,8 +1,10 @@
 import 'package:dartchess/dartchess.dart' show Side;
 
+import '../fen.dart';
 import 'chapter.dart';
 import 'chapter_edit.dart';
 import 'chapter_heading.dart';
+import 'chapter_line.dart';
 import 'game_text.dart';
 import 'game_tree.dart';
 import 'games_written.dart';
@@ -77,36 +79,77 @@ NodePath startPath(Chapter chapter) {
 }
 
 /// [chapter] starting after [moves]: its `// Root:` line, which is where it
-/// opens and what the lists say of it. Its games stay as they are, so a
-/// chapter with lines starts somewhere they go through.
+/// opens and what the lists say of it. Games with moves stay as they are, so a
+/// chapter with lines starts somewhere they go through. A game with none, as
+/// the one an introduction is kept in, starts where the chapter does: it is
+/// what says where the board of such a chapter is.
 ChapterEdit startSet(Chapter chapter, List<String> moves) {
   final heading = readHeading(chapter.preamble);
   if (heading.rootMoves.join(' ') == moves.join(' ')) {
     return const ChapterUnchanged();
   }
   final wanted = ChapterHeading(rootMoves: moves);
+  final lines = [...chapter.lines];
+  final written = <int>{};
   if (!chapter.tree.isEmpty) {
     final before = movesToRoot(wanted, chapter.tree.rootFen);
     if (before == null ||
         pathOfSans(chapter.tree, moves.skip(before.length).toList()) == null) {
       return const ChapterEditRefused('no line of this chapter goes there');
     }
+  } else if (chapter.tree.rootFen != wanted.rootFen) {
+    for (final (index, line) in chapter.lines.indexed) {
+      if (!chapter.isInTree(line)) continue;
+      switch (_startedFrom(line, wanted.rootFen)) {
+        case LineRefused(:final reason):
+          return ChapterEditRefused(reason);
+        case LineRewritten(line: final moved):
+          lines[index] = moved;
+          written.add(index);
+      }
+    }
   }
   return ChapterEdited(
-    Chapter(
-      name: chapter.name,
-      side: chapter.side,
+    withLines(
+      chapter,
+      lines,
       preamble: preambleWithRoot(chapter.preamble, moves),
-      lines: chapter.lines,
-      tree: chapter.tree.isEmpty && chapter.lines.isEmpty
-          ? GameTree(rootFen: wanted.rootFen)
-          : chapter.tree,
     ),
     GamesArranged(
-      order: [for (var index = 0; index < chapter.lines.length; index++) index],
-      before: chapter.lines.length,
+      order: [for (var index = 0; index < lines.length; index++) index],
+      rewritten: written,
+      before: lines.length,
       heading: true,
     ),
+  );
+}
+
+/// [line], a game with no moves, starting from [root].
+LineRewrite _startedFrom(ChapterLine line, Fen root) {
+  bool saysStart(PgnHeader tag) =>
+      tag is PgnTag && (tag.key == 'FEN' || tag.key == 'SetUp');
+  final tags = [
+    for (final tag in line.tags)
+      if (!saysStart(tag)) tag,
+  ];
+  if (root != Fen.initial) {
+    // Where a new line has them: after its result, over its id.
+    final result = tags.lastIndexWhere(
+      (tag) => tag is PgnTag && tag.key == 'Result',
+    );
+    final at = result < 0 ? tags.length : result + 1;
+    final ending = at > 0 && tags[at - 1].trailer.endsWith('\r\n')
+        ? '\r\n'
+        : '\n';
+    tags.insertAll(at, [
+      PgnTag('FEN', root.value, trailer: ending),
+      PgnTag('SetUp', '1', trailer: ending),
+    ]);
+  }
+  return rewritten(
+    line,
+    GameTree(rootFen: root, rootComment: line.tree?.rootComment),
+    tags: tags,
   );
 }
 

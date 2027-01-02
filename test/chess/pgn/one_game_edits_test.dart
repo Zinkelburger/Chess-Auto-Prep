@@ -123,6 +123,50 @@ void main() {
     );
   });
 
+  group('a variation with a note before it', () {
+    Chapter noted(String moves) => parseChapter(
+      name: 'Study',
+      text: '[Event "Noted"]\n[Result "*"]\n\n$moves\n',
+      game: 0,
+    );
+    const sicilian = '1. e4 e5 ({Sharper.} 1... c5 {Sicilian} 2. Nf3) 2. d4 *';
+
+    test('is promoted, the note going after its move', () {
+      final after = edited(variationPromoted(noted(sicilian), at: variation));
+      expect(
+        movesOf(after.chapter),
+        '1. e4 c5 {Sharper. Sicilian} (1... e5 2. d4) 2. Nf3 *',
+      );
+    });
+
+    test('becomes the main line', () {
+      final after = edited(
+        madeMainLine(noted(sicilian), at: NodePath.of([0, 1, 0])),
+      );
+      expect(
+        movesOf(after.chapter),
+        '1. e4 c5 {Sharper. Sicilian} (1... e5 2. d4) 2. Nf3 *',
+      );
+    });
+
+    test('is left as the game when the move it replaces is deleted', () {
+      final after = edited(
+        movesDeleted(noted(sicilian), at: NodePath.of([0, 0])),
+      );
+      expect(movesOf(after.chapter), '1. e4 c5 {Sharper. Sicilian} 2. Nf3 *');
+    });
+
+    test('is promoted on the first move, the introduction staying', () {
+      final after = edited(
+        variationPromoted(
+          noted('{Intro} 1. e4 ({Or} 1. d4 d5) 1... e5 *'),
+          at: NodePath.of([1]),
+        ),
+      );
+      expect(movesOf(after.chapter), '{Intro} 1. d4 {Or} (1. e4 e5) d5 *');
+    });
+  });
+
   group('a game reading could not take whole', () {
     const broken = '[Event "Hurt"]\n\n1. e4 e5 (1... c5) 2. Qq9 *\n';
     final chapter = parseChapter(name: 'Hurt', text: broken, game: 0);

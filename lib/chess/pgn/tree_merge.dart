@@ -1,6 +1,7 @@
 import 'board_shapes.dart';
 import 'comment_text.dart';
 import 'game_tree.dart';
+import 'tree_edit.dart' show mainMoveFirst;
 
 /// Merges the forest [b] into [a].
 ///
@@ -77,7 +78,9 @@ List<MoveNode> mergeForests(
             children: children,
           );
   }
-  return List.unmodifiable(merged);
+  // A note the folded line wrote before its variation joins a move that may
+  // be the host's line, where only a note after the move can be written.
+  return List.unmodifiable(joinNotes ? mainMoveFirst(merged) : merged);
 }
 
 /// The tokens that say what happened in one game or one drill, which a
