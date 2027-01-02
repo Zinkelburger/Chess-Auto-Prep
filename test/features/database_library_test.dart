@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:chess_auto_prep/chess/game_filter.dart';
 import 'package:chess_auto_prep/features/databases/database_library.dart';
 import 'package:chess_auto_prep/features/databases/twic_download.dart';
+import 'package:chess_auto_prep/storage/disk_usage.dart';
 import 'package:chess_auto_prep/storage/master_corpus.dart';
 import 'package:chess_auto_prep/storage/master_lines.dart';
 import 'package:chess_auto_prep/storage/pending_writes.dart';
@@ -119,6 +120,25 @@ CorpusFilter _player(String name) => CorpusFilter(
   rules: GameFilter(rules: [HeaderRule(value: name)]),
 );
 
+/// Keeps whether the file was still there when its search was stopped.
+final class _WatchedCorpus extends DelayedCorpus {
+  bool? thereAtTheEnd;
+
+  @override
+  Future<CorpusResult<CorpusPage>> search(
+    String path,
+    CorpusFilter filter, {
+    PositionGames? among,
+    Future<void>? cancel,
+  }) async {
+    if (!filter.rules.isEmpty && thereAtTheEnd == null) {
+      await cancel;
+      thereAtTheEnd = File(path).existsSync();
+    }
+    return super.search(path, filter, among: among, cancel: cancel);
+  }
+}
+
 void main() {
   late DatabaseLibrary library;
   late DelayedCorpus corpus;
@@ -136,6 +156,70 @@ void main() {
     );
   });
   tearDown(() => library.dispose());
+
+  group('a database on the disk', () {
+    late Directory folder;
+    late String path;
+    setUp(() {
+      folder = Directory.systemTemp.createTempSync('database-library-');
+      addTearDown(() => folder.deleteSync(recursive: true));
+      path = p.join(folder.path, 'master_games.db');
+    });
+
+    // Windows deletes no file that is being read.
+    test('is read by no search once it is being deleted', () async {
+      File(path).writeAsStringSync('games');
+      final corpus = _WatchedCorpus();
+      final databases = DatabaseLibrary(
+        path: path,
+        corpus: corpus,
+        picker: ScriptedPicker(),
+        documents: documents,
+        collections: '/collections',
+        pending: PendingWrites(),
+      );
+      addTearDown(databases.dispose);
+      await databases.refresh();
+      unawaited(databases.search(_player('Alice')));
+      await pumpEventQueue();
+      expect(databases.activity, DatabaseActivity.reading);
+      await databases.remove((
+        name: 'Master games',
+        path: path,
+        bytes: 5,
+        removable: true,
+      ));
+      expect(corpus.thereAtTheEnd, isTrue);
+      expect(File(path).existsSync(), isFalse);
+      expect(databases.message, 'Deleted Master games · freed 5 B.');
+    });
+
+    test('deleted as the page is closed is read no more', () async {
+      final measured = Completer<List<StoreUsage>>();
+      final databases = DatabaseLibrary(
+        path: path,
+        corpus: corpus,
+        picker: ScriptedPicker(),
+        documents: documents,
+        collections: '/collections',
+        pending: PendingWrites(),
+        places: (stores: const [], support: folder.path, derived: const []),
+        measureWith: (_) => measured.future,
+      );
+      final removed = databases.remove((
+        name: 'Master games',
+        path: path,
+        bytes: 5,
+        removable: true,
+      ));
+      while (!databases.measuring) {
+        await Future<void>.delayed(const Duration(milliseconds: 1));
+      }
+      databases.dispose();
+      measured.complete(const []);
+      await expectLater(removed, completes);
+    });
+  });
 
   test('rules that take long say so until they are changed', () async {
     final held = _HeldCorpus();

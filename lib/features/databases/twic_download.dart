@@ -124,9 +124,7 @@ class TwicDownload extends ChangeNotifier {
     if (skipped > 0) 'Skipped $skipped unsupported or unfinished games.',
     if (_leftOut.isNotEmpty)
       'Left out TWIC ${_listed(_leftOut)}, which could not be read.',
-    if (setAside case final copy?)
-      'The database could not be read, so it was set aside as '
-          '${p.basename(copy)} and a new one started.',
+    if (setAside case final copy?) setAsideSentence(copy),
   ].join(' ');
 
   /// `1603`, `1603 and 1602`, `1603, 1602 and 1590`.

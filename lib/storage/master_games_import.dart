@@ -28,6 +28,7 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart' show ArchiveFile, ZipDecoder, ZipFile;
 import 'package:crypto/crypto.dart';
 import 'package:dartchess/dartchess.dart' show Move;
+import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
 
 import '../chess/fen.dart';
@@ -84,6 +85,11 @@ T withMasterGames<T>(
     }
   }
 }
+
+/// What the page says of a database set aside as [copy] by [withMasterGames].
+String setAsideSentence(String copy) =>
+    'The database could not be read, so it was set aside as '
+    '${p.basename(copy)} and a new one started.';
 
 /// The TWIC issues already in the database at [path].
 ({Set<int> issues, String? setAside}) masterGamesIssues(

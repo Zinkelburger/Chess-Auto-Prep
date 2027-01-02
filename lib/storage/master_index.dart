@@ -169,20 +169,22 @@ final class IndexWriter {
 /// Indexes the next games some table does not hold, up to [workers] rows of
 /// [chunk] games, and says how many it indexed and how many some table is
 /// still without. Runs off the UI isolate; the rows are worked out on
-/// [workers] isolates at once and written in one transaction.
+/// [workers] isolates at once and written in one transaction. Throws
+/// [DatabaseSetAside] when the database turns out to be unreadable: what was
+/// read belongs to the copy, and the new file must not be given it.
 Future<({int indexed, int left})> indexGames(
   String path, {
   int? workers,
   int chunk = indexChunkGames,
 }) async {
   final threads = workers ?? max(1, min(8, Platform.numberOfProcessors ~/ 2));
-  final batch = withMasterGames(path, (db) => _nextBatch(db, threads, chunk));
+  final batch = _unlessSetAside(path, (db) => _nextBatch(db, threads, chunk));
   if (batch == null) return (indexed: 0, left: 0);
   final rows = await Future.wait([
     for (final slice in batch.slices)
       Isolate.run(() => _read(slice, batch.dictionary)),
   ]);
-  return withMasterGames(path, (db) {
+  return _unlessSetAside(path, (db) {
     db.execute('BEGIN IMMEDIATE');
     try {
       var first = batch.first;
@@ -213,6 +215,26 @@ Future<({int indexed, int left})> indexGames(
       rethrow;
     }
   });
+}
+
+/// The database was unreadable: it is kept as [copy] and a new one started.
+final class DatabaseSetAside implements Exception {
+  const DatabaseSetAside(this.copy);
+  final String copy;
+
+  @override
+  String toString() => setAsideSentence(copy);
+}
+
+/// [work] on the database at [path] ([withMasterGames]), but never on the new
+/// one started when that is unreadable.
+T _unlessSetAside<T>(String path, T Function(Database) work) {
+  String? copy;
+  return withMasterGames(
+    path,
+    (db) => copy == null ? work(db) : throw DatabaseSetAside(copy!),
+    setAside: (name) => copy = name,
+  );
 }
 
 void _leaveOut(Database db, int id) =>

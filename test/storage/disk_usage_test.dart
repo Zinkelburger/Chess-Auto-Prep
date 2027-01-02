@@ -58,6 +58,9 @@ void main() {
       'master_games.db.pre-v3.bak',
       'master_games.db.unreadable-20260928T101500',
       'master_games.db.unreadable-20260928T101500-wal',
+      // The second one set aside in the same second.
+      'master_games.db.unreadable-20260928T101500-2',
+      'master_games.db.unreadable-20260928T101500-2-wal',
       'master_games.db',
       'master_games.db-wal',
       'app_games.db.bak',
@@ -76,6 +79,7 @@ void main() {
       {
         'Leftover master_games.db.pre-v3.bak': (10, true),
         'Leftover master_games.db.unreadable-20260928T101500': (20, true),
+        'Leftover master_games.db.unreadable-20260928T101500-2': (20, true),
       },
     );
   });

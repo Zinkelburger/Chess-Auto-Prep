@@ -191,6 +191,43 @@ void main() {
     });
   });
 
+  test(
+    'a file found damaged as it is indexed leaves the new one usable',
+    () async {
+      expect(imported([pgn(long), pgn(long, white: 'Adams,Ma')]), (2, 0));
+      final db = sqlite3.open(path);
+      db
+        ..execute('DELETE FROM shapes')
+        ..execute('DELETE FROM lines')
+        ..execute('PRAGMA wal_checkpoint(TRUNCATE)');
+      final size = db.select('PRAGMA page_size').first.columnAt(0) as int;
+      // Read only once the games are: what counts them.
+      final pages = [
+        for (final row in db.select(
+          "SELECT rootpage FROM sqlite_master WHERE type = 'index' "
+          "AND tbl_name = 'games'",
+        ))
+          row['rootpage'] as int,
+      ];
+      db.close();
+      final file = File(path).openSync(mode: FileMode.append);
+      for (final page in pages) {
+        file
+          ..setPositionSync((page - 1) * size)
+          ..writeFromSync(List.filled(size, 0xff));
+      }
+      file.closeSync();
+
+      expect(await corpus.indexGames(path), isA<CorpusFailure<Object?>>());
+      final aside = temp.listSync().map((entry) => p.basename(entry.path));
+      expect(aside, contains(startsWith('master_games.db.unreadable-')));
+      // The games read belong to the file set aside: their rows would take the
+      // place of the next import's.
+      expect(imported([pgn(long, event: 'Again')]), (1, 0));
+      expect(value(await corpus.size(path)).unplaced, 0);
+    },
+  );
+
   test('a listed game brings its moves', () async {
     expect(imported([pgn(long)]), (1, 0));
     final page = value(await corpus.search(path, const CorpusFilter()));

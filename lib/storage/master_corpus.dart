@@ -14,7 +14,8 @@ import 'disk_problems.dart';
 import 'master_book.dart';
 import 'master_games_import.dart';
 import 'master_index.dart' as index show indexGames;
-import 'master_index.dart' show IndexTable, gamesLeftOut, notLeftOut;
+import 'master_index.dart'
+    show DatabaseSetAside, IndexTable, gamesLeftOut, notLeftOut;
 import 'master_lines.dart';
 import 'master_players.dart';
 import 'master_reads.dart';
@@ -311,8 +312,12 @@ final class SqliteMasterCorpus implements MasterCorpus {
   Future<CorpusResult<({int indexed, int left})>> indexGames(String path) =>
       _read(
         'index master games',
-        (error) =>
-            failedBecause('Could not index the master games database.', error),
+        (error) => error is DatabaseSetAside
+            ? '$error'
+            : failedBecause(
+                'Could not index the master games database.',
+                error,
+              ),
         () => index.indexGames(path),
       );
 

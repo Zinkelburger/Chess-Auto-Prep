@@ -27,13 +27,14 @@ const _sidecars = ['', '-wal', '-shm', '-journal'];
 
 /// Copies an upgrade or a failed open left beside a derived database:
 /// `master_games.db.pre-v3.bak`, `master_games.db.unreadable-20260928T101500`.
+/// `-2` ends the name of a second one set aside in the same second.
 /// Only names built on [derived] databases qualify, so a user's file or a
 /// recovery record is never offered for deletion.
 bool isLeftover(String name, Iterable<String> derived) => derived.any(
   (base) =>
       name.startsWith('$base.') &&
       RegExp(
-        r'\.(bak|unreadable-[0-9T]+)(-wal|-shm|-journal)?$',
+        r'\.(bak|unreadable-[0-9T]+(-\d+)?)(-wal|-shm|-journal)?$',
       ).hasMatch(name),
 );
 

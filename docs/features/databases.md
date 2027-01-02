@@ -222,8 +222,8 @@ derived databases (`Leftover master_games.db.pre-v3.bak`, `…unreadable-<stamp>
 The bin (`Delete <name>`) asks `Delete “<name>”?` (`Frees 2.0 GB. Download TWIC and import the PGN
 files again to get the games back; the PGN files themselves are not touched.`)
 and really deletes the file and its sidecars; there is no `.trash`. A delete
-is refused while a download or import is writing. Failure: `Could not delete
-<name>: <reason>`.
+is refused while a download or import is writing, and stops a search that is
+reading. Failure: `Could not delete <name>: <reason>`.
 
 **One write at a time** — a download, an import, an indexing run and a
 delete never overlap. Starting one while another runs says `Wait for the
@@ -271,7 +271,8 @@ instead of failing on SQLite's lock.
   (`GamesHere`).
 - **Unreadable file** — a file SQLite reports damaged or not a database is
   renamed with its sidecars to `master_games.db.unreadable-<stamp>` (never
-  reusing an earlier name) and a new one started; the download says so. A
+  reusing an earlier name) and a new one started; the download says so,
+  and an indexing run ends by saying it, leaving the new file empty. A
   download that has to do this restarts its whole window into the new file,
   at most once per run; a second set-aside stops with a problem, keeping both
   copies.

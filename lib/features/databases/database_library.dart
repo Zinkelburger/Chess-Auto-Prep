@@ -278,11 +278,8 @@ final class DatabaseLibrary extends ChangeNotifier {
   }
 
   Future<void> _read() async {
-    _revision++;
-    _overtaken.complete();
-    _overtaken = Completer<void>();
-    _answered();
-    if (_reading || _disposed || activity == DatabaseActivity.importing) return;
+    _overtake();
+    if (_reading || _waits) return;
     _reading = true;
     try {
       await _readLatest();
@@ -294,6 +291,21 @@ final class DatabaseLibrary extends ChangeNotifier {
       _notify();
     }
   }
+
+  /// Stops the search and the count that are running.
+  void _overtake() {
+    if (_disposed) return;
+    _revision++;
+    _overtaken.complete();
+    _overtaken = Completer<void>();
+    _answered();
+  }
+
+  /// Whether a search waits for what is under way, which reads the database
+  /// again at its end: an import, or a deletion, which Windows refuses while
+  /// anything reads the file.
+  bool get _waits =>
+      _disposed || activity == DatabaseActivity.importing || removing != null;
 
   /// Starts the wait for what the rules keep. It is never cut short: a
   /// count over every game takes a minute and is still wanted.
@@ -314,7 +326,7 @@ final class DatabaseLibrary extends ChangeNotifier {
   Future<void> _readLatest() async {
     final path = this.path;
     if (path == null) return;
-    while (!_disposed) {
+    while (!_waits) {
       final revision = _revision;
       activity = DatabaseActivity.reading;
       _readProblem = null;
@@ -692,6 +704,7 @@ final class DatabaseLibrary extends ChangeNotifier {
     if (!store.removable || busy || _disposed) return;
     removing = store.path;
     _forgetJob();
+    _overtake();
     _notify();
     switch (await deleteDerivedFile(store.path)) {
       case null:
