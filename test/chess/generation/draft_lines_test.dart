@@ -576,6 +576,14 @@ void main() {
       expect(cp('[%score 60.0%]'), 110);
       expect(cp('[%expectimax -1.10]'), -110);
       expect(cp('[%expectimax +89.99]'), mateBaseCp, reason: 'decided');
+      // Nearly won is not a mate: what a draft writes of 99.2% of the points
+      // reads as the table said it, the token being at its cap.
+      String written(double value) =>
+          '[%expectimax ${expectimaxText(value)}] [%score ${scoreText(value)}]';
+      expect(cp(written(0.992)), evalOfScore(0.992).cp);
+      expect(cp(written(0.008)), evalOfScore(0.008).cp);
+      expect(cp(written(1)), mateBaseCp);
+      expect(cp(written(0)), -mateBaseCp);
       // Older drafts: the score of real games, beside how many they were.
       expect(
         cp(

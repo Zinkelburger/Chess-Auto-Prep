@@ -85,6 +85,9 @@ final class Finds extends ChangeNotifier {
   Set<String>? _within;
   final _decidedAt = <int, String?>{};
   int? _selected;
+
+  /// The id the next trap listed without being kept gets: no two have one.
+  int _unkeptId = -1;
   FindsRecorded? _recorded;
   bool _disposed = false;
 
@@ -185,20 +188,16 @@ final class Finds extends ChangeNotifier {
     required int elo,
   }) {
     load();
-    final kept = {
-      for (final kept in all)
-        if (kept.find.kind == FindKind.trap && kept.side == side)
-          kept.find.fen.position: kept.id,
-    };
+    final kept = _keptTraps(side);
     final now = _clock();
     _group = FindGroup.traps;
     _focus = (
       label: label,
       finds: [
-        for (final (at, trap) in traps.indexed)
+        for (final trap in traps)
           KeptFind(
             // The search may still be running, with nothing kept of it yet.
-            id: kept[trap.fen.position] ?? -1 - at,
+            id: kept[trap.fen.position] ?? _unkeptId--,
             find: trap,
             side: side,
             rootFen: rootFen,
@@ -209,6 +208,41 @@ final class Finds extends ChangeNotifier {
     );
     _closed.clear();
     _changed();
+  }
+
+  /// The traps kept for [side], by where each stands.
+  Map<String, int> _keptTraps(Side side) => {
+    for (final kept in all)
+      if (kept.find.kind == FindKind.trap && kept.side == side)
+        kept.find.fen.position: kept.id,
+  };
+
+  /// The traps of one move that were listed before their search had stopped
+  /// are kept now: each goes on as the kept one, the one open among them.
+  void _followKept() {
+    final focus = _focus;
+    if (focus == null) return;
+    final ids = {for (final side in Side.values) side: _keptTraps(side)};
+    KeptFind follow(KeptFind listed) {
+      final id = listed.id >= 0
+          ? null
+          : ids[listed.side]![listed.find.fen.position];
+      if (id == null) return listed;
+      if (_selected == listed.id) _selected = id;
+      return KeptFind(
+        id: id,
+        find: listed.find,
+        side: listed.side,
+        rootFen: listed.rootFen,
+        elo: listed.elo,
+        foundAt: listed.foundAt,
+      );
+    }
+
+    _focus = (
+      label: focus.label,
+      finds: [for (final listed in focus.finds) follow(listed)],
+    );
   }
 
   /// Lists what every search found again.
@@ -335,7 +369,13 @@ final class Finds extends ChangeNotifier {
 
   void _adopt(FindsRecorded result) {
     _recorded = result;
-    if (result is FindsKept && _all != null) _all = _db.all();
+    if (result is FindsKept && _all != null) {
+      _all = _db.all();
+      // A find's line may be another now, and a number one gave up is used
+      // again.
+      _decidedAt.clear();
+      _followKept();
+    }
     _changed();
   }
 

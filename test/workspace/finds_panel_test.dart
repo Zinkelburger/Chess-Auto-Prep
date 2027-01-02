@@ -71,6 +71,60 @@ void main() {
     finds.dispose();
   });
 
+  testWidgets('Train is offered on a trap for the chapter\'s side, not on one '
+      'for the other', (tester) async {
+    final fixture = await openSession(_chapter);
+    addTearDown(fixture.dispose);
+    final store = FindsStore.inMemory();
+    addTearDown(store.close);
+    for (final side in Side.values) {
+      store.keep(
+        [
+          const Find(
+            kind: FindKind.trap,
+            sans: ['d4', 'd5'],
+            ply: 2,
+            keyPly: 1,
+            fen: Fen.initial,
+            evalCp: 100,
+            lossCp: 200,
+            share: 0.3,
+            reach: 0.5,
+            worth: 1,
+          ),
+        ],
+        side: side,
+        rootFen: Fen.initial,
+        elo: 1800,
+        at: DateTime(2026, 9),
+      );
+    }
+    final finds = Finds(store: () => store);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: darkTheme(),
+        home: Scaffold(
+          body: FindsPanel(
+            finds: finds,
+            session: fixture.session,
+            onOpen: (_) {},
+            onTrain: (_) {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    int of(Side side) => finds.shown.singleWhere((k) => k.side == side).id;
+    finds.select(of(Side.white));
+    await tester.pumpAndSettle();
+    expect(find.text('Train'), findsOneWidget);
+    finds.select(of(Side.black));
+    await tester.pumpAndSettle();
+    expect(find.text('Train'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    finds.dispose();
+  });
+
   test('a row says the moves the headings over it leave out', () {
     final kept = KeptFind(
       id: 1,

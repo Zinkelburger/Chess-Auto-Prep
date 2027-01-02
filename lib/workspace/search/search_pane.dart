@@ -9,6 +9,7 @@ import '../../chess/generation/search_node.dart' show MoveRef;
 import '../../storage/chapter_files.dart';
 import '../../storage/settings_store.dart';
 import '../../ui/listening_state.dart';
+import '../../ui/screen_keys.dart';
 import '../../ui/theme.dart';
 import '../board/line_preview.dart';
 import '../board/move_hover.dart';
@@ -121,15 +122,6 @@ class _SearchPaneState extends State<SearchPane>
   void initState() {
     super.initState();
     _rowsFor = _rowsNow;
-    widget.chessDb?.watch();
-  }
-
-  @override
-  void didUpdateWidget(SearchPane old) {
-    super.didUpdateWidget(old);
-    if (old.chessDb == widget.chessDb) return;
-    old.chessDb?.unwatch();
-    widget.chessDb?.watch();
   }
 
   /// Merged anew each time the pane is rebuilt from above, so [changed]
@@ -151,7 +143,6 @@ class _SearchPaneState extends State<SearchPane>
 
   @override
   void dispose() {
-    widget.chessDb?.unwatch();
     _hover.dispose();
     super.dispose();
   }
@@ -165,7 +156,9 @@ class _SearchPaneState extends State<SearchPane>
 
   void _toggleSettings() {
     // A box left mid-number puts its setting back before it goes.
-    FocusManager.instance.primaryFocus?.unfocus();
+    // Only a box gives the focus up: the workspace's keys, which have it
+    // otherwise, would pass it on to where no key reaches them.
+    if (typingInText()) FocusManager.instance.primaryFocus?.unfocus();
     setState(() => _settingsOpen = !_settingsOpen);
   }
 

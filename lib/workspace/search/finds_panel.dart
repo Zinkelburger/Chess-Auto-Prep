@@ -71,7 +71,7 @@ class FindsPanel extends StatefulWidget {
   /// Adds the lines of these to the chapter: null where there is none.
   final ValueChanged<List<KeptFind>>? onAdd;
 
-  /// Trains a trap's line: offered on traps only.
+  /// Trains a trap's line: offered on traps the chapter could hold.
   final ValueChanged<KeptFind>? onTrain;
 
   /// Puts back what the Traps are in place of.
@@ -373,7 +373,9 @@ class _FindsPanelState extends State<FindsPanel>
     );
   }
 
-  static bool _trains(KeptFind kept) => kept.find.kind == FindKind.trap;
+  /// A trap is trained in the chapter, which has to be one it belongs in.
+  bool _trains(KeptFind kept) =>
+      kept.find.kind == FindKind.trap && _belongs(kept);
 
   static String _noun(FindGroup group, int count) => switch (group) {
     FindGroup.traps => count == 1 ? 'trap' : 'traps',

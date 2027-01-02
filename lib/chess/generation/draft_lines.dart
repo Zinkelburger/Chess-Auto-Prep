@@ -597,26 +597,26 @@ String expectimaxText(double value) {
 
 /// What a search wrote in a move's comment that the side prepared may expect
 /// of it, as an evaluation from that side, or null: its `[%expectimax]`, or
-/// what its `[%score]` stands for. Beside a `[%games]` the `[%score]` is what
+/// what its `[%score]` stands for, which alone says how nearly a game is won
+/// once the token is at its cap. Beside a `[%games]` the `[%score]` is what
 /// players scored in that many database games, as drafts used to carry it, and
 /// says nothing of the search.
 Eval? expectedIn(String? comment) {
   if (comment == null) return null;
+  final share = comment.contains('[%games')
+      ? null
+      : double.tryParse(_scoreToken.firstMatch(comment)?.group(1) ?? '');
+  final score = share == null ? null : evalOfScore(share / 100);
   final pawns = double.tryParse(
     _expectimaxToken.firstMatch(comment)?.group(1) ?? '',
   );
   if (pawns != null) {
     final cp = (pawns * 100).round();
-    // As far as the token goes is a game decided.
     return cp.abs() < mateSaturationCp - 1
         ? Eval(cp)
-        : Eval(cp.sign * mateBaseCp);
+        : score ?? Eval(cp.sign * mateBaseCp);
   }
-  if (comment.contains('[%games')) return null;
-  final score = double.tryParse(
-    _scoreToken.firstMatch(comment)?.group(1) ?? '',
-  );
-  return score == null ? null : evalOfScore(score / 100);
+  return score;
 }
 
 final _scoreToken = RegExp(r'\[%score\s+([\d.]+)%\]');

@@ -34,6 +34,20 @@ SearchNode onlyMoveAt(String name, int gap) => OurNode.over(
   ],
 );
 
+/// The opponent's move at a position where a blunder is played half the time.
+SearchNode trapTree() => OpponentNode.over(
+  fen: board('asked'),
+  evalForUs: const Eval(0),
+  replies: [
+    for (final (uci, san, cp) in [('a', 'Qd1', 0), ('b', 'Qe2', 200)])
+      ReplyMove(
+        move: MoveRef(uci: uci, san: san),
+        probability: 0.5,
+        child: leaf(san, cp),
+      ),
+  ],
+);
+
 Find find(String name, {double worth = 1, FindKind kind = FindKind.trap}) =>
     Find(
       kind: kind,
@@ -356,6 +370,34 @@ void main() {
       expect(finds.shown.single.find.sans, ['e4', 'e5']);
     });
 
+    test('a find kept under the number of one removed is where its own line '
+        'puts it', () async {
+      store.keep(
+        [find('old', kind: FindKind.onlyMove)],
+        side: Side.white,
+        rootFen: Fen.initial,
+        elo: 1800,
+        at: DateTime(2026, 9),
+      );
+      final afterD4 = Fen(
+        positionOf(Fen.initial)!.play(Move.parse('d2d4')!).fen,
+      ).position;
+      finds
+        ..load()
+        ..show(FindGroup.onlyMoves)
+        ..within({afterD4});
+      expect(finds.shown, isEmpty);
+      finds.remove(finds.all.single.id);
+      await finds.record(
+        onlyMoveAt('new', 300),
+        rootFen: Fen.initial,
+        prefix: const ['d4'],
+        side: Side.white,
+        elo: 1800,
+      );
+      expect(finds.shown, hasLength(1));
+    });
+
     test('every change to what it shows is told to its listeners', () {
       var heard = 0;
       finds.addListener(() => heard++);
@@ -421,6 +463,46 @@ void main() {
         ..showEvery()
         ..within(null);
       expect(finds.shown.map((k) => k.find.worth), [9]);
+    });
+
+    test('traps listed while their search ran are the kept ones once it '
+        'stops: the open row stays marked and Remove forgets it', () async {
+      final tree = trapTree();
+      finds.showOnly(
+        '1.e4',
+        findsOf(tree),
+        side: Side.white,
+        rootFen: Fen.initial,
+        elo: 1800,
+      );
+      finds.select(finds.shown.single.id);
+      await finds.record(
+        tree,
+        rootFen: Fen.initial,
+        prefix: const [],
+        side: Side.white,
+        elo: 1800,
+      );
+      expect(finds.selected, finds.shown.single.id);
+      finds.remove(finds.shown.single.id);
+      finds.showEvery();
+      expect(finds.shown, isEmpty);
+      expect(store.all(), isEmpty);
+    });
+
+    test('the traps of another move do not take over the open row\'s mark, '
+        'nothing of either being kept yet', () {
+      void show(String name) => finds.showOnly(
+        name,
+        [find(name)],
+        side: Side.white,
+        rootFen: Fen.initial,
+        elo: 1800,
+      );
+      show('a');
+      finds.select(finds.shown.single.id);
+      show('b');
+      expect(finds.shown.single.id, isNot(finds.selected));
     });
 
     test('filters and steps through what it shows', () {

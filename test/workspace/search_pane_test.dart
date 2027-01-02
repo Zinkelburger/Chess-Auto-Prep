@@ -6,6 +6,7 @@ import 'package:chess_auto_prep/chess/opponent_model.dart';
 import 'package:chess_auto_prep/chess/pgn/analysis_board.dart';
 import 'package:chess_auto_prep/chess/pgn/game_tree.dart' show NodePath;
 import 'package:chess_auto_prep/engines/engine_supervisor.dart';
+import 'package:chess_auto_prep/net/remote_queue.dart';
 import 'package:chess_auto_prep/storage/finds_store.dart';
 import 'package:chess_auto_prep/storage/settings_store.dart';
 import 'package:chess_auto_prep/ui/choice_field.dart';
@@ -14,6 +15,7 @@ import 'package:chess_auto_prep/workspace/analysis/engine_analysis.dart';
 import 'package:chess_auto_prep/workspace/analysis/engine_jobs.dart';
 import 'package:chess_auto_prep/workspace/board/preview_target.dart';
 import 'package:chess_auto_prep/workspace/search/board_search.dart';
+import 'package:chess_auto_prep/workspace/search/chessdb_scores.dart';
 import 'package:chess_auto_prep/workspace/search/finds.dart';
 import 'package:chess_auto_prep/workspace/search/search_line.dart';
 import 'package:chess_auto_prep/workspace/search/search_pane.dart';
@@ -26,6 +28,8 @@ import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 
 import '../chess/generation/scripted_sources.dart';
 import '../support/scripted_engine.dart';
@@ -100,6 +104,7 @@ void main() {
     VoidCallback? onToggleTraps,
     VoidCallback? onSaveBoard,
     DraftOffer? Function()? draftOffer,
+    ChessDbScores? chessDb,
     double width = 560,
   }) => tester.pumpWidget(
     MaterialApp(
@@ -112,6 +117,7 @@ void main() {
             search: search,
             session: fixture.session,
             settings: settings,
+            chessDb: chessDb,
             onShowTraps: onShowTraps,
             onToggleTraps: onToggleTraps,
             onSaveBoard: onSaveBoard,
@@ -179,6 +185,86 @@ void main() {
       ['e4', 'Kd8'],
     );
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('ChessDB is sent a position only while the table is up to show '
+      'its column', (tester) async {
+    var asked = 0;
+    final scores = ChessDbScores(
+      session: fixture.session,
+      settings: settings,
+      lookups: RemoteQueue(
+        MockClient((_) async {
+          asked++;
+          return http.Response('move:e2e4,score:31', 200);
+        }),
+      ),
+    );
+    addTearDown(scores.dispose);
+    await pump(tester, chessDb: scores);
+    await tester.pump(const Duration(seconds: 1));
+    expect(asked, 0, reason: 'the settings are up, there is no table');
+
+    await tester.runAsync(
+      () => search.start(const SearchRequest(elo: 2200, depthPlies: 2)),
+    );
+    await tester.pumpAndSettle(const Duration(seconds: 1));
+    expect(asked, 1);
+    expect(find.text('+0.31'), findsOneWidget);
+
+    // The gear puts the settings where the table was.
+    await tester.tap(find.byTooltip('Expectimax settings'));
+    await tester.pumpAndSettle();
+    fixture.session.playMove('e2e4');
+    await tester.pumpAndSettle(const Duration(seconds: 1));
+    expect(asked, 1);
+  });
+
+  testWidgets('the keys stay with the workspace when the settings are opened, '
+      'unfolded and shut with no box typed in', (tester) async {
+    final keys = FocusScopeNode(debugLabel: 'keys');
+    addTearDown(keys.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: darkTheme(),
+        home: Scaffold(
+          body: FocusScope(
+            node: keys,
+            child: SearchPane(
+              search: search,
+              session: fixture.session,
+              settings: settings,
+            ),
+          ),
+        ),
+      ),
+    );
+    keys.requestFocus();
+    await tester.pump();
+    await tester.tap(find.text('More settings'));
+    await tester.pumpAndSettle();
+    expect(keys.hasPrimaryFocus, isTrue, reason: 'More settings');
+
+    await tester.runAsync(
+      () => search.start(const SearchRequest(elo: 2200, depthPlies: 2)),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Expectimax settings'));
+    await tester.pumpAndSettle();
+    expect(keys.hasPrimaryFocus, isTrue, reason: 'the gear');
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Show moves'));
+    await tester.pumpAndSettle();
+    expect(keys.hasPrimaryFocus, isTrue, reason: 'Show moves');
+
+    // A box that has the caret gives it up to the same keys.
+    await tester.tap(find.byTooltip('Expectimax settings'));
+    await tester.pumpAndSettle();
+    await tester.enterText(typed('Depth'), '99');
+    await tester.pump();
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Show moves'));
+    await tester.pumpAndSettle();
+    expect(keys.hasPrimaryFocus, isTrue, reason: 'from a box');
+    expect(find.textContaining('Depth: 1 to 64'), findsNothing);
   });
 
   testWidgets('a draft chapter offers its lines to the chapter they are for', (

@@ -242,9 +242,10 @@ void _expectWritten(SearchNode tree, DraftEntry entry) {
       expect(move.comment, contains('[%expectimax ${expectimaxText(value)}]'));
       expect(move.comment, contains('[%score ${scoreText(value)}]'));
       final read = expectedIn(move.comment)!.cp;
-      final cp = evalOfScore(value).cp;
-      // The token stops short of a game decided, and is read as one there.
-      expect(read, value > 0.01 && value < 0.99 ? cp : cp.sign * mateBaseCp);
+      // Past the token's cap the score beside it is read, to a tenth of 1%.
+      final capped = value <= 0.01 || value >= 0.99;
+      final said = capped ? (value * 1000).round() / 1000 : value;
+      expect(read, evalOfScore(said).cp);
       expect(child.fen, move.fen);
       walk(move.children, child);
     }

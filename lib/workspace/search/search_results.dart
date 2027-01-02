@@ -99,6 +99,8 @@ class SearchResults extends StatelessWidget {
       final (shown, prepared) = mine != null
           ? (mine, side)
           : (other!, side.opposite);
+      // A mainline book is ChessDB's word already.
+      final fromChessDb = found.request.method == SearchMethod.mainline;
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -110,40 +112,39 @@ class SearchResults extends StatelessWidget {
             onPlay: onPlay,
           ),
           Expanded(
-            child: SearchTable(
-              rows: rows,
-              ours: session.cursor.fen.whiteToMove == (side == Side.white),
-              side: side,
-              sides: both ? const [Side.white, Side.black] : [side],
-              valueTip: found.request.method == SearchMethod.mainline
-                  ? bookScoreTip(side)
-                  : searchScoreTip(side),
-              engineDepthAt: search.engineDepthAt,
-              scoredBy: found.request.method == SearchMethod.mainline
-                  ? 'ChessDB'
-                  : 'Engine',
-              // A mainline book is ChessDB's word already.
-              chessDb:
-                  found.request.method != SearchMethod.mainline &&
-                      (chessDb?.shown ?? false)
-                  ? (scores: chessDb!.at(session.cursor.fen))
-                  : null,
-              model: found.request.model,
-              shareTip: (from) => repliesFromTip(
-                from,
-                database: found.request.replies.label,
-                elo: found.request.elo,
-                fallbackUnder: found.request.fallbackUnder,
+            child: _ChessDbWatch(
+              scores: fromChessDb ? null : chessDb,
+              builder: () => SearchTable(
+                rows: rows,
+                ours: session.cursor.fen.whiteToMove == (side == Side.white),
+                side: side,
+                sides: both ? const [Side.white, Side.black] : [side],
+                valueTip: fromChessDb
+                    ? bookScoreTip(side)
+                    : searchScoreTip(side),
+                engineDepthAt: search.engineDepthAt,
+                scoredBy: fromChessDb ? 'ChessDB' : 'Engine',
+                chessDb: !fromChessDb && (chessDb?.shown ?? false)
+                    ? (scores: chessDb!.at(session.cursor.fen))
+                    : null,
                 model: found.request.model,
+                shareTip: (from) => repliesFromTip(
+                  from,
+                  database: found.request.replies.label,
+                  elo: found.request.elo,
+                  fallbackUnder: found.request.fallbackUnder,
+                  model: found.request.model,
+                ),
+                onHover: (row, anchor) =>
+                    onHover([(uci: row.move.uci, after: row.after)], anchor),
+                onLeave: onLeave,
+                onPlay: (row) =>
+                    onPlay([(uci: row.move.uci, after: row.after)]),
+                onShowTraps: switch (onShowTraps) {
+                  final show? => (row) => show(row.move),
+                  null => null,
+                },
               ),
-              onHover: (row, anchor) =>
-                  onHover([(uci: row.move.uci, after: row.after)], anchor),
-              onLeave: onLeave,
-              onPlay: (row) => onPlay([(uci: row.move.uci, after: row.after)]),
-              onShowTraps: switch (onShowTraps) {
-                final show? => (row) => show(row.move),
-                null => null,
-              },
             ),
           ),
         ],
@@ -191,6 +192,45 @@ class SearchResults extends StatelessWidget {
     padding: const EdgeInsets.all(Space.m),
     child: Text(words, style: Theme.of(context).textTheme.bodySmall),
   );
+}
+
+/// Has [scores] looked up for as long as the table it builds is up, and no
+/// longer: a look-up sends the board's position.
+class _ChessDbWatch extends StatefulWidget {
+  const _ChessDbWatch({required this.scores, required this.builder});
+
+  final ChessDbScores? scores;
+
+  /// Builds the table once [scores] are watched, which decides its column.
+  final Widget Function() builder;
+
+  @override
+  State<_ChessDbWatch> createState() => _ChessDbWatchState();
+}
+
+class _ChessDbWatchState extends State<_ChessDbWatch> {
+  @override
+  void initState() {
+    super.initState();
+    widget.scores?.watch();
+  }
+
+  @override
+  void didUpdateWidget(_ChessDbWatch old) {
+    super.didUpdateWidget(old);
+    if (old.scores == widget.scores) return;
+    old.scores?.unwatch();
+    widget.scores?.watch();
+  }
+
+  @override
+  void dispose() {
+    widget.scores?.unwatch();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder();
 }
 
 /// What a draft chapter on the board offers: the [chapter] its [lines] are

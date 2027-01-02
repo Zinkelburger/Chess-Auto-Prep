@@ -291,7 +291,8 @@ and the board goes to the first of them there; from a trap's own tab the
 chapter comes up first. `2 lines added to Main`. Written at once, on Read too,
 unless moves already wait to be saved: then they wait with them.
 
-**Train this line** — `Train` over the list, or a trap's right click → the line
+**Train this line** (on traps for the chapter's side from where it starts) —
+`Train` over the list, or a trap's right click → the line
 is found in the open chapter or a sibling and trained in the Train tab;
 otherwise, asked once, it is added to the chapter's draft and trained there.
 

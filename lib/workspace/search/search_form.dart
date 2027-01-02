@@ -13,6 +13,7 @@ import '../../ui/app_icons.dart';
 import '../../ui/choice_card.dart';
 import '../../ui/choice_field.dart';
 import '../../ui/field_row.dart';
+import '../../ui/screen_keys.dart';
 import '../../ui/segments.dart';
 import '../../ui/text_scale.dart';
 import '../../ui/theme.dart';
@@ -258,7 +259,9 @@ class _SearchFormState extends State<SearchForm> {
 
   /// A box left mid-number puts its setting back before it goes.
   void _fold() {
-    FocusManager.instance.primaryFocus?.unfocus();
+    // Only a box gives the focus up: the workspace's keys, which have it
+    // otherwise, would pass it on to where no key reaches them.
+    if (typingInText()) FocusManager.instance.primaryFocus?.unfocus();
     widget.onProblem(null);
     setState(() => _more = !_more);
   }
