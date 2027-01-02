@@ -280,7 +280,8 @@ analysis board from the searched side. Its tab is called `Trap · Petroff`
 (`Only move · Petroff`, `Practical · Petroff`) after the repertoire it is
 looked at for. While it is up the left column has the Traps, not the
 repertoires, and in place of the arrow a button `← Petroff`, which goes back to
-the chapter where it was left, with its lines in the column. That board is used again for the next line until
+the chapter where it was left, with its lines in the column. `Edit opening
+books` and `Deleted chapters` still open there. That board is used again for the next line until
 something is played or edited on it or a search is started from it, so walking
 the list leaves one tab, also after a restart. The list keeps its place on the
 screen from the first click on, and its length when a line is added from it.
@@ -295,6 +296,7 @@ unless moves already wait to be saved: then they wait with them.
 `Train` over the list, or a trap's right click → the line
 is found in the open chapter or a sibling and trained in the Train tab;
 otherwise, asked once, it is added to the chapter's draft and trained there.
+From a trap's own tab the chapter it is looked at for comes up first.
 
 ## Data
 

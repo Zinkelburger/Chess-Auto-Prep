@@ -58,6 +58,10 @@ final class _DocumentPage {
   /// page: it has no tab until it is.
   bool hidden = false;
 
+  /// Whether its board, closed, gives way to the next line looked at once it
+  /// is open again ([KeptBoard.passing]).
+  bool passed = false;
+
   int? game;
 
   /// Where the board was left; null in a tab of the last run not yet read.
@@ -163,12 +167,14 @@ final class _TabWords {
   /// What the tab [id] may be called, the shortest first: its document's
   /// name, then with its repertoire or mode before it, then with its file or
   /// folder. A repertoire's first chapter is called by the repertoire: most
-  /// have a `Main`. Beside another chapter of the same one it says both.
+  /// have a `Main`. Beside another chapter of the same one it says both, as
+  /// one inside another chapter always does; two of one name say what they are
+  /// in.
   List<String> ways(Object id, _DocumentPage? page) {
     if (page == null) return [(id as Mode).label];
     if (_isViewers(page)) return _fileWays(page);
     if (page.board?.lookedAt case (:final what, :final from)?) {
-      final folder = p.basename(p.dirname(from.path));
+      final folder = from.repertoire;
       return page.mode == Mode.repertoires
           ? ['$what · $folder', '$what · $folder · ${from.name}']
           : ['$what · ${from.name}', '$what · $folder · ${from.name}'];
@@ -180,22 +186,24 @@ final class _TabWords {
       return [
         name,
         '$name · ${page.title}',
-        '$name · ${p.basename(p.dirname(source.path))} · ${page.title}',
+        '$name · ${source.repertoire} · ${page.title}',
       ];
     }
     final repertoire = page.mode == Mode.repertoires && source != null
-        ? p.basename(p.dirname(source.path))
+        ? source.repertoire
         : null;
+    final inside = repertoire != null && source!.fullName != source.name;
     return [
       if (repertoire == null || name != Library.firstChapter)
         name
-      else if (!_besideAnother(source!))
+      else if (!inside && !_besideAnother(source!))
         repertoire,
       '${repertoire ?? (page.mode == Mode.pgnViewer ? 'Viewer' : page.mode.label)} · $name',
       if (source?.section != null)
         '${source!.fileName} · $name'
       else if (source != null && repertoire == null)
-        '${p.basename(p.dirname(source.path))} · $name',
+        '${source.repertoire} · $name',
+      if (inside) '$repertoire · ${source.fullName}',
     ];
   }
 
@@ -238,18 +246,22 @@ final class _TabWords {
     return other.mode == Mode.repertoires &&
         source != null &&
         source != chapter &&
-        p.dirname(source.path) == p.dirname(chapter.path);
+        source.repertoire == chapter.repertoire;
   });
 
   /// The mode, what of it, and the document: `Repertoires · KID · Main`.
   String whole(_DocumentPage page) => [
     page.mode.label,
     if (page.mode == Mode.repertoires && page.source != null)
-      p.basename(p.dirname(page.source!.path)),
+      page.source!.repertoire,
     if (page.mode == Mode.players)
       if (_person(page) case final person? when person != _ownName(page))
         person,
-    _ownName(page),
+    // A chapter inside others, after theirs.
+    if (page.mode == Mode.repertoires && page.source != null)
+      page.source!.fullName
+    else
+      _ownName(page),
     if (_isPersons(page) && page.source != null && _ownName(page) != page.title)
       page.title,
   ].join(' · ');

@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 
 import '../chess/game_filter.dart';
 import '../features/databases/database_library.dart';
+import '../features/library/library.dart';
 import '../features/library/outline_panel.dart';
 import '../features/library/pgn_drop_region.dart';
 import '../features/settings/setting_rows.dart';
@@ -319,6 +320,9 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
     session: _ws.session,
   );
 
+  /// Followed for the deleted chapters, whose list takes the column.
+  late final Library _library;
+
   /// Which columns are side by side, and how wide.
   late final _columns = WindowColumns(requests: _requests, workspace: _ws);
   final _listContentKey = GlobalKey();
@@ -382,6 +386,7 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
     _view.entered();
     _train.due.watch(_requests.mode == Mode.repertoires);
     _requests.addListener(_requestsChanged);
+    _library = _docs.library..addListener(_columns.followOutline);
     _ws.inspection?.addListener(_analysisChanged);
     _claim.addListener(_tellWhoHasTheBoard);
     _tellWhoHasTheBoard();
@@ -391,6 +396,7 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
   @override
   void dispose() {
     _requests.removeListener(_requestsChanged);
+    _library.removeListener(_columns.followOutline);
     _ws.jobs?.removeListener(_jobChanged);
     _ws.inspection?.removeListener(_analysisChanged);
     _layoutMemory.dispose();
@@ -703,7 +709,7 @@ class _ShellState extends State<Shell> with ListeningState<Shell> {
               backTo: switch (_columns.lookedAt?.from) {
                 final from? =>
                   _requests.mode == Mode.repertoires
-                      ? p.basename(p.dirname(from.path))
+                      ? from.repertoire
                       : from.name,
                 null => null,
               },

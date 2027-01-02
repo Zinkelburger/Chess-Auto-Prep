@@ -70,7 +70,8 @@ Top to bottom, left to right:
     Read. Like a browser's new tab, a board nothing was done on gives its tab
     to the document opened on it; one opened from elsewhere leaves it alone.
   - A tab says its document's short name; a repertoire's `Main` goes by the
-    repertoire (`KID`; `KID · Main` while another of its chapters has a tab),
+    repertoire (`KID`; `KID · Main` while another of its chapters has a tab, and
+    always for a `Main` inside another chapter),
     and in Players the board a person was opened on and any file of their games
     by the person, the file on hover.
     A board with a trap looked at from a chapter says so: `Trap · KID`

@@ -13,6 +13,7 @@ import '../storage/operation_id.dart';
 import '../storage/pgn_document_store.dart';
 import '../workspace/document/document_session.dart';
 import '../workspace/document/generated_draft.dart';
+import 'mode.dart';
 import 'workspace_requests.dart';
 
 /// `Train this line` on a trap in the Traps list: the trap's whole line
@@ -56,6 +57,10 @@ final class TrapTraining {
     required Future<bool> Function(String draft) addToDraft,
     required void Function() showTrain,
   }) async {
+    // From its own tab the chapter it is looked at for comes up first.
+    if (requests.mode == Mode.repertoires && session.lookedAt != null) {
+      if (!await requests.backToLookedAt()) return;
+    }
     final source = session.source;
     final chapter = session.chapter;
     final side = kept.side == Side.white ? 'White' : 'Black';

@@ -4,9 +4,14 @@
 // nothing done once the window is gone.
 import 'package:chess_auto_prep/app/mode.dart';
 import 'package:chess_auto_prep/app/window_columns.dart';
+import 'package:chess_auto_prep/chess/fen.dart';
+import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/ui/theme.dart';
+import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/scripted_store.dart';
+import '../support/study_fixture.dart';
 import '../support/window_fixture.dart';
 
 void main() {
@@ -101,6 +106,48 @@ void main() {
         ..toggleList();
       expect(columns.walksTraps, isFalse);
     });
+  });
+
+  test('back from a trap looked at for a study goes to a chapter of it, its '
+      'tab closed since too', () async {
+    final study = studyRef('Openings');
+    w.store.documents[study] = Opened(
+      threeChapterStudy,
+      scriptedRevision(threeChapterStudy),
+    );
+    await w.requests.openStudy(study, chapter: 1);
+    await w.requests.analysis.openLine(
+      root: Fen.initial,
+      sans: const ['a4'],
+      ply: 1,
+      side: Side.black,
+      lookedAt: (what: 'Trap', from: study),
+    );
+    await w.requests.documents.close(study);
+    columns.leaveTraps();
+    await pumpEventQueue();
+    expect(w.session.source, study);
+    expect(w.session.game, isNotNull);
+  });
+
+  test('the opening books asked for over a trap\'s tab have the column until '
+      'they are closed', () async {
+    w.requests.switchTo(Mode.repertoires);
+    await w.requests.open(kidMain);
+    await w.requests.analysis.openLine(
+      root: Fen.initial,
+      sans: const ['a4'],
+      ply: 1,
+      side: Side.black,
+      lookedAt: (what: 'Trap', from: kidMain),
+    );
+    expect(columns.trapsShown, isTrue);
+    w.requests.editBooks();
+    columns.showList();
+    expect(columns.trapsShown, isFalse);
+    w.requests.closeBooks();
+    columns.showList();
+    expect(columns.trapsShown, isTrue);
   });
 
   test('once taken down, hiding the list does nothing', () {

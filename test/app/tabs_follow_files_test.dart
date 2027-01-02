@@ -86,6 +86,38 @@ void main() {
       expect(w.requests.status.text, isNull);
     });
 
+    group('a board looked at for a chapter says its new name', () {
+      Future<Object> lookAt() async {
+        await w.requests.open(kidMain);
+        await w.requests.analysis.openLine(
+          root: Fen.initial,
+          sans: const ['a4'],
+          ply: 1,
+          side: Side.black,
+          lookedAt: (what: 'Trap', from: kidMain),
+        );
+        return w.requests.documents.tabs.selected;
+      }
+
+      test('though the chapter itself has no tab', () async {
+        final board = await lookAt();
+        await w.requests.documents.close(kidMain);
+        await w.library.refresh();
+        final folder = w.library.repertoires.firstWhere((f) => f.name == 'KID');
+        await w.library.renameRepertoire(folder, 'Kings');
+        expect(w.requests.documents.tabs.tabOf(board).title, 'Trap · Kings');
+      });
+
+      test('though its own tab was closed meanwhile', () async {
+        final board = await lookAt();
+        await w.requests.documents.close(board);
+        await w.library.renameChapter(kidMain, 'Mainline');
+        await w.requests.documents.reopen();
+        expect(w.requests.documents.tabs.selected, board);
+        expect(w.session.lookedAt?.from, mainline);
+      });
+    });
+
     test('a study does too', () async {
       final study = studyRef('Openings');
       put(study, threeChapterStudy);

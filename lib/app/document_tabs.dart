@@ -453,6 +453,8 @@ final class DocumentTabs {
           // The one up goes along once the session does, or once it is left.
           page.id == _shown ? page.movedTo = to : _rename(page, to);
         }
+        // A board looked at for a chapter goes by it, with or without its tab.
+        _name();
       case DocumentChangeKind.deleted:
         for (final page in [..._pages.values]) {
           if (page.source?.path != path) continue;
@@ -485,6 +487,7 @@ final class DocumentTabs {
       final page = from == _shown ? null : _pages[from];
       if (page != null) _rename(page, to);
     }
+    if (change.renamed.isNotEmpty) _name();
     final parts = [
       for (final page in _aside)
         if (page.source?.path == change.path &&
@@ -821,7 +824,10 @@ final class DocumentTabs {
       if (tab.isBlank) return;
       tab
         ..draft = null
-        ..undo = null;
+        ..undo = null
+        ..passed = tab.board?.passing ?? false;
+      // The next line looked at takes no board that can still be had back.
+      tab.board?.passing = false;
     }
     _closed.add((tab: tab, at: at));
     if (_closed.length > _closedKept) _closed.removeAt(0);
@@ -837,8 +843,17 @@ final class DocumentTabs {
     }
   }
 
+  /// The boards looked at for a chapter, in tabs and closed, know it by the
+  /// name it has now.
   void _lookedAtGoAlong(ChapterRef? Function(ChapterRef) now) {
-    for (final page in _pages.values) {
+    final closed = [for (final (:tab, at: _) in _closed) tab];
+    for (final page in [
+      ..._pages.values,
+      // One closed and up again since has a page of its own there.
+      ...closed.whereType<_DocumentPage>().where(
+        (page) => _pages[page.id]?.board != page.board,
+      ),
+    ]) {
       page.lookedAtGoesBy(now);
     }
   }
@@ -861,6 +876,7 @@ final class DocumentTabs {
           requests.openedName?.call(tab.mode, person) == null) {
         _besideNobody(tab);
       }
+      tab.board?.passing = tab.passed;
       _pages[id] = tab;
       _recent.insert(0, id);
       _open(id, tab.title);

@@ -45,6 +45,56 @@ void main() {
     await pumpEventQueue();
   }
 
+  group('a chapter inside another', () {
+    const parent = '3. Nxe5 d6 4. Nf3 Nxe4';
+    final ruy = ChapterRef.at('/repertoires/Ruy Lopez/Main.pgn');
+    final over = ChapterRef.at('/repertoires/Ruy Lopez/$parent.pgn');
+    final inside = ChapterRef.at('/repertoires/Ruy Lopez/$parent/Main.pgn');
+    setUp(() {
+      final text = (w.store.documents[kidMain]! as Opened).text;
+      for (final ref in [ruy, over, inside]) {
+        w.store.documents[ref] = Opened(text, scriptedRevision(text));
+      }
+    });
+    List<String?> hints() => [
+      for (final id in tabs().open) tabs().tabOf(id).hint,
+    ];
+
+    test('goes by its repertoire and its own name, and the one it is in by '
+        'its name', () async {
+      await w.requests.open(over);
+      await w.requests.open(inside);
+      expect(titles(), [parent, 'Ruy Lopez · Main']);
+      expect(hints(), [
+        'Repertoires · Ruy Lopez · $parent',
+        'Repertoires · Ruy Lopez · $parent › Main',
+      ]);
+    });
+
+    test('is not called by the repertoire alone', () async {
+      await w.requests.open(inside);
+      expect(titles(), ['Ruy Lopez · Main']);
+    });
+
+    test('says what it is in beside one of the same name', () async {
+      await w.requests.open(ruy);
+      await w.requests.open(inside);
+      expect(titles(), ['Ruy Lopez · Main', 'Ruy Lopez · $parent › Main']);
+    });
+
+    test('a trap looked at for it goes by the repertoire', () async {
+      await w.requests.open(inside);
+      await w.requests.analysis.openLine(
+        root: Fen.initial,
+        sans: const ['a4'],
+        ply: 1,
+        side: Side.black,
+        lookedAt: (what: 'Trap', from: inside),
+      );
+      expect(titles().last, 'Trap · Ruy Lopez');
+    });
+  });
+
   group('a new tab', () {
     test('stays when another is picked, and comes back', () async {
       await w.requests.open(kidMain);

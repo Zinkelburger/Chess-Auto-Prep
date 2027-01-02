@@ -168,6 +168,10 @@ final class WorkspaceRequests extends ChangeNotifier {
   bool get editingBooks => _editingBooks;
   bool _editingBooks = false;
 
+  /// Whether that list shows what was asked for from a menu, the opening books
+  /// or what was deleted, in place of the repertoires.
+  bool get listTaken => _editingBooks || _library.listsDeleted;
+
   /// Counts the times something in the list of Repertoires was asked for, so
   /// the list column comes out for it each time.
   int get listAsked => _listAsked;
@@ -653,6 +657,24 @@ final class WorkspaceRequests extends ChangeNotifier {
       case OpenFailed(:final reason, :final gone):
         return _refused(reason, gone: gone);
     }
+  }
+
+  /// The chapter the line on the board is looked at for, where its tab was
+  /// left, or else read as the mode on screen reads its files: only
+  /// Repertoires has a file whole, the others a game of it. Whether it is up.
+  Future<bool> backToLookedAt() async {
+    final from = _session.lookedAt?.from;
+    if (_disposed || from == null) return false;
+    if (documents.tabs.isOpen(from)) {
+      await documents.select(from);
+    } else {
+      await switch (_mode) {
+        Mode.repertoires => open(from),
+        Mode.pgnViewer => readInViewer(from),
+        _ => open(from, game: 0),
+      };
+    }
+    return !_disposed && _session.source == from;
   }
 
   /// Puts [ref] on the board at the position [sans] reach from its start,

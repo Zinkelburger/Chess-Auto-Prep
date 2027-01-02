@@ -7,12 +7,14 @@ import 'package:chess_auto_prep/chess/pgn/chapter_heading.dart';
 import 'package:chess_auto_prep/chess/pgn/line_id_pins.dart';
 import 'package:chess_auto_prep/chess/pgn/tree_edit.dart';
 import 'package:chess_auto_prep/chess/training/schedule.dart';
+import 'package:chess_auto_prep/features/library/library_panel.dart';
 import 'package:chess_auto_prep/features/trainer/lesson.dart';
 import 'package:chess_auto_prep/features/trainer/trainer_state.dart';
 import 'package:chess_auto_prep/features/trainer/training_selection.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
 import 'package:chess_auto_prep/ui/app_action.dart';
+import 'package:chess_auto_prep/workspace/search/finds_panel.dart';
 import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -159,6 +161,38 @@ void main() {
     await tester.tap(find.byTooltip('Train this line'));
     await tester.pumpAndSettle();
     expect(w.lineTrainer.lesson, isNotNull);
+  });
+
+  testWidgets('a trap up in its own tab is trained for the chapter it is '
+      'looked at for', (tester) async {
+    await openWith(tester, chapterWith('1. d4 d5'));
+    await tester.tap(find.textContaining('f6?', findRichText: true).first);
+    await tester.pumpAndSettle();
+    expect(w.session.lookedAt?.from, main);
+    await tester.tap(find.byTooltip('Train this line'));
+    await tester.pumpAndSettle();
+    expect(w.requests.status.text, isNull);
+    await tester.tap(find.text('Add and train'));
+    await tester.pumpAndSettle();
+    expect(
+      w.session.source,
+      ChapterRef.at('/repertoires/KID/Main (draft).pgn'),
+    );
+    expect(w.lineTrainer.lesson, isNotNull);
+  });
+
+  testWidgets('the deleted chapters asked for over a trap\'s tab have the '
+      'column until the way back', (tester) async {
+    await openWith(tester, chapterWith('1. d4 d5'));
+    await tester.tap(find.textContaining('f6?', findRichText: true).first);
+    await tester.pumpAndSettle();
+    expect(find.byType(FindsPanel), findsOneWidget);
+    await chooseAction(tester, TopMenu.file, 'Deleted chapters');
+    expect(find.byType(FindsPanel), findsNothing);
+    expect(find.byType(LibraryPanel), findsOneWidget);
+    w.library.listDeleted(false);
+    await tester.pumpAndSettle();
+    expect(find.byType(FindsPanel), findsOneWidget);
   });
 
   testWidgets('training a trap credits only the open course chapter', (

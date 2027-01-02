@@ -65,8 +65,13 @@ final class WindowColumns extends ChangeNotifier {
   int _pageBefore = 1;
 
   /// Whether the list column has the Traps: asked for, or while the board has
-  /// a line looked at from them, when a list of chapters is no way back.
-  bool get trapsShown => _trapsAsked || lookedAt != null;
+  /// a line looked at from them, when a list of chapters is no way back. The
+  /// opening books or the deleted chapters asked for over such a line have
+  /// the column until closed.
+  bool get trapsShown => _trapsAsked || lookedAt != null && !_listTaken;
+
+  bool get _listTaken =>
+      requests.mode == Mode.repertoires && requests.listTaken;
 
   /// What the board on screen is looked at for, if anything.
   LookedAt? get lookedAt => workspace.session.lookedAt;
@@ -103,14 +108,16 @@ final class WindowColumns extends ChangeNotifier {
   /// changes what is wanted. The list keeps its width and whatever it has
   /// open. The Traps come and go with a line looked at from them.
   void followOutline() {
-    final traps = (trapsShown, lookedAt);
-    if (traps != _trapsWere) {
-      _trapsWere = traps;
-      notifyListeners();
-    }
+    if ((trapsShown, lookedAt) != _trapsWere) notifyListeners();
     if (wantsOutline == outlineShown) return;
     outlineShown = wantsOutline;
     arrange();
+  }
+
+  @override
+  void notifyListeners() {
+    _trapsWere = (trapsShown, lookedAt);
+    super.notifyListeners();
   }
 
   void arrange() {
@@ -173,13 +180,7 @@ final class WindowColumns extends ChangeNotifier {
     page = from == null ? _pageBefore : 1;
     workspace.finds.showEvery();
     notifyListeners();
-    if (from == null) return;
-    final documents = requests.documents;
-    unawaited(
-      documents.tabs.isOpen(from)
-          ? documents.select(from)
-          : requests.open(from),
-    );
+    if (from != null) unawaited(requests.backToLookedAt());
   }
 
   /// The mode's own list, whatever was in the column.

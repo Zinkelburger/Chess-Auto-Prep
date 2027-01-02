@@ -158,6 +158,29 @@ void main() {
     expect(w.requests.documents.tabs.open, hasLength(tabs + 1));
   });
 
+  test('a find whose tab was closed can be had back after the next one is '
+      'looked at, and then gives way again', () async {
+    final documents = w.requests.documents;
+    List<String> line() => [
+      for (final node in w.session.tree!.mainLine) node.san,
+    ];
+    await w.requests.open(kidMain);
+    doors.openFind(kept(Fen.initial, const ['a4']));
+    await pumpEventQueue();
+    await documents.closeUp();
+    doors.openFind(kept(Fen.initial, const ['b4']));
+    await pumpEventQueue();
+    final second = documents.tabs.selected;
+    await documents.reopen();
+    expect(line(), ['a4']);
+    await documents.close(second);
+    final tabs = documents.tabs.open.length;
+    doors.openFind(kept(Fen.initial, const ['c4']));
+    await pumpEventQueue();
+    expect(line(), ['c4']);
+    expect(documents.tabs.open, hasLength(tabs));
+  });
+
   test('after a restart the next find takes the last one\'s tab, but not that '
       'of one played on', () async {
     Future<int> tabsAfterRestart() async {
