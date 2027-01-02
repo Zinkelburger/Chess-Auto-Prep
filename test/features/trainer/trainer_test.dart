@@ -246,6 +246,38 @@ void main() {
     });
   });
 
+  test('a sitting that ends as it is taken up again ends like any other', () {
+    fakeAsync((async) {
+      final trainer = ready(async, rateReviews: false);
+      trainer.trainLine(readyState(trainer).lines.first);
+      final lesson = trainer.lesson!;
+      for (var showing = 0; showing < 3; showing++) {
+        lesson.next();
+        play(async, lesson, ['e2e4', 'g1f3', 'f1b5'][showing]);
+      }
+      for (final uci in ['e2e4', 'g1f3']) {
+        play(async, lesson, uci);
+      }
+      // The last answer is given, and the line is still on the board.
+      lesson.play('f1b5');
+      async.flushMicrotasks();
+      expect(lesson.drill.settled, isTrue);
+      trainer.suspend();
+      final counted = trainer.trained.value;
+
+      trainer.resume();
+      async.flushMicrotasks();
+      expect(lesson.state, isA<SittingOver>());
+      expect(trainer.board.value, isNull);
+      expect(
+        trainer.trained.value,
+        greaterThan(counted),
+        reason: 'the list of repertoires counts what is due again',
+      );
+      expect(trainer.recap.value?.fen, lesson.drill.fen);
+    });
+  });
+
   test('nothing is read until the tab asks', () {
     fakeAsync((async) {
       final trainer = trainerOver();

@@ -176,6 +176,19 @@ void main() {
     expect(files.inner.history, hasLength(1));
   });
 
+  test('a rating refused by a row that cannot be read keeps no other line '
+      'from being marked', () async {
+    files.inner.unreadable.add(lines.first.key);
+    final progress = await progressOf();
+    expect(
+      await progress.finished(lines.first, Rating.good, clean: true),
+      isA<ProgressUnreadable>(),
+    );
+    expect(await progress.mark(lines, known: true), isA<ProgressUnreadable>());
+    expect(progress.status(lines.last), LineStatus.learned);
+    expect(files.inner.reviews.keys, [lines.last.key]);
+  });
+
   test('a line marked untrained and then learned again has the schedule it '
       'had', () async {
     final line = lines.first;

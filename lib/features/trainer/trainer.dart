@@ -160,7 +160,7 @@ class Trainer extends ChangeNotifier {
   }
 
   /// Counts the times progress may have changed outside a running lesson: a
-  /// sitting ended, or lines were marked by hand.
+  /// sitting ended or was put down, or lines were marked by hand.
   final trained = ValueNotifier(0);
 
   final TrainingSelection selection;
@@ -662,6 +662,7 @@ class Trainer extends ChangeNotifier {
     lesson.suspend();
     board.value = null;
     _analysis.resume(this);
+    trained.value++;
   }
 
   /// The sitting goes on, over the lines as their files have them now. The
@@ -685,6 +686,7 @@ class Trainer extends ChangeNotifier {
       ..removeListener(_lessonChanged)
       ..dispose();
     _lesson = null;
+    _ended = null;
     final retained = _retained;
     _retained = false;
     if (retained || _outgrown) {
@@ -717,16 +719,22 @@ class Trainer extends ChangeNotifier {
     _lessonChanged();
   }
 
+  /// The sitting last seen to end.
+  Lesson? _ended;
+
   void _lessonChanged() {
     final lesson = _lesson;
-    final held = board.value != null;
     final over = lesson?.state is SittingOver;
-    if (over && (held || lesson!.looking != null)) _showRecap(lesson!.claim);
+    // Told by the sitting, not by the board: the last line of a paused one can
+    // go by as it is taken up again, before the board is held.
+    final ended = over && !identical(lesson, _ended);
+    if (ended) _ended = lesson;
+    if (over && (ended || lesson!.looking != null)) _showRecap(lesson!.claim);
     board.value = lesson == null || lesson.suspended || over
         ? null
         : lesson.claim;
     if (board.value == null) _analysis.resume(this);
-    if (held && over) trained.value++;
+    if (ended) trained.value++;
     notifyListeners();
   }
 

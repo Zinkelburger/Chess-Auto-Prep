@@ -308,7 +308,10 @@ class TrainingProgress extends ChangeNotifier {
   ) async {
     for (final line in lines) {
       final landed = await _landUnsaved(line);
-      if (landed is! ProgressWritten) return landed;
+      // A row that cannot be read is in the way of its own line alone.
+      final others =
+          lines.length > 1 && landed is ProgressUnreadable && !landed.wholeFile;
+      if (landed is! ProgressWritten && !others) return landed;
     }
     return _landed(lines, write());
   }

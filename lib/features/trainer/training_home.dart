@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../chess/training/line_order.dart';
+import '../../chess/training/records.dart';
 import '../../chess/training/schedule.dart';
 import '../../chess/training/training_line.dart';
 import '../../storage/chapter_files.dart';
@@ -357,7 +358,7 @@ class _TrainingHomeState extends State<TrainingHome> {
           line: line?.name,
           // The position the move was asked in, on the board; the list
           // stays, so the next mistake is one click away.
-          onShow: line == null || mistake.ply > line.moves.length
+          onShow: line == null || !_stillAsks(line, mistake)
               ? null
               : () => widget.onRead(
                   _ready.toRead(line, ReadIn.board, ply: mistake.ply),
@@ -366,6 +367,13 @@ class _TrainingHomeState extends State<TrainingHome> {
       },
     );
   }
+
+  /// Whether [line] still comes to the position [mistake] was made in, where
+  /// it was made: its moves may have been changed since.
+  static bool _stillAsks(TrainingLine line, Attempt mistake) =>
+      mistake.ply >= 0 &&
+      mistake.ply <= line.moves.length &&
+      line.fenBefore(mistake.ply).isAt(mistake.fen.position);
 
   /// For each line, how many of its first moves the line above it in its
   /// chapter plays too: a row shows its line from where it leaves, since
@@ -376,12 +384,7 @@ class _TrainingHomeState extends State<TrainingHome> {
     for (var i = 1; i < lines.length; i++) {
       final (above, line) = (lines[i - 1], lines[i]);
       if (above.key.source != line.key.source) continue;
-      var n = 0;
-      while (n < above.moves.length &&
-          n < line.moves.length &&
-          above.moves[n].san == line.moves[n].san) {
-        n++;
-      }
+      final n = line.sharedWith(above);
       shared[line.key] = n == line.moves.length ? 0 : n;
     }
     return shared;

@@ -84,7 +84,9 @@ final _now = DateTime.utc(2026, 9, 22, 12);
 final _mistake = Attempt(
   key: (source: ref('KID', 'Main').path, id: 'line_ZTQgZTUgTmYzIE5jNiBCYz'),
   ply: 4,
-  fen: Fen.initial,
+  fen: const Fen(
+    'r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3',
+  ),
   played: 'Bb5',
   expected: 'Bc4',
   correct: false,
@@ -517,12 +519,46 @@ void main() {
       'board', (tester) async {
     await pump(tester, attempts: [_mistake]);
     await tap(tester, find.text('Mistakes · 1'));
-    await tap(tester, find.text('Book: 1.Bc4  ·  You: 1.Bb5'));
+    await tap(tester, find.text('Book: 3.Bc4  ·  You: 3.Bb5'));
     expect(reads.last.place, ReadIn.board);
     expect(reads.last.sans, ['e4', 'e5', 'Nf3', 'Nc6']);
     await tap(tester, find.text('Chapters'));
     await tap(tester, find.text('Other'));
     expect(find.textContaining('Mistakes'), findsNothing);
+  });
+
+  testWidgets('a mistake made before the line was changed shows no other '
+      'position for its own', (tester) async {
+    await pump(
+      tester,
+      attempts: [_mistake],
+      main: _main.replaceFirst(
+        '[Event "Italian"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bc4 *',
+        '[Event "Italian"]\n[LineID "${_mistake.key.id}"]\n\n'
+            '1. d4 d5 2. c4 e6 3. Nc3 *',
+      ),
+    );
+    await tap(tester, find.text('Mistakes · 1'));
+    expect(find.text('Italian'), findsOneWidget);
+    await tap(tester, find.text('Book: 3.Bc4  ·  You: 3.Bb5'));
+    expect(reads, isEmpty);
+  });
+
+  testWidgets('a line from another position is not shown from where the one '
+      'above it leaves', (tester) async {
+    String ending(String name, String black) =>
+        '[Event "$name"]\n[SetUp "1"]\n[FEN "$black/8/8/3K4/3P4/8/8/8 w - - 0 1"]'
+        '\n\n';
+    await pump(
+      tester,
+      main:
+          '// Color: White\n\n'
+          '${ending('King on d8', '3k4')}1. Kd6 Ke8 2. Kc7 *\n\n'
+          '${ending('King on f8', '5k2')}1. Kd6 Ke8 2. Ke6 *\n',
+    );
+    await tap(tester, find.text('Lines'));
+    expect(find.textContaining('1.Kd6 Ke8 2.Kc7'), findsOneWidget);
+    expect(find.textContaining('1.Kd6 Ke8 2.Ke6'), findsOneWidget);
   });
 
   testWidgets('reviews take every learned line when told', (tester) async {

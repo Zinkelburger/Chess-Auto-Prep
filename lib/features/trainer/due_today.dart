@@ -206,9 +206,14 @@ final class DueToday extends ChangeNotifier {
     unawaited(_lookForNew());
   }
 
+  /// Whether a lesson is being done: what it has covered is counted once it
+  /// ends or is put down, which may be for days.
+  bool get _running =>
+      _trainer.underWay && !(_trainer.lesson?.suspended ?? false);
+
   /// Counts again.
   Future<void> refresh() async {
-    if (_disposed || !_watching || _trainer.underWay) return;
+    if (_disposed || !_watching || _running) return;
     final count = _counts.begin();
     final chapters = _chapters();
     // Nothing to count before the first listing.

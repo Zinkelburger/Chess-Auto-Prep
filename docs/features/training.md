@@ -47,7 +47,8 @@ The `Train` tab between sittings, top to bottom:
   learned` / `Mark untrained` (marked untrained and learned again, it has the
   schedule it had, until the app is closed) and `Exclude from training` /
   `Include in training`. A mistake's row says `Book: 3...a6 · You: 3...Nf6`; a
-  click puts the position it was made in on the board and leaves the list up.
+  click puts the position it was made in on the board and leaves the list up; it
+  does nothing once the line's moves were changed and no longer go there.
 - **Training options** (the gear after the counts) — what is seldom wanted, in
   the place of the list until the gear is pressed again or a choice is made:
   - `Choose lines` ticks lines for this sitting: the rows get boxes, the counts
@@ -225,8 +226,8 @@ days since its last review; it never shortens it or brings the due day
 forward, unless that is more than a year away, as only a wrong clock leaves
 it. So a second Good or Hard the same evening leaves an interval as it was,
 while Easy gives one under three days its three days. The files hold due times
-in UTC. Due counts are taken again when the window is returned to and when a
-chapter with due lines is saved. A line whose row cannot be read is left as it
+in UTC. Due counts are taken again when a sitting ends or is paused, when the
+window is returned to and when a chapter with due lines is saved. A line whose row cannot be read is left as it
 is; the others are marked, graded and counted. Line IDs are stable across
 edits. The trainer binds progress to the persisted PGN revision and native
 file identity from which its moves were loaded. Externally changed or replaced
