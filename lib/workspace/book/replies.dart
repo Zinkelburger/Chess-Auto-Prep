@@ -24,6 +24,12 @@ import 'gap_walk.dart' show GapWalk, MissingReply, indexOfReply;
 /// line of the open chapter rather than by another chapter.
 const hereLabel = 'this chapter';
 
+/// `31%`, or `<1%` for a share the chapter plays but the model barely does.
+String percentOf(double share) {
+  final percent = (share * 100).round();
+  return percent < 1 && share > 0 ? '<1%' : '$percent%';
+}
+
 /// One move the model expects at the position on the board.
 final class ReplyRow {
   const ReplyRow({

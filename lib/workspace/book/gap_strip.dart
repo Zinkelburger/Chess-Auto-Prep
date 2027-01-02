@@ -8,6 +8,7 @@ import '../document/document_session.dart';
 import 'gap_hunt.dart';
 import 'gap_round.dart';
 import 'gap_walk.dart';
+import 'replies.dart' show percentOf;
 
 /// One line under the page of a chapter being written: which of the
 /// opponent's replies it leaves unanswered, and the way through them.
@@ -125,7 +126,7 @@ class GapStrip extends StatelessWidget {
           '$at answered',
         ] else ...[
           if (reply != null)
-            '$at, played ${(reply.share * 100).round()}% · Play your answer',
+            '$at, played ${percentOf(reply.share)} · Play your answer',
           '$at · Play your answer',
           '$at · Your move',
         ],

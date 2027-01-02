@@ -332,14 +332,16 @@ board and the strip says `2/6 · 4. c3, played 29% · Play your answer`, with
 `Continue` goes to the next (`Finish` after the last), in another chapter where
 the gap is in one. A reply skipped is taken out of the chapter again unless
 something was written about it. What the answers leave open in turn is counted
-when the round is over. Opening another chapter by hand ends it.
+when the round is over. Opening another chapter by hand ends it, and so does
+playing this one from the other side.
 
 **Make chapters** — the gap strip's button, or Repertoire ▸ `Make chapters`,
 lists the moves played at the board's position that no chapter has, each with how
 often it is played: at the opponent's move the ones that need an answer are
 ticked, at ours the ones played at least one time in ten. `Create 5 chapters`
-makes one inside the open chapter for each tick, named after the move (`4. d4`)
-and starting after it, empty. `Fill gaps` then goes from one to the next.
+makes one inside the open chapter for each tick, named after the move (`4. d4`;
+`3... Nf6 4. d4` where a chapter there has that name) and starting after it,
+empty. `Fill gaps` then goes from one to the next.
 
 **Replies and Next gap** — the Replies tab follows the board. `Next gap` goes round the gaps on from the board's position,
 most-reached first: a missing reply lands on the position before it with its row

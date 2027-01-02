@@ -1,9 +1,10 @@
 import 'dart:async';
 
+import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/foundation.dart';
 
 import '../../chess/pgn/game_tree.dart';
-import '../../chess/pgn/tree_edit.dart' show pathOfSans;
+import '../../chess/pgn/tree_edit.dart' show nullMoveSan, pathOfSans;
 import '../../storage/chapter_files.dart';
 import '../document/chapter_commands.dart';
 import '../document/document_session.dart';
@@ -44,7 +45,8 @@ final class GapStop {
 /// one way; what an answer leaves open in turn is for the next round. It goes
 /// into the other chapters the gaps are in, the open one's first. A reply it
 /// played that nobody answered is taken out of the chapter again when it goes
-/// on. It ends when another chapter is opened by hand.
+/// on. It ends when another chapter is opened by hand, or this one is played
+/// from the other side.
 final class GapRound extends ChangeNotifier {
   GapRound({required this._session, required this._gaps}) {
     _session.anyChange.addListener(_follow);
@@ -60,8 +62,14 @@ final class GapRound extends ChangeNotifier {
   ChapterRef? _in;
   bool _opening = false;
 
+  /// The side whose gaps they are.
+  Side? _side;
+
   /// Whether the reply on the board was not in the chapter before.
   bool _played = false;
+
+  /// Whether it made a line of its own, as a branch does.
+  bool _ownLine = false;
   bool _answered = false;
   OpenPlace? _open;
   bool _disposed = false;
@@ -123,6 +131,7 @@ final class GapRound extends ChangeNotifier {
     ];
     _at = 0;
     _in = source;
+    _side = _gaps.side;
     _open = open;
     unawaited(_visit());
   }
@@ -142,7 +151,15 @@ final class GapRound extends ChangeNotifier {
     _finish();
   }
 
+  /// Where [gap] is filled: on the line the board is on where that comes to
+  /// it, else where the open chapter first does, else in another.
   TreePlace? _placeOf(Gap gap, GapWalk walk, ChapterRef source) {
+    final tree = _session.tree;
+    if (tree != null && _session.cursor.fen.isAt(gap.at)) {
+      return TreePlace(source, [
+        for (final node in tree.lineTo(_session.cursor.value)) node.san,
+      ]);
+    }
     final sans = walk.book.sansInOpen(gap.at);
     return sans == null ? walk.book.placeOf(gap.at) : TreePlace(source, sans);
   }
@@ -182,18 +199,25 @@ final class GapRound extends ChangeNotifier {
     final at = tree == null ? null : pathOfSans(tree, stop.place.sans);
     if (at == null || _answeredIn(tree!, stop)) return false;
     _session.cursor.goTo(at);
+    var known = true;
+    final lines = _session.chapter?.lines.length ?? 0;
     if (stop.gap case MissingReply(:final uci)) {
-      final known = pathOfSans(tree, stop.sans) != null;
+      known = pathOfSans(tree, stop.sans) != null;
       _session.playMove(uci);
-      _played = !known;
     }
-    return _session.cursor.fen.isAt(stop.gap.unanswered);
+    // The chapter may not take the reply: then there is none to take out.
+    final there = _session.cursor.fen.isAt(stop.gap.unanswered);
+    _played = there && !known;
+    _ownLine = (_session.chapter?.lines.length ?? 0) > lines;
+    return there;
   }
 
+  /// A pass, which shows a threat, is no answer, as for the walk.
   static bool _answeredIn(GameTree tree, GapStop stop) {
     final path = pathOfSans(tree, stop.sans);
-    return path != null &&
-        (tree.nodeAt(path)?.children ?? tree.children).isNotEmpty;
+    if (path == null) return false;
+    final moves = tree.nodeAt(path)?.children ?? tree.children;
+    return moves.any((move) => move.san != nullMoveSan);
   }
 
   /// Takes out the reply the round played, unless something was made of it.
@@ -208,13 +232,39 @@ final class GapRound extends ChangeNotifier {
     final reply = path == null ? null : tree.nodeAt(path);
     if (reply == null || reply.children.isNotEmpty) return;
     if (reply.comment != null || reply.nags.isNotEmpty) return;
+    if (_ownLine) {
+      if (_lineOf(stop) case final line?) {
+        deleteLine(_session, line);
+        return;
+      }
+    }
     deleteFrom(_session, path!);
+  }
+
+  /// The line of the chapter that is the moves to [stop] and nothing more:
+  /// without the reply it would be left there as half of another one.
+  int? _lineOf(GapStop stop) {
+    final chapter = _session.chapter!;
+    final at = chapter.lines.lastIndexWhere((line) {
+      var moves = chapter.treeInChapter(line)?.children;
+      for (final san in stop.sans) {
+        if (moves?.singleOrNull case final move?
+            when move.san == san && move.comment == null && move.nags.isEmpty) {
+          moves = move.children;
+        } else {
+          return false;
+        }
+      }
+      return moves?.isEmpty ?? false;
+    });
+    return at < 0 ? null : at;
   }
 
   void _finish() {
     _stops = const [];
     _at = 0;
     _in = null;
+    _side = null;
     _open = null;
     _played = false;
     _answered = false;
@@ -225,7 +275,9 @@ final class GapRound extends ChangeNotifier {
     final stop = this.stop;
     if (stop == null || _opening) return;
     final tree = _session.tree;
-    if (tree == null || _session.source != _in) return _finish();
+    if (tree == null || _session.source != _in || _gaps.side != _side) {
+      return _finish();
+    }
     final answered = _answeredIn(tree, stop);
     if (answered == _answered) return;
     _answered = answered;

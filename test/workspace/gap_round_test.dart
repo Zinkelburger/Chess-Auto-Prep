@@ -2,6 +2,7 @@
 // round that takes the board from one unanswered reply to the next.
 
 import 'package:chess_auto_prep/chess/fen.dart';
+import 'package:chess_auto_prep/chess/pgn/tree_edit.dart' show pathOfSans;
 import 'package:chess_auto_prep/engines/move_policy.dart';
 import 'package:chess_auto_prep/storage/chapter_files.dart';
 import 'package:chess_auto_prep/storage/pgn_document_store.dart';
@@ -13,7 +14,9 @@ import 'package:chess_auto_prep/workspace/book/gap_round.dart';
 import 'package:chess_auto_prep/workspace/book/gap_strip.dart';
 import 'package:chess_auto_prep/workspace/book/repertoire_tree.dart'
     show TreePlace;
+import 'package:chess_auto_prep/workspace/document/chapter_commands.dart';
 import 'package:chess_auto_prep/workspace/document/document_session.dart';
+import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -39,10 +42,12 @@ final class _FourReplies implements MovePolicy {
   Future<ModelAnswer> policy(Fen fen, int elo) async =>
       fen.isAt(_afterE4.position)
       ? const ModelShares({
-          'e7e5': 0.35,
+          'e7e5': 0.346,
           'c7c5': 0.3,
           'e7e6': 0.2,
           'a7a6': 0.15,
+          // Too rare to need an answer unless the setting asks for it.
+          'h7h6': 0.004,
         })
       : const ModelFailed('no opinion');
 }
@@ -174,6 +179,101 @@ void main() {
     expect(round.stop, isNull);
   });
 
+  /// The round over [text] as the open chapter instead of [_open].
+  Future<void> over(String text, {String? readOnly}) async {
+    final ref = chapterRef('KID', 'Another');
+    fixture.store.documents[ref] = Opened(
+      text,
+      scriptedRevision(text),
+      readOnly: readOnly,
+    );
+    await session().open(ref);
+    await pumpEventQueue();
+  }
+
+  test('a reply followed only by a pass is still to be answered', () async {
+    await over(
+      '// Color: White\n\n[Event "A"]\n\n1. e4 c5 (1... e5 2. Nf3) 2. -- *\n',
+    );
+    round.start(open);
+    expect(round.stop!.reply!.san, 'c5');
+    expect(line(), ['e4', 'c5']);
+    expect(round.answered, isFalse);
+    session().playMove('g1f3');
+    expect(round.answered, isTrue);
+  });
+
+  test('at a position two lines come to, the board stays in its own', () async {
+    await over(
+      '// Color: White\n\n[Event "A"]\n\n1. e4 e5 2. Nf3 *\n\n'
+      '[Event "B"]\n\n1. Nf3 Nf6 2. Ng1 Ng8 3. e4 *\n',
+    );
+    final other = pathOfSans(session().tree!, [
+      'Nf3', 'Nf6', 'Ng1', 'Ng8', 'e4', //
+    ]);
+    session().cursor.goTo(other!);
+    round.start(open);
+    expect(line(), ['Nf3', 'Nf6', 'Ng1', 'Ng8', 'e4', 'c5']);
+  });
+
+  test(
+    'skipping everything leaves the lines of the chapter as they were',
+    () async {
+      final before = session().chapter!.lines.length;
+      round.start(open);
+      while (round.stop != null) {
+        round.next();
+        await pumpEventQueue();
+      }
+      expect(session().chapter!.lines, hasLength(before));
+      expect(fixture.onDisk, _open);
+    },
+  );
+
+  test('skipping everything leaves an empty chapter as it was', () async {
+    const text = '// Color: White\n// Root: 1. e4\n\n';
+    await over(text);
+    round.start(open);
+    expect(round.count, 4);
+    while (round.stop != null) {
+      round.next();
+    }
+    await pumpEventQueue();
+    expect(session().tree!.children, isEmpty);
+    expect(session().chapter!.lines, isEmpty);
+  });
+
+  test('ends when the chapter is played from the other side', () {
+    round.start(open);
+    setSide(session(), Side.black);
+    expect(round.stop, isNull);
+  });
+
+  test('the gaps of one side are not offered to the other while its own are '
+      'looked for', () {
+    expect(round.canStart, isTrue);
+    setSide(session(), Side.black);
+    expect(replies.gaps.walking, isTrue);
+    expect(round.canStart, isFalse);
+  });
+
+  test('a reply it could not play costs the next chapter none of its own '
+      'moves', () async {
+    final ref = chapterRef('KID', 'Another/Sicilian');
+    const text = '// Color: White\n\n[Event "A"]\n\n1. e4 c5 *\n';
+    fixture.store.documents[ref] = Opened(text, scriptedRevision(text));
+    files.listing = Repertoires([
+      folder('KID', ['Another', 'Another/Sicilian']),
+    ]);
+    book.shelf.forget();
+    await over(_open, readOnly: 'not ours to write');
+    round.start(open);
+    await pumpEventQueue();
+    expect(session().source, ref);
+    round.end();
+    expect(pathOfSans(session().tree!, ['e4', 'c5']), isNotNull);
+  });
+
   group('the strip', () {
     var made = 0;
 
@@ -234,6 +334,19 @@ void main() {
       await pump(tester, width: 340);
       final words = tester.getBottomLeft(find.byType(LongestFit)).dy;
       expect(tester.getTopLeft(find.text('Fill gaps')).dy, greaterThan(words));
+    });
+
+    testWidgets('a reply hardly ever played is not said to be played never', (
+      tester,
+    ) async {
+      await settings.update(const Settings(coverOnceIn: 1000));
+      await pump(tester);
+      round.start(open);
+      while (!round.last) {
+        round.next();
+      }
+      await tester.pumpAndSettle();
+      expect(find.textContaining('h6, played <1%'), findsOneWidget);
     });
 
     testWidgets('leads through the round', (tester) async {

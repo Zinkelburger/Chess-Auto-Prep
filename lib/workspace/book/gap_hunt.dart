@@ -82,7 +82,7 @@ final class GapHunt extends ChangeNotifier {
 
   /// The last finished walk for the open chapter, or null before the first
   /// one finishes. While [walking] after an edit it is the walk before the
-  /// edit; another chapter never shows this one's.
+  /// edit; another chapter or the other side never shows this one's.
   GapWalk? get walk => _walk;
 
   bool get walking => _walking;
@@ -203,6 +203,8 @@ final class GapHunt extends ChangeNotifier {
         _tour.end();
         _marked = null;
       }
+      // What one side leaves open says nothing of the other's book.
+      if (seen?.side != wanted.side) _walk = null;
       _walkedFor = wanted;
       _rewalk(again: again);
       changed = true;

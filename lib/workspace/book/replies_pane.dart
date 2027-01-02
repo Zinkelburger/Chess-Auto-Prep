@@ -243,7 +243,7 @@ class _Status extends StatelessWidget {
     final covered = walk.coveredAt(here);
     final found = walk.gapsFrom(here).length;
     return [
-      if (covered != null) '${_percent(covered)} covered',
+      if (covered != null) '${percentOf(covered)} covered',
       found == 1 ? '1 gap' : '$found gaps',
     ];
   }
@@ -398,7 +398,7 @@ class _ReplyRow extends StatelessWidget {
                 SizedBox(
                   width: replyShareWidth * textScaleOf(context),
                   child: Text(
-                    _percent(row.share),
+                    percentOf(row.share),
                     textAlign: TextAlign.center,
                     style: monoText.copyWith(color: scheme.onSurfaceVariant),
                   ),
@@ -512,7 +512,7 @@ class _ReplyRow extends StatelessWidget {
           width: replyCoveredWidth * textScaleOf(context),
           child: Text(
             switch (row.covered) {
-              final part? => _percent(part),
+              final part? => percentOf(part),
               null => walking ? '' : '–',
             },
             textAlign: TextAlign.right,
@@ -522,10 +522,4 @@ class _ReplyRow extends StatelessWidget {
       ],
     );
   }
-}
-
-/// `31%`, or `<1%` for a share the chapter plays but the model barely does.
-String _percent(double share) {
-  final percent = (share * 100).round();
-  return percent < 1 && share > 0 ? '<1%' : '$percent%';
 }
