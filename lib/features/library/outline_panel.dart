@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -95,8 +96,55 @@ class _OutlinePanelState extends State<OutlinePanel> {
     _anchor = null;
   }
 
+  /// The chapter a click just opened, and where: its opening moves the rows,
+  /// so the second click of a double one can land on another. That click
+  /// types over the name of the chapter the first was on, and does nothing to
+  /// the row it lands on ([_second]).
+  ChapterRef? _clicked;
+  Offset? _clickedAt;
+  Timer? _clickedFor;
+  Offset? _pointerAt;
+  bool _second = false;
+
+  /// The chapter whose name is typed over because of it.
+  ChapterRef? _naming;
+
+  void _pressed(PointerDownEvent event) {
+    _pointerAt = event.position;
+    _second = false;
+    final chapter = _clicked;
+    final at = _clickedAt;
+    if (chapter == null || at == null) return;
+    _clicked = null;
+    if (event.buttons != kPrimaryButton ||
+        (event.position - at).distance > kTouchSlop) {
+      return;
+    }
+    _second = true;
+    setState(() => _naming = chapter);
+  }
+
+  void _openChapter(ChapterRef chapter) {
+    if (_second) return;
+    if (!widget.fixed && !widget.asking) {
+      _clicked = chapter;
+      _clickedAt = _pointerAt;
+      _clickedFor?.cancel();
+      // As long as a row waits for a second click, from when what the first
+      // did is on screen.
+      WidgetsBinding.instance
+        ..addPostFrameCallback((_) {
+          if (!mounted) return;
+          _clickedFor = Timer(kDoubleTapTimeout, () => _clicked = null);
+        })
+        ..ensureVisualUpdate();
+    }
+    widget.onOpen(chapter);
+  }
+
   @override
   void dispose() {
+    _clickedFor?.cancel();
     _search.dispose();
     _scroll.dispose();
     super.dispose();
@@ -123,7 +171,7 @@ class _OutlinePanelState extends State<OutlinePanel> {
   /// A plain click goes to the line and drops the selection; Ctrl adds or
   /// removes the line; Shift takes every line between the anchor and it.
   void _pick(OutlineLine line) {
-    if (!mounted) return;
+    if (!mounted || _second) return;
     if (widget.fixed) return widget.session.cursor.goTo(line.at);
     final keys = HardwareKeyboard.instance;
     final toggle = keys.isControlPressed || keys.isMetaPressed;
@@ -264,16 +312,26 @@ class _OutlinePanelState extends State<OutlinePanel> {
     }
     // A book-sized chapter has thousands of lines, so each row is built when
     // it scrolls into view rather than all of them up front.
-    final rows = [
+    final places = <Key, int>{};
+    final rows = <WidgetBuilder>[
       if (outline.searching) (_) => const ProgressLine(),
       if (outline.searchProblem case final problem?)
         (_) => ListMessage(problem, inset: Space.m),
-      for (final chapter in chapters) ..._chapterRows(outline, chapter),
     ];
-    return ListView.builder(
-      controller: _scroll.controller,
-      itemCount: rows.length,
-      itemBuilder: (context, index) => rows[index](context),
+    for (final chapter in chapters) {
+      places[ValueKey(chapter.ref)] = rows.length;
+      rows.addAll(_chapterRows(outline, chapter));
+    }
+    return Listener(
+      onPointerDown: _pressed,
+      child: ListView.builder(
+        controller: _scroll.controller,
+        itemCount: rows.length,
+        // A chapter's row goes along when the ones over it come or go, with
+        // the name being typed in it.
+        findChildIndexCallback: (key) => places[key],
+        itemBuilder: (context, index) => rows[index](context),
+      ),
     );
   }
 
@@ -306,6 +364,7 @@ class _OutlinePanelState extends State<OutlinePanel> {
   ) {
     final stays = widget.fixed || widget.asking;
     Widget row(BuildContext _) => OrderedChapter(
+      key: ValueKey(chapter.ref),
       library: widget.library,
       folder: stays ? null : outline.repertoire,
       chapter: chapter.ref,
@@ -318,7 +377,11 @@ class _OutlinePanelState extends State<OutlinePanel> {
           folded: !widget.library.folded(chapter.ref),
         ),
         due: widget.dueIn?.call(chapter.ref) ?? 0,
-        onOpen: widget.onOpen,
+        onOpen: _openChapter,
+        naming: _naming == chapter.ref,
+        onNamed: () {
+          if (mounted) setState(() => _naming = null);
+        },
         onRename: stays || widget.library.busy
             ? null
             : (name) => unawaited(
@@ -353,13 +416,19 @@ class _OutlinePanelState extends State<OutlinePanel> {
           (chapter.holds == 0 ||
               outline.atPosition ||
               outline.query.trim().isNotEmpty))
-        (_) => ListMessage(
-          outline.query.trim().isNotEmpty
-              ? 'Nothing matches "${outline.query}".'
-              : outline.atPosition
-              ? 'No line reaches this position.'
-              : 'No lines yet.',
-          inset: Space.m,
+        (_) => Padding(
+          // As far in as the lines would be.
+          padding: EdgeInsets.only(
+            left: chapter.nested ? _lineIndent(chapter) - Space.m : 0,
+          ),
+          child: ListMessage(
+            outline.query.trim().isNotEmpty
+                ? 'Nothing matches "${outline.query}".'
+                : outline.atPosition
+                ? 'No line reaches this position.'
+                : 'No lines yet.',
+            inset: Space.m,
+          ),
         ),
       for (final line in lines) (_) => _lineRow(line, chapter),
     ];

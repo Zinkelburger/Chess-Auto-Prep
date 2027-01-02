@@ -350,7 +350,11 @@ void main() {
 
     test('a name its folder cannot take leaves both where they were', () async {
       await nested();
-      Directory(at('repertoires/Benoni/Old')).createSync();
+      // A chapter of a folder no chapter has the name of.
+      File(at('repertoires/Benoni/Old/6. e4.pgn'))
+        ..createSync(recursive: true)
+        ..writeAsStringSync('// Color: Black\n');
+      await library.refresh();
       expect(
         await library.renameChapter(chapter('Benoni', 'Modern'), 'Old'),
         isA<LibraryNameTaken>(),
@@ -360,6 +364,7 @@ void main() {
         ('Modern', 0),
         ('7. Nf3', 1),
         ('7... Bg7', 2),
+        ('6. e4', 0),
       ]);
     });
 
@@ -456,6 +461,134 @@ void main() {
         isA<LibraryDone>(),
       );
       expect(treeOf('Course'), [('Spanish', 0), ('Cozio', 1), ('Sicilian', 0)]);
+    });
+
+    test('a place its name is taken in leaves the order as it was', () async {
+      await nested();
+      await library.createChapter(named('Benoni'), '7. Nf3');
+      await library.createChapter(named('Benoni'), 'Czech');
+      final before = treeOf('Benoni');
+      final top = named('Benoni').chapters.firstWhere(
+        (c) => c.path == at('repertoires/Benoni/7. Nf3.pgn'),
+      );
+      expect(
+        await library.placeChapter(
+          named('Benoni'),
+          top,
+          inside: chapter('Benoni', 'Modern'),
+        ),
+        isA<LibraryNameTaken>(),
+      );
+      expect(treeOf('Benoni'), before);
+    });
+
+    test('goes along to the name of one deleted with its own', () async {
+      await nested();
+      trainOn('repertoires/Benoni/Modern/7. Nf3.pgn');
+      await library.createChapter(named('Benoni'), 'Old');
+      await library.createChapter(
+        named('Benoni'),
+        '6. e4',
+        inside: chapter('Benoni', 'Old'),
+      );
+      await library.deleteChapter(chapter('Benoni', 'Old'));
+      await session.open(chapter('Benoni', '7. Nf3'));
+      expect(
+        await library.renameChapter(chapter('Benoni', 'Modern'), 'Old'),
+        isA<LibraryDone>(),
+      );
+      expect(treeOf('Benoni'), [
+        ('Main', 0),
+        ('Old', 0),
+        ('7. Nf3', 1),
+        ('7... Bg7', 2),
+      ]);
+      expect(reviews(), contains(at('repertoires/Benoni/Old/7. Nf3.pgn')));
+      expect(session.source?.path, at('repertoires/Benoni/Old/7. Nf3.pgn'));
+      final gone = (await library.deleted() as DeletedChapters).chapters;
+      expect({for (final each in gone) each.name}, {'Old', '6. e4'});
+    });
+
+    /// A course file with lines of no chapter, which are called after it, and
+    /// the chapters `Ruy`, with `Cozio` in it, and `Alapin`.
+    Future<void> course() async {
+      File(at('repertoires/Course/Course.pgn'))
+        ..createSync(recursive: true)
+        ..writeAsStringSync(
+          '// Color: White\n\n'
+          '[Event "Intro"]\n\n1. d4 *\n\n'
+          '[Event "Ruy"]\n[ChapterName "Ruy"]\n\n1. e4 e5 *\n\n'
+          '[Event "Alapin"]\n[ChapterName "Alapin"]\n\n1. e4 c5 *\n',
+        );
+      await library.refresh();
+      await library.createChapter(
+        named('Course'),
+        'Cozio',
+        inside: chapter('Course', 'Ruy'),
+      );
+    }
+
+    test('of a course file stays when the lines of no chapter go', () async {
+      await course();
+      expect(
+        await library.deleteChapter(chapter('Course', 'Course')),
+        isA<LibraryDone>(),
+      );
+      expect(treeOf('Course'), [('Ruy', 0), ('Cozio', 1), ('Alapin', 0)]);
+    });
+
+    test('a course file renamed keeps its chapters in their order', () async {
+      await course();
+      final now = named('Course');
+      await library.arrangeChapters(now, now.chapters.reversed.toList());
+      expect(treeOf('Course'), [
+        ('Alapin', 0),
+        ('Ruy', 0),
+        ('Cozio', 1),
+        ('Course', 0),
+      ]);
+      expect(
+        await library.renameChapter(chapter('Course', 'Course'), 'Intro'),
+        isA<LibraryDone>(),
+      );
+      expect(treeOf('Course'), [
+        ('Alapin', 0),
+        ('Ruy', 0),
+        ('Cozio', 1),
+        ('Intro', 0),
+      ]);
+    });
+
+    test('of a repertoire stays when a file beside it with its name is '
+        'deleted or moved', () async {
+      await nested();
+      await library.createRepertoire('Sidelines', Side.black);
+      final before = treeOf('Benoni');
+      final file = File(at('repertoires/Benoni.pgn'))
+        ..writeAsStringSync('// Color: Black\n[Event "A"]\n\n1. e4 e5 *\n');
+      ChapterRef single() => library.repertoires
+          .expand((folder) => folder.chapters)
+          .firstWhere((chapter) => chapter.path == file.path);
+      List<(String, int)> folderTree() {
+        final folder = library.repertoires.firstWhere(
+          (folder) => folder.path == at('repertoires/Benoni'),
+        );
+        return [
+          for (final node in ChapterTree.of(folder.path, folder.chapters).all)
+            (node.ref.name, node.depth),
+        ];
+      }
+
+      await library.refresh();
+      expect(
+        await library.moveChapter(single(), named('Sidelines')),
+        isA<LibraryDone>(),
+      );
+      expect(folderTree(), before);
+      file.writeAsStringSync('// Color: Black\n[Event "A"]\n\n1. e4 e5 *\n');
+      await library.refresh();
+      expect(await library.deleteChapter(single()), isA<LibraryDone>());
+      expect(folderTree(), before);
     });
 
     test('of a repertoire that is one file gets a folder', () async {

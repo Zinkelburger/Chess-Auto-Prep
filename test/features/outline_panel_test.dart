@@ -1,3 +1,5 @@
+import 'dart:async';
+
 // The outline column itself: what a user sees in it and what their clicks
 // do. The owners are scripted, so no file is read or written.
 import 'package:chess_auto_prep/chess/pgn/chapter_heading.dart';
@@ -42,7 +44,11 @@ void main() {
   late List<ChapterRef> opened;
   final main = ref('KID', 'Main');
   int? Function(ChapterRef chapter)? due;
-  setUp(() => due = null);
+  ValueChanged<ChapterRef>? host;
+  setUp(() {
+    due = null;
+    host = null;
+  });
 
   Future<void> show(WidgetTester tester, {String text = twoLines}) async {
     fixture = await openLibrary(
@@ -72,7 +78,7 @@ void main() {
               outline: outline,
               library: fixture.library,
               session: fixture.session,
-              onOpen: opened.add,
+              onOpen: host ?? opened.add,
               dueIn: due,
             ),
           ),
@@ -280,6 +286,26 @@ void main() {
     );
   });
 
+  testWidgets('a name no file can have makes no chapter for the line', (
+    tester,
+  ) async {
+    await show(tester);
+    final before = {...fixture.store.documents.keys};
+    await openRowMenu(tester, lineRow());
+    await tester.tap(find.text('Move to chapter'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'Najdorf/Poisoned');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('New chapter “Najdorf/Poisoned”'));
+    await tester.pumpAndSettle();
+    await fixture.saver.flush();
+    expect(fixture.store.documents.keys.toSet(), before);
+    expect(
+      fixture.textAt('/repertoires/KID/Main.pgn'),
+      contains('[Event "Indian"]'),
+    );
+  });
+
   testWidgets('At this position lists only the lines through the board', (
     tester,
   ) async {
@@ -342,6 +368,42 @@ void main() {
       await tester.tap(find.text("Queen's"));
       await tester.pumpAndSettle();
       expect(find.text('Old Indian'), findsOneWidget);
+    });
+
+    testWidgets('a chapter not open is renamed where it was clicked, though '
+        'its opening moves the rows', (tester) async {
+      host = (ref) => unawaited(fixture.session.open(ref));
+      await show(tester);
+      final row = find.widgetWithText(ChapterRow, 'Sidelines');
+      final at = tester.getCenter(row);
+      await tester.tapAt(at);
+      await tester.pump(const Duration(milliseconds: 40));
+      await tester.pump(const Duration(milliseconds: 40));
+      expect(tester.getRect(row).contains(at), isFalse);
+      await tester.tapAt(at);
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(field).controller!.text, 'Sidelines');
+      expect(
+        fixture.session.cursor.currentMove,
+        isNull,
+        reason: 'the line now under the pointer was not clicked',
+      );
+      await tester.enterText(field, 'Classical');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(field, findsNothing);
+      expect(fixture.textAt('/repertoires/KID/Classical.pgn'), isNotNull);
+    });
+
+    testWidgets('a name being typed stays through the rows moving', (
+      tester,
+    ) async {
+      await show(tester);
+      await doubleClick(tester, find.text('Sidelines'));
+      await tester.enterText(field, 'Classical');
+      await fixture.session.open(ref('KID', 'Sidelines'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(field).controller!.text, 'Classical');
     });
 
     testWidgets('two slow clicks only go to the line', (tester) async {
@@ -790,6 +852,18 @@ void main() {
       expect(find.text('4.d4'), findsNothing);
       // A chapter that holds others misses no lines.
       expect(find.text('No lines yet.'), findsNothing);
+    });
+
+    testWidgets('say they have no lines as far in as the lines would be', (
+      tester,
+    ) async {
+      await showNested(tester);
+      await fixture.session.open(d4);
+      await tester.pumpAndSettle();
+      expect(
+        tester.getTopLeft(find.text('No lines yet.')).dx,
+        greaterThan(tester.getTopLeft(find.text('4. d4')).dx),
+      );
     });
 
     testWidgets('fold away, and come back for the one that opens', (

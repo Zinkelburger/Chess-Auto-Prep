@@ -3,6 +3,7 @@ import 'package:path/path.dart' as p;
 import '../../storage/chapter_files.dart';
 import '../../storage/chapter_tree.dart';
 import '../../storage/document_ref.dart';
+import '../../storage/training_records.dart' show RepointResult;
 import 'file_changes.dart';
 import 'library_state.dart';
 
@@ -65,6 +66,9 @@ final class ChapterPlaces {
           ref,
           if (ref == from)
             to
+          // A course file renamed takes all its chapters along.
+          else if (from.section == null && ref.path == from.path)
+            ref.inFile(to.path)
           else if (p.isWithin(chapterFolder(from), ref.path))
             _under(ref, from, to),
         ],
@@ -81,11 +85,25 @@ final class ChapterPlaces {
         ),
       );
 
-  /// The chapters in [ref], at every depth.
-  List<ChapterRef> inside(ChapterRef ref) => [
+  /// The chapters in [ref], at every depth, as the lists show them: what is in
+  /// another chapter of its file, or in a repertoire beside it that has its
+  /// name, is not in it.
+  List<ChapterRef> inside(ChapterRef ref) {
+    for (final folder in _repertoires()) {
+      if (ChapterTree.of(folder.path, folder.chapters)[ref] case final node?) {
+        return [for (final each in node.all.skip(1)) each.ref];
+      }
+    }
+    return const [];
+  }
+
+  /// The chapters of [ref]'s repertoire kept under [chapterFolder]: with a
+  /// course file, those of all its chapters.
+  List<ChapterRef> _keptUnder(ChapterRef ref) => [
     for (final folder in _repertoires())
-      for (final chapter in folder.chapters)
-        if (p.isWithin(chapterFolder(ref), chapter.path)) chapter,
+      if (folder.chapters.contains(ref))
+        for (final chapter in folder.chapters)
+          if (p.isWithin(chapterFolder(ref), chapter.path)) chapter,
   ];
 
   /// [ref] and the chapters in it as they would be called with its file at
@@ -99,10 +117,11 @@ final class ChapterPlaces {
   /// it. A folder that cannot follow puts the file back, so that the two are
   /// never left apart.
   Future<LibraryResult> relocate(ChapterRef ref, DocumentRef to) async {
-    final holds = inside(ref).isNotEmpty;
+    final held = _keptUnder(ref);
     final moved = await _changes.move(ref, to);
-    if (moved is! LibraryDone || !holds) return moved;
-    final followed = await _changes.renameFolder(
+    if (moved is! LibraryDone || held.isEmpty) return moved;
+    final followed = await _follow(
+      held,
       chapterFolder(ref.wholeFile),
       chapterFolder(ChapterRef.at(to.path)),
     );
@@ -121,6 +140,45 @@ final class ChapterPlaces {
     }
   }
 
+  /// The chapters [held] in the folder [from] to the folder [to]: the folder
+  /// whole, or one by one into one that is there with no chapter in it, as the
+  /// recovery copies of deleted chapters leave it. One that cannot go puts the
+  /// others back.
+  Future<LibraryResult> _follow(
+    List<ChapterRef> held,
+    String from,
+    String to,
+  ) async {
+    final whole = await _changes.renameFolder(from, to);
+    if (whole is! LibraryNameTaken ||
+        _repertoires().any(
+          (folder) => folder.chapters.any((ref) => p.isWithin(to, ref.path)),
+        )) {
+      return whole;
+    }
+    final gone = <({String from, String to})>[];
+    final training = <RepointResult>[];
+    for (final path in {for (final ref in held) ref.path}) {
+      final target = p.join(to, p.relative(path, from: from));
+      final moved = await _changes.move(
+        ChapterRef.at(path),
+        DocumentRef(target),
+      );
+      if (moved is LibraryDone) {
+        gone.add((from: path, to: target));
+        training.add(moved.training);
+        continue;
+      }
+      if (moved is LibraryUnfinished) return moved;
+      for (final (:from, :to) in gone.reversed) {
+        final back = await _changes.move(ChapterRef.at(to), DocumentRef(from));
+        if (back is! LibraryDone) reportLibraryResult('put back $from', back);
+      }
+      return moved;
+    }
+    return LibraryDone(training: foldedRepoint(training));
+  }
+
   /// The folder of the chapters in [from], a chapter of a course file, after
   /// it was renamed to [to].
   Future<LibraryResult> followSection(
@@ -128,9 +186,10 @@ final class ChapterPlaces {
     ChapterRef from,
     ChapterRef to,
   ) async {
-    if (renamed is! LibraryDone || inside(from).isEmpty) return renamed;
+    final held = _keptUnder(from);
+    if (renamed is! LibraryDone || held.isEmpty) return renamed;
     final (old, now) = (chapterFolder(from), chapterFolder(to));
-    return old == now ? renamed : await _changes.renameFolder(old, now);
+    return old == now ? renamed : await _follow(held, old, now);
   }
 
   /// Puts [chapter] of [folder] into [inside], or at the top of the
@@ -183,8 +242,12 @@ final class ChapterPlaces {
     if (!await _files.arrange(folder.path, rest)) {
       if (stays) return const LibraryFailure('the order could not be written');
     }
-    return stays
-        ? const LibraryDone()
-        : await relocate(chapter, DocumentRef(to));
+    if (stays) return const LibraryDone();
+    final result = await relocate(chapter, DocumentRef(to));
+    // Refused, it is where it was, and so is its place in the list.
+    if (result is! LibraryDone && result is! LibraryUnfinished) {
+      await _files.arrange(folder.path, folder.chapters);
+    }
+    return result;
   }
 }

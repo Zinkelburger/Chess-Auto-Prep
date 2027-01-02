@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../storage/chapter_files.dart';
 import '../../ui/choice_dialog.dart';
+import '../../ui/file_names.dart';
 import '../../ui/name_dialog.dart';
 import '../../ui/status_bar.dart';
 import '../../workspace/document/chapter_commands.dart';
@@ -139,6 +140,11 @@ final class LineActions {
     RepertoireFolder into, {
     String? named,
   }) async {
+    // The list takes any words; the dialog says itself what is wrong.
+    if (named == null ? null : nameProblem(named) case final problem?) {
+      StatusScope.of(context)(problem);
+      return;
+    }
     final name =
         named ??
         await showNameDialog(

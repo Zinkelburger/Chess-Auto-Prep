@@ -28,6 +28,8 @@ class ChapterRow extends StatelessWidget {
     this.onDrop,
     this.menu,
     this.onRename,
+    this.naming = false,
+    this.onNamed,
     this.asking = false,
     this.due = 0,
     this.folded = false,
@@ -57,6 +59,11 @@ class ChapterRow extends StatelessWidget {
   /// Calls the chapter what was typed over its name; null for nothing.
   final ValueChanged<String>? onRename;
 
+  /// Whether its name is to be typed over now, and what is told when that is
+  /// done: see [NameInPlace.asked].
+  final bool naming;
+  final VoidCallback? onNamed;
+
   @override
   Widget build(BuildContext context) {
     final row = NameInPlace(
@@ -64,11 +71,18 @@ class ChapterRow extends StatelessWidget {
       name: chapter.name,
       problem: chapter.ref.section == null ? nameProblem : chapterNameProblem,
       onRename: onRename,
+      asked: naming,
+      onDone: onNamed,
       row: _row,
     );
     final drop = onDrop;
-    if (drop == null) return row;
-    return LineDropTarget(accepts: (_) => true, onDrop: drop, child: row);
+    // The same around the one that takes none, so that a name being typed
+    // outlives its chapter's opening.
+    return LineDropTarget(
+      accepts: (_) => drop != null,
+      onDrop: (drag) => drop?.call(drag),
+      child: row,
+    );
   }
 
   Widget _row(BuildContext context, {VoidCallback? edit, Widget? field}) {

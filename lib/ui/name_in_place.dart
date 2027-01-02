@@ -17,7 +17,14 @@ class NameInPlace extends StatefulWidget {
     required this.problem,
     required this.onRename,
     required this.row,
+    this.asked = false,
+    this.onDone,
   });
+
+  /// Whether the host asks for the name to be typed over, where it saw the
+  /// double click itself, and what it is told once the field is gone.
+  final bool asked;
+  final VoidCallback? onDone;
 
   final String name;
 
@@ -41,6 +48,18 @@ class NameInPlace extends StatefulWidget {
 class _NameInPlaceState extends State<NameInPlace> {
   bool _editing = false;
 
+  @override
+  void initState() {
+    super.initState();
+    _editing = widget.asked;
+  }
+
+  @override
+  void didUpdateWidget(NameInPlace old) {
+    super.didUpdateWidget(old);
+    if (widget.asked && !old.asked) _editing = true;
+  }
+
   void _edit() {
     if (mounted) setState(() => _editing = true);
   }
@@ -48,6 +67,7 @@ class _NameInPlaceState extends State<NameInPlace> {
   void _done(String? name) {
     if (!mounted || !_editing) return;
     setState(() => _editing = false);
+    widget.onDone?.call();
     if (name != null && name != widget.name) widget.onRename?.call(name);
   }
 
