@@ -683,5 +683,6 @@ final class StudyView extends _ReadingView {
     onOpen: (study, chapter) => unawaited(requests.open(study, game: chapter)),
     onAddToStudy: _addGame,
     onLichessLogin: lichessLogin,
+    openings: workspace.openings,
   );
 }

@@ -369,21 +369,7 @@ final class Studies extends ChangeNotifier {
         'Some games could not be read completely. Import them as a new study to preserve their original text.',
       );
     }
-    return _addChapters(IntoStudy(into), [
-      for (final (index, line) in data.chapter.lines.indexed)
-        ChapterDraft(
-          name: studyChapterName(
-            line,
-            index: index,
-            study: studyNameIn(data.chapter.lines),
-          ),
-          orientation: studyOrientation(line),
-          moves: line.tree!,
-          tags: line.tags,
-          result: line.terminator,
-          keepChapterUrl: true,
-        ),
-    ]);
+    return _addChapters(IntoStudy(into), importedChapters(data));
   });
 
   Future<StudyResult> exportPgn(String name) async {

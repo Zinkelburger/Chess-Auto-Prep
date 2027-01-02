@@ -1,6 +1,9 @@
+import 'package:dartchess/dartchess.dart' show Side;
 import 'package:path/path.dart' as p;
+
 import '../../chess/pgn/chapter.dart';
 import '../../chess/pgn/event_lines.dart';
+import '../../chess/pgn/game_text.dart';
 import '../../chess/pgn/study.dart';
 import '../../net/lichess_studies.dart';
 import '../../storage/pgn_file_import.dart';
@@ -20,6 +23,28 @@ final class StudyImportData extends StudyImportRead {
   final String name, text;
   final Chapter chapter;
   bool get complete => chapter.lines.every((line) => line.isWhole);
+}
+
+/// The games of [data] as chapters to add to a study, each called as it is in
+/// its own file. One that says no orientation faces the side [sideOf] gives.
+List<ChapterDraft> importedChapters(
+  StudyImportData data, {
+  Side? Function(List<PgnHeader> tags)? sideOf,
+}) {
+  final study = studyNameIn(data.chapter.lines);
+  return [
+    for (final (index, line) in data.chapter.lines.indexed)
+      ChapterDraft(
+        name: studyChapterName(line, index: index, study: study),
+        orientation: tagValue(line.tags, 'Orientation') == null
+            ? sideOf?.call(line.tags) ?? studyOrientation(line)
+            : studyOrientation(line),
+        moves: line.tree!,
+        tags: line.tags,
+        result: line.terminator,
+        keepChapterUrl: true,
+      ),
+  ];
 }
 
 /// Reading and validation precede the user's destination choice and any writes.

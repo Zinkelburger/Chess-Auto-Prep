@@ -279,13 +279,20 @@ _Words _words(
       summarizeGame(line, index: index, titled: !isFinishedResult(line.result));
   final result = answerHidden ? '' : game.result;
   final study = byChapter
-      ? studyChapterName(line, index: index, study: studyNameIn(chapter.lines))
+      ? shownChapterName(
+          studyChapterName(
+            line,
+            index: index,
+            study: studyNameIn(chapter.lines),
+          ),
+          game,
+        )
       : null;
   // Empty parts are left out rather than written as `?`.
   String joined(List<String> parts) =>
       parts.where((part) => part.isNotEmpty).join(' · ');
   if (study != null) {
-    final players = game.players == study ? '' : game.fullTitle;
+    final players = game.fullTitle == study ? '' : game.fullTitle;
     return (
       title: study,
       short: study,

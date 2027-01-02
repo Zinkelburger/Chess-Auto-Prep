@@ -21,6 +21,7 @@ import '../../ui/list_row.dart';
 import '../../ui/list_sizes.dart';
 import '../../ui/listening_state.dart';
 import '../../ui/pane_header.dart';
+import '../../ui/side_mark.dart';
 import '../../ui/theme.dart';
 import '../../ui/tool_button.dart';
 import '../../workspace/explorer/file_filter.dart';
@@ -609,7 +610,7 @@ class _GameRow extends StatelessWidget {
       child: Row(
         children: [
           if (followed case (:final side, opponent: _)) ...[
-            _SideMark(side),
+            SideMark(side),
             const SizedBox(width: Space.s),
           ],
           Expanded(
@@ -675,31 +676,6 @@ class _Detail extends StatelessWidget {
         Flexible(child: line(place)),
         line(' ($round)'),
       ],
-    );
-  }
-}
-
-/// The colour the followed player had: a light disc for White, a dark one
-/// ringed so it shows on the dark list for Black.
-class _SideMark extends StatelessWidget {
-  const _SideMark(this.side);
-
-  final Side side;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Tooltip(
-      message: side == Side.white ? 'Had White' : 'Had Black',
-      child: Container(
-        width: sideMarkSize,
-        height: sideMarkSize,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: side == Side.white ? scheme.onSurface : scheme.surface,
-          border: Border.all(color: scheme.onSurfaceVariant),
-        ),
-      ),
     );
   }
 }

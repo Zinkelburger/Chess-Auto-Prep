@@ -4,11 +4,14 @@ import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../chess/pgn/chapter_line.dart';
+import '../../chess/pgn/collection_player.dart';
 import '../../storage/chapter_files.dart';
 import '../../ui/confirm_dialog.dart';
 import '../../ui/name_dialog.dart';
 import '../../ui/status_bar.dart';
 import '../../workspace/document/document_session.dart';
+import '../../workspace/document/study_choice.dart';
 import 'new_chapter_dialog.dart';
 import 'studies.dart';
 import 'studies_state.dart';
@@ -114,10 +117,37 @@ final class StudyCommands {
   Future<void> send(BuildContext context) =>
       sendStudyToLichess(context, studies, session, onLogIn: onLichessLogin);
 
+  /// What the open study says about its games, for the next one.
+  GamesInStudy get _games {
+    final chapters = studies.chapters;
+    final games = [for (final chapter in chapters) ?chapter.game];
+    final tags = [
+      for (final line in session.chapter?.lines ?? const <ChapterLine>[])
+        line.tags,
+    ];
+    final player = collectionPlayer(tags);
+    return GamesInStudy(
+      mostly: games.length * 2 > chapters.length,
+      event: games.lastOrNull?.event ?? '',
+      player: player,
+      sideOf: player == null ? null : PlayerSides(player, tags).of,
+    );
+  }
+
   /// A chapter at the end of the open study.
   Future<void> addChapter(BuildContext context) async {
-    final wanted = await showNewChapterDialog(context);
+    final into = studies.open;
+    final wanted = await showNewChapterDialog(
+      context,
+      games: _games,
+      readPgn: studies.imports.pgn,
+    );
     if (wanted == null || !context.mounted) return;
+    if (wanted.games.isNotEmpty) {
+      if (into == null) return;
+      became(await studies.addChapters(IntoStudy(into), wanted.games));
+      return;
+    }
     final refusal = addStudyChapter(
       session,
       name: wanted.name,

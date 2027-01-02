@@ -162,7 +162,8 @@ void main() {
       reason: 'empty: left out',
     );
     expect(study.onDisk, contains('[ChapterName "Me - Club rival"]'));
-    expect(find.text('Me - Club rival'), findsOneWidget);
+    // The row has the surnames, as every list of games.
+    expect(find.textContaining('Me – '), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

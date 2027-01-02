@@ -21,7 +21,13 @@ The sidebar has two views. **Your studies**: `Search studies` and a `+` (**New
 study**), then the studies; with none yet, `No studies yet.` and the filled
 **New study**. A study: the back arrow (**Back to studies**), its name and, at
 the end of the line, **Train** (every chapter), `Search chapters` and a `+`
-(**New chapter**), then the chapters by ordinal. A right click on a study or a
+(**New chapter**), then the chapters by ordinal. A chapter that is a
+game has two lines: both players and the result, over the event with its round
+and the day. In a study of one player's games (four in five are theirs) the row
+has their colour as a dot and the opponent, and a game outside the year most
+are of says its year. The search takes words in any order and looks through the
+chapter's name, the players, event, round, day (`jul 4`, `2026.07`), result and
+opening (`carter najdorf`). A right click on a study or a
 chapter has what is done to that one, and the File and Study menus have it for
 the open study and the chapter on the board. Chapter names have full-name
 tooltips, the active chapter is highlighted and revealed on selection, and
@@ -30,13 +36,20 @@ when the search is empty; **Move to position** in the chapter's menu and Study
 ▸ **Move chapter** move one a long way without dragging. Reordering keeps the
 current chapter selected and is undoable.
 
-**New study** creates a file with one chapter. **New chapter** supports the
-initial position or the shared position editor. **PGN tags…** lists the game's
+**New study** creates a file with one chapter. **New chapter** starts from
+`Initial`, `Position` (the shared position editor), `Game` or `PGN`, and opens on
+`Game` in a study that is mostly games. `Game` asks for the players, event (the
+last game's, ready), date (today), round and result, and its moves are then
+entered on the board. `PGN` takes one or more pasted games, each a chapter; what
+cannot be read says so and stays typed. Both are named by their players and face
+the study's own player, where it is one player's games. **PGN tags…** lists the game's
 own tags first, `White`, `Black`, `Result`, `Date`, `Event`, `Round`, ready to
 fill in from a scoresheet, then any others; a tag left empty is not written,
 and the study's own tags and the training `LineID` are not shown. A chapter
 still called `Chapter N` takes its players' names (`White - Black`) once both
-are entered, as Lichess names an imported game. A chapter name is any one
+are entered, as Lichess names an imported game. A game
+without a chapter name is called by its players before its event, which every
+round of a tournament has alike. A chapter name is any one
 line of text: unlike a study's file name it may hold `:`, `?` or a final dot,
 as in `Sicilian Defense: Najdorf Variation`. 
 A chapter's menu (right click) has **Rename**, **PGN tags**, **Set starting

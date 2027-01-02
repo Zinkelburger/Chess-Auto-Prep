@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../chess/openings.dart';
+import '../../chess/pgn/study.dart';
 import '../../storage/chapter_files.dart';
 import '../../ui/app_icons.dart';
 import '../../ui/column_top.dart';
@@ -14,6 +16,7 @@ import '../../ui/status_bar.dart';
 import '../../ui/theme.dart';
 import '../../ui/tool_button.dart';
 import '../../workspace/document/document_session.dart';
+import '../../workspace/explorer/opening_names.dart';
 import 'studies.dart';
 import 'studies_state.dart';
 import 'study_actions.dart';
@@ -40,6 +43,7 @@ class StudyPanel extends StatefulWidget {
     this.onTrain,
     this.onAddToStudy,
     this.onLichessLogin,
+    this.openings,
   });
 
   final Studies studies;
@@ -52,6 +56,9 @@ class StudyPanel extends StatefulWidget {
 
   /// The Lichess login, for a send that needs one; true once logged in.
   final Future<bool> Function(BuildContext)? onLichessLogin;
+
+  /// The names of the openings, which the search over the chapters knows.
+  final OpeningNames? openings;
 
   @override
   State<StudyPanel> createState() => _StudyPanelState();
@@ -107,6 +114,22 @@ class _StudyPanelState extends State<StudyPanel> {
   }
 
   Studies get _studies => widget.studies;
+
+  /// The opening of each game searched so far, kept with the game: a search
+  /// asks for all of them at every letter.
+  static final _openings = Expando<String>('chapter opening');
+
+  String _openingOf(StudyChapter chapter) {
+    final line = widget.session.chapter?.lines.elementAtOrNull(chapter.index);
+    final book = widget.openings?.book;
+    if (line == null || book == null || identical(book, Openings.none)) {
+      return '';
+    }
+    return _openings[line] ??= switch (line.tree) {
+      final tree? => book.ofMainLine(tree)?.label ?? '',
+      null => '',
+    };
+  }
 
   StudyCommands get _commands => StudyCommands(
     studies: _studies,
@@ -226,6 +249,7 @@ class _StudyPanelState extends State<StudyPanel> {
           if (refused != null) _say(refused);
         },
         onNew: () => unawaited(commands.addChapter(context)),
+        openingOf: _openingOf,
       );
     }
     if (_studies.studies.isEmpty) {

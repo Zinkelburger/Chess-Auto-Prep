@@ -2,9 +2,12 @@ import 'package:dartchess/dartchess.dart' show Side;
 
 import '../fen.dart';
 import 'chapter_line.dart';
+import 'collection_player.dart';
+import 'game_summary.dart';
 import 'game_text.dart';
 import 'game_tree.dart';
 import 'move_text.dart';
+import 'shown_names.dart';
 
 /// The Lichess study export format, which is what a study file in
 /// `Documents/studies/` is: one `.pgn` holding one game per chapter.
@@ -43,6 +46,9 @@ final class StudyChapter {
     required this.index,
     required this.name,
     required this.orientation,
+    this.game,
+    this.date = '',
+    this.followed,
   });
 
   /// The game's place in the file, counting from zero.
@@ -53,8 +59,53 @@ final class StudyChapter {
   /// The side the board faces when this chapter is open.
   final Side orientation;
 
+  /// The game it holds, when its tags name both players; null for a chapter
+  /// of lines or positions.
+  final GameSummary? game;
+
+  /// The day the game was played as the file has it, `2026.07.03`, with `??`
+  /// for what is not known; empty when nothing is.
+  final String date;
+
+  /// In a study of one player's games, the side they had and whom they
+  /// played; null elsewhere and for a chapter with a name of its own.
+  final ({Side side, String opponent})? followed;
+
   /// What the list shows before the name.
   int get ordinal => index + 1;
+
+  /// What the list calls it: the players' names as they are spoken where the
+  /// chapter is called by them, however the file writes them.
+  String get shownName => shownChapterName(name, game);
+
+  /// What a search looks through, lowercased.
+  String get searchText =>
+      [name, shownName, ?game?.searchText, date].join(' ').toLowerCase();
+}
+
+/// [name], or the players as they are spoken where a chapter with [game] is
+/// called by them, however the file writes them.
+String shownChapterName(String name, GameSummary? game) =>
+    game != null && _byPlayers(name, game) ? game.fullTitle : name;
+
+bool _byPlayers(String name, GameSummary game) =>
+    name == game.title || name == _hyphened(game.title);
+
+/// `White - Black`, as Lichess names a game, for this app's `White – Black`.
+String _hyphened(String title) => title.replaceFirst(' – ', ' - ');
+
+/// Both players of the game with these [tags], or null.
+GameSummary? _gameIn(ChapterLine line, int index) {
+  bool named(String key) =>
+      (tagValue(line.tags, key) ?? '').replaceAll('?', '').trim().isNotEmpty;
+  if (!named('White') || !named('Black')) return null;
+  return summarizeGame(
+    line,
+    index: index,
+    // A course's line has its chapter and title where a game has players.
+    titled:
+        !isFinishedResult(line.result) && tagValue(line.tags, 'Date') == null,
+  );
 }
 
 /// The name of the study itself: the `StudyName` tag of the first game that
@@ -96,19 +147,22 @@ Side? studyTrainingSide(ChapterLine line) =>
       _ => null,
     };
 
-/// What the chapter at [index] is called: `ChapterName`, else `Event` with
-/// the study's own name peeled off the front, else the players, else
-/// `Chapter N`, the order Lichess reads it in.
+/// What the chapter at [index] is called: `ChapterName`, else the name after
+/// the study's own in `Event`, else the players, else the `Event`, else
+/// `Chapter N`. The players come before an event of the game's own, which
+/// every round of a tournament has alike.
 String studyChapterName(ChapterLine line, {required int index, String? study}) {
   final named = tagValue(line.tags, 'ChapterName')?.trim();
   if (named != null && named.isNotEmpty) return named;
   final event = tagValue(line.tags, 'Event')?.trim() ?? '';
   final peeled = _withoutStudyPrefix(event, study);
-  // `?` is what a PGN writes where it knows no name; it is not one.
-  if (peeled.isNotEmpty && peeled != '?') return peeled;
+  if (peeled != event) return peeled;
   final white = tagValue(line.tags, 'White')?.trim() ?? '';
   final black = tagValue(line.tags, 'Black')?.trim() ?? '';
-  if (white.isNotEmpty && black.isNotEmpty) return '$white - $black';
+  // `?` is what a PGN writes where it knows no name; it is not one.
+  bool known(String name) => name.replaceAll('?', '').isNotEmpty;
+  if (known(white) && known(black)) return '$white - $black';
+  if (known(event)) return event;
   return 'Chapter ${index + 1}';
 }
 
@@ -134,17 +188,42 @@ Side studyOrientation(ChapterLine line) {
 }
 
 /// Every chapter of [lines], in file order.
-List<StudyChapter> studyChapters(List<ChapterLine> lines) {
+///
+/// Kept with [lines]: the list of an open study is asked for at every letter
+/// of a search.
+List<StudyChapter> studyChapters(List<ChapterLine> lines) =>
+    _chapters[lines] ??= List.unmodifiable(_read(lines));
+
+final _chapters = Expando<List<StudyChapter>>('study chapters');
+
+Iterable<StudyChapter> _read(List<ChapterLine> lines) sync* {
   final study = studyNameIn(lines);
-  return [
-    for (final (index, line) in lines.indexed)
-      StudyChapter(
-        index: index,
-        name: studyChapterName(line, index: index, study: study),
-        orientation: studyOrientation(line),
-      ),
-  ];
+  final tags = [for (final line in lines) line.tags];
+  final player = collectionPlayer(tags);
+  final sides = player == null ? null : PlayerSides(player, tags);
+  for (final (index, line) in lines.indexed) {
+    final name = studyChapterName(line, index: index, study: study);
+    final game = _gameIn(line, index);
+    final side = game != null && _byPlayers(name, game)
+        ? sides?.of(line.tags)
+        : null;
+    yield StudyChapter(
+      index: index,
+      name: name,
+      orientation: studyOrientation(line),
+      game: game,
+      date: (tagValue(line.tags, 'Date') ?? '').trim(),
+      followed: side == null
+          ? null
+          : (side: side, opponent: _spoken(line, side.opposite)),
+    );
+  }
 }
+
+/// The name of the player of [side] in [line]'s game, as it is spoken.
+String _spoken(ChapterLine line, Side side) => spokenName(
+  (tagValue(line.tags, side == Side.white ? 'White' : 'Black') ?? '').trim(),
+);
 
 /// [tags] with the study's own six replaced by what this study says now, and
 /// every other tag of the file kept where it was.
