@@ -83,12 +83,14 @@ final class PlayerAnalysis extends ChangeNotifier {
 
   /// The directory has [next] for the person open. Where that changes which
   /// games are read or whose they are — an account, a linked file, a name, a
-  /// FIDE ID — they are read again now if [shown], a download with the new
-  /// accounts; anything else is only kept for the next reload.
+  /// FIDE ID — they are read again now, a download with the new accounts.
+  /// Not [shown], they are too, for when Back or a tab opens them again, but
+  /// what is under way then goes on. Anything else is only kept for the next
+  /// reload.
   void follow(Player next, {required bool shown}) {
     final before = player;
     player = next;
-    if (!shown ||
+    if (!shown && busy ||
         before == null ||
         PlayerReads.readBy(before) == PlayerReads.readBy(next)) {
       return changed();
@@ -303,6 +305,7 @@ final class PlayerAnalysis extends ChangeNotifier {
       if (ticket.overtaken) return;
       fetched = stalest;
       final result = read.corpus;
+      final first = corpus?.games.isEmpty ?? true;
       corpus = result;
       _corpusPlayer = next;
       evals.clear();
@@ -310,7 +313,7 @@ final class PlayerAnalysis extends ChangeNotifier {
         ..clear()
         ..addAll(read.revisions);
       warnings = [...notes, ...read.notes];
-      if (!same && result.games.isNotEmpty) {
+      if (first && result.games.isNotEmpty) {
         side = result.games.any((g) => g.side == _wanted)
             ? _wanted
             : _wanted.opposite;

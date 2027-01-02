@@ -67,11 +67,21 @@ class _NameBoxState extends State<NameBox> with ListeningState<NameBox> {
         _focus.hasFocus &&
         !_away &&
         (_found.isNotEmpty || widget.search.message != null);
+    final at = _at;
     setState(() {
-      if (!shows || !_found.contains(_at)) _at = null;
+      // The later answer may have the same person in another row, with more
+      // known of them.
+      _at = shows && at != null
+          ? _found.where((player) => _same(player, at)).firstOrNull
+          : null;
     });
     shows ? _list.show() : _list.hide();
   }
+
+  /// Whether [a] and [b] go by one number in either register.
+  static bool _same(FoundPlayer a, FoundPlayer b) =>
+      a.usChessId != null && a.usChessId == b.usChessId ||
+      a.fideId != null && a.fideId == b.fideId;
 
   void _typed(String text) {
     _away = false;

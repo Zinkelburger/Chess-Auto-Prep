@@ -1,6 +1,8 @@
 // Adding and editing a player: found by name at US Chess and FIDE and
 // filled in with one pick, by the mouse or the keys; typed by hand all the
 // same; usernames that become chips; and what an edit leaves as it was.
+import 'dart:async';
+
 import 'package:chess_auto_prep/chess/players/found_player.dart';
 import 'package:chess_auto_prep/chess/players/player.dart';
 import 'package:chess_auto_prep/features/players/edit_player.dart';
@@ -53,10 +55,14 @@ void main() {
   late _Store store;
   late Players owner;
   late PlayersFound found;
+
+  /// Answers that come one after the other, in place of [found].
+  Stream<PlayersFound>? answers;
   final asked = <String>[];
 
   setUp(() {
     asked.clear();
+    answers = null;
     found = (players: const [_hikaru, _asuka], unreached: const []);
     store = _Store();
     owner = Players(
@@ -64,7 +70,7 @@ void main() {
       PendingWrites(),
       findPlayers: (typed) {
         asked.add(typed);
-        return Stream.value(found);
+        return answers ?? Stream.value(found);
       },
     );
   });
@@ -191,6 +197,32 @@ void main() {
     expect(text(tester, 'US Chess ID'), '');
     expect(text(tester, 'FIDE ID'), '2012774');
     expect(text(tester, 'Rating'), '2155');
+  });
+
+  testWidgets('whoever is walked to stays so when FIDE answers after US '
+      'Chess', (tester) async {
+    final answering = StreamController<PlayersFound>();
+    addTearDown(answering.close);
+    answers = answering.stream;
+    await show(tester);
+    await type(tester, 'nakamura');
+    const member = FoundPlayer(
+      name: 'Christopher Hikaru Nakamura',
+      usChessRating: 2846,
+      usChessId: '12641216',
+      fideId: 2016192,
+      place: 'NY',
+    );
+    answering.add((players: const [member], unreached: const []));
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    answering.add((players: const [_asuka, _hikaru], unreached: const []));
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(answered, isFalse);
+    expect(text(tester, 'Name'), 'Hikaru Nakamura');
+    expect(text(tester, 'US Chess ID'), '12641216');
   });
 
   testWidgets('Enter with nobody walked to adds the name as it was typed', (

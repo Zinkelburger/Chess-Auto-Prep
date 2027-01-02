@@ -535,6 +535,30 @@ void main() {
       expect(await owner.currentSources(), false);
     },
   );
+  test('a person whose first games are added while they are open is shown '
+      'with the colour those are of', () async {
+    final store = ScriptedDocumentStore();
+    const ref = DocumentRef('/black.pgn');
+    store.documents[ref] = Opened(blackGame, scriptedRevision(blackGame));
+    final owner = PlayerAnalysis(
+      documents: store,
+      cache: GamesCache(store, folder: '/games'),
+      sites: const [],
+      pending: PendingWrites(),
+    );
+    addTearDown(owner.dispose);
+    final alex = Player.create('Alex');
+    await owner.select(alex);
+    expect(owner.corpus!.games, isEmpty);
+    final linked = alex.withStrings('pgn_files', [ref.path]);
+    await owner.select(linked);
+    expect(owner.side, Side.black);
+    expect(owner.gameIndexes, [0]);
+    // A colour the user then picks stays when the games are read again.
+    owner.setSide(Side.white);
+    await owner.select(linked);
+    expect(owner.side, Side.white);
+  });
   test('Players tells correspondence from Other and classes a '
       'Lichess game by Lichess\'s limits', () async {
     final store = ScriptedDocumentStore();

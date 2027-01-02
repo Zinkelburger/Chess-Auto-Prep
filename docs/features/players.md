@@ -396,7 +396,9 @@ instead. When the book has only model games or paused lines there, it says so.
   `entries` (`person`, `prepared`). Unknown fields — e.g. MCP pairing data —
   survive every edit. Writes go through `PendingWrites` under a folder lock,
   re-reading first; a row changed elsewhere is refused
-  (`This player changed in another window. Reload before editing.`). A row
+  (`This player changed in another window. Reload before editing.`), while an
+  edit begun before this app saved a looked-up rating or typed notes on the row
+  is kept beside them. A row
   that cannot be read (no ID, a second row of one ID, a name that is not text)
   is skipped with one warning (`1 player in people.json could not be read. It
   is kept in the file as it is.`) and a log line, and every save writes it back

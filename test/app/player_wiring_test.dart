@@ -87,6 +87,28 @@ void main() {
     expect(players.analysis.player?.name, 'Alex');
   });
 
+  test('somebody given another file from the list has its games when Back '
+      'opens them again', () async {
+    final players = w.parts.players;
+    const more = DocumentRef('/collections/more.pgn');
+    final games = _games.replaceFirst('1. e4 e5', '1. d4 d5');
+    w.store.documents[more] = Opened(games, scriptedRevision(games));
+    w.requests.switchTo(Mode.players);
+    players.choose(stored());
+    await pumpEventQueue();
+    expect(players.analysis.corpus!.games, hasLength(1));
+    players.showDirectory();
+    await players.directory.save(
+      stored().withStrings('pgn_files', [more.path]),
+      expected: stored(),
+    );
+    await pumpEventQueue();
+    await w.requests.back();
+    await pumpEventQueue();
+    expect(w.requests.opened(Mode.players), player.id);
+    expect(players.analysis.corpus!.games, hasLength(2));
+  });
+
   group('a download', () {
     /// Every status the analysis shows from now on.
     List<String?> statuses() {

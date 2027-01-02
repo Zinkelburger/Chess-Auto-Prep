@@ -34,6 +34,7 @@ final class Players extends ChangeNotifier {
   String? error;
   List<String> warnings = const [];
   bool _disposed = false;
+  static const _equal = DeepCollectionEquality();
 
   /// What is typed about people, saved by itself.
   late final notes = PersonNotes(this);
@@ -244,27 +245,45 @@ final class Players extends ChangeNotifier {
 
   Future<bool> save(Player player, {Player? expected}) =>
       _write('Save ${player.name}', () {
-        final (next, from) = _withNotes(player, expected);
+        final (next, from) = _overSaved(player, expected);
         return store.savePlayer(next, expected: from);
       });
 
-  /// [player] edited from [expected], over the notes that saved themselves
-  /// since; an edit of the notes stands as it is.
-  (Player, Player?) _withNotes(Player player, Player? expected) {
+  /// [player] edited from [expected], over what this app has saved on their
+  /// row since: notes typed, a rating looked up. Where that and the edit both
+  /// changed a field the edit is left to be refused; its notes stand. A rating
+  /// looked up for a US Chess ID the edit replaces is somebody else's.
+  (Player, Player?) _overSaved(Player player, Player? expected) {
     final now = withId(player.id);
     if (expected == null || now == null || identical(now, expected)) {
       return (player, expected);
     }
-    Map<String, Object?> rest(Player of) => {...of.fields}
-      ..remove('notes')
-      ..remove('updated_at');
-    if (now.text('notes') == expected.text('notes') ||
-        !const DeepCollectionEquality().equals(rest(now), rest(expected))) {
+    bool differ(Player a, Player b, String key) =>
+        !_equal.equals(a.fields[key], b.fields[key]);
+    final since = {
+      for (final key in {...now.fields.keys, ...expected.fields.keys})
+        if (key != 'updated_at' && differ(now, expected, key)) key,
+    };
+    final mine = {
+      for (final key in since)
+        if (differ(player, expected, key) ||
+            key == 'rating' && differ(player, expected, 'uscf_id'))
+          key,
+    };
+    if (mine.any(
+      (key) =>
+          key != 'notes' &&
+          differ(player, expected, key) &&
+          differ(player, now, key),
+    )) {
       return (player, expected);
     }
-    return player.text('notes') == expected.text('notes')
-        ? (player.edited({'notes': now.text('notes')}), now)
-        : (player, now);
+    return (
+      player.edited({
+        for (final key in since.difference(mine)) key: now.fields[key],
+      }),
+      now,
+    );
   }
 
   Future<bool> saveGroup(PlayerGroup next, {PlayerGroup? expected}) => _write(
@@ -286,17 +305,27 @@ final class Players extends ChangeNotifier {
     return saveGroup(current.edited({'study': null}), expected: current);
   }
 
+  /// Takes [player] out of the directory and their groups, as they are here
+  /// by now: a rating may have been looked up since the user was asked.
   Future<bool> remove(Player player) => _write(
     'Remove ${player.name}',
     () async {
+      final now = withId(player.id) ?? player;
       final current = await store.read();
+      final row = current.players.where((p) => p.id == now.id).firstOrNull;
+      // Before any group lets go of somebody who then stays.
+      if (row != null && !_equal.equals(row.fields, now.fields)) {
+        throw const PlayerConflict(
+          'This player changed in another window. Reload before removing them.',
+        );
+      }
       for (final group in current.groups.where((g) => g.contains(player.id))) {
         await store.saveGroup(
           group.member(player.id, remove: true),
           expected: group,
         );
       }
-      await store.removePlayer(player);
+      await store.removePlayer(now);
     },
   );
 

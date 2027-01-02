@@ -141,6 +141,67 @@ void main() {
     expect(owner.visible.map((p) => p.name), ['Dana']);
   });
 
+  test(
+    'an edit begun before a rating was looked up is saved beside it',
+    () async {
+      final ratings = owner.updateRatings();
+      final before = named('A');
+      lookups['11111111']!.complete((name: 'A', rating: 1950));
+      await until(() => named('A').text('rating') == '1950');
+      await until(() => !owner.busy);
+      expect(
+        await owner.save(before.edited({'lichess': 'alexk'}), expected: before),
+        isTrue,
+      );
+      expect(named('A').text('lichess'), 'alexk');
+      expect(named('A').text('rating'), '1950');
+      lookups['22222222']!.complete((name: 'B', rating: null));
+      await ratings;
+    },
+  );
+
+  test('an edit that gives another US Chess ID does not take the rating '
+      'looked up for the one before', () async {
+    final ratings = owner.updateRatings();
+    final before = named('A');
+    lookups['11111111']!.complete((name: 'A', rating: 1950));
+    await until(() => named('A').text('rating') == '1950');
+    await until(() => !owner.busy);
+    await owner.save(before.edited({'uscf_id': '33333333'}), expected: before);
+    expect(named('A').text('uscf_id'), '33333333');
+    expect(named('A').text('rating'), isEmpty);
+    lookups['22222222']!.complete((name: 'B', rating: null));
+    await ratings;
+  });
+
+  test('somebody whose rating was looked up while the user was asked about '
+      'removing them is removed', () async {
+    final ratings = owner.updateRatings();
+    final asked = named('A');
+    lookups['11111111']!.complete((name: 'A', rating: 1950));
+    await until(() => named('A').text('rating') == '1950');
+    await until(() => !owner.busy);
+    expect(await owner.remove(asked), isTrue);
+    expect(owner.players.map((p) => p.name), ['B']);
+    lookups['22222222']!.complete((name: 'B', rating: null));
+    await ratings;
+  });
+
+  test('a removal refused because another window changed the person leaves '
+      'them in their groups', () async {
+    final a = named('A');
+    await owner.saveGroup(
+      PlayerGroup.create('Club').member(a.id, prepared: true),
+    );
+    await PlayerFiles(
+      dir,
+    ).savePlayer(a.edited({'notes': 'other window'}), expected: a);
+    expect(await owner.remove(a), isFalse);
+    expect(owner.error, contains('another window'));
+    expect(named('A').text('notes'), 'other window');
+    expect(owner.groups.single.prepared(a.id), isTrue);
+  });
+
   test('a save over a row another window changed is refused, reloads the '
       'rows and leaves later saves free', () async {
     final a = named('A');
