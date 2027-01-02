@@ -138,8 +138,9 @@ final class SourceGames extends ChangeNotifier {
     );
   }
 
-  /// The saved game [gameId] names, from the account of its site; null when
-  /// it has no id, its site has no account or the cache does not hold it.
+  /// The saved game [gameId] names, from the account of its site or else
+  /// from the user's PGN files, which a site's games can come in too; null
+  /// when it has no id or neither holds it.
   /// The cache only adds to what the puzzle knows, so a read that fails is
   /// logged and answered with nothing.
   Future<({DocumentRef file, SavedGameFound found})?> _lookUp(
@@ -151,24 +152,36 @@ final class SourceGames extends ChangeNotifier {
     try {
       final accounts = await _accounts.snapshot();
       if (accounts is! AccountsSnapshot) return null;
-      final username = accounts.accounts[site]?.username;
-      if (username == null) return null;
-      final ref = _cache.refFor(site, username);
-      final file = ref.path;
-      switch (await _cache.lookUp(site, username, gameId, known: _ids[file])) {
-        case final SavedGameFound found:
-          _ids[file] = found.ids;
-          _found[gameId] = found.text;
-          return (file: ref, found: found);
-        case SavedGameMissing(:final ids?):
-          _ids[file] = ids;
-        case SavedGameMissing():
-          _ids.remove(file);
-        case SavedGameUnreadable(:final detail):
-          log.w('read the saved game $gameId', detail);
+      for (final from in {site, GameSite.pgn}) {
+        final username = accounts.accounts[from]?.username;
+        if (username == null) continue;
+        final found = await _lookIn(from, username, gameId);
+        if (found != null) return found;
       }
     } on Object catch (error) {
       log.w('read the saved game $gameId', error);
+    }
+    return null;
+  }
+
+  Future<({DocumentRef file, SavedGameFound found})?> _lookIn(
+    GameSite site,
+    String username,
+    String gameId,
+  ) async {
+    final ref = _cache.refFor(site, username);
+    final file = ref.path;
+    switch (await _cache.lookUp(site, username, gameId, known: _ids[file])) {
+      case final SavedGameFound found:
+        _ids[file] = found.ids;
+        _found[gameId] = found.text;
+        return (file: ref, found: found);
+      case SavedGameMissing(:final ids?):
+        _ids[file] = ids;
+      case SavedGameMissing():
+        _ids.remove(file);
+      case SavedGameUnreadable(:final detail):
+        log.w('read the saved game $gameId', detail);
     }
     return null;
   }

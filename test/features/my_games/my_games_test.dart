@@ -551,7 +551,7 @@ void main() {
         hasLength(searches),
         reason: 'retry performs no mining',
       );
-      expect((r.games.status as MyGamesDone).added, 1);
+      expect(myGamesLine(r.games.status), '1 game reviewed · 1 new puzzle');
       expect(r.puzzlesOnDisk, hasLength(6));
       expect(await r.games.pendingWrites.settle(), isNull);
     },
@@ -782,6 +782,7 @@ void main() {
     final done = r.games.status as MyGamesDone;
     expect(done.added, 1);
     expect(analyzedIn(r.setText), contains('chesscom_111'));
+    expect(myGamesLine(done), '2 games reviewed · 1 new puzzle');
   });
 
   test(
@@ -852,9 +853,10 @@ void main() {
   });
 
   test('a review carried on after the engine would not start still counts '
-      'the puzzles it added before', () async {
+      'what it did before, and says what could not be downloaded', () async {
     var starts = 0;
     r = ReviewRig(
+      chesscom: const GamesFetched([quietChesscomGame], unread: ['2026-08']),
       engine: () async =>
           ++starts == 2 ? const StartFailed('no Stockfish') : Started(r.engine),
     );
@@ -870,7 +872,10 @@ void main() {
     expect(r.games.newPuzzles, 1);
 
     await r.games.start();
-    expect((r.games.status as MyGamesDone).added, 1);
+    expect(
+      myGamesLine(r.games.status),
+      '2 games reviewed · 1 new puzzle · Chess.com: could not read 2026-08',
+    );
   });
 
   test('a download is dated by the clock the review is given', () async {

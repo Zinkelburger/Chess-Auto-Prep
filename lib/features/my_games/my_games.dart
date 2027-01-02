@@ -76,11 +76,15 @@ final class MyGamesReviewing extends MyGamesStatus {
 final class MyGamesPaused extends MyGamesStatus {
   const MyGamesPaused({
     required this.left,
+    this.reviewed = 0,
     this.added = 0,
     this.missed = const GamesMissed(),
   });
 
   final int left;
+
+  /// How many games were reviewed since they were downloaded.
+  final int reviewed;
   final int added;
   final GamesMissed missed;
 }
@@ -124,13 +128,23 @@ enum MyGamesProblem {
 
 /// The review stopped. Games not reviewed yet stay queued: start carries on.
 final class MyGamesFailed extends MyGamesStatus {
-  const MyGamesFailed(this.problem, {this.detail = '', this.added = 0});
+  const MyGamesFailed(
+    this.problem, {
+    this.detail = '',
+    this.reviewed = 0,
+    this.added = 0,
+    this.missed = const GamesMissed(),
+  });
 
   final MyGamesProblem problem;
 
   /// For the log and the end of the line.
   final String detail;
+
+  /// How many games were reviewed since they were downloaded.
+  final int reviewed;
   final int added;
+  final GamesMissed missed;
 }
 
 /// Starts the engine a review runs on; the review quits it when it is over.
@@ -338,11 +352,12 @@ final class MyGames extends ChangeNotifier {
       return;
     }
     final run = switch (_status) {
-      MyGamesPaused(:final added, :final missed) => _Run(
-        added: added,
-        missed: missed,
-      ),
-      MyGamesFailed(:final added) => _Run(added: added),
+      MyGamesPaused(:final reviewed, :final added, :final missed) ||
+      MyGamesFailed(
+        :final reviewed,
+        :final added,
+        :final missed,
+      ) => _Run(before: reviewed, added: added, missed: missed),
       _ => _Run(),
     }..total = _queue.length;
     _become(run.reviewing());
@@ -354,7 +369,7 @@ final class MyGames extends ChangeNotifier {
   Future<MyGamesDone> _done(_Run run) async {
     final before = _puzzlesBefore;
     return MyGamesDone(
-      reviewed: run.done,
+      reviewed: run.reviewed,
       added: run.added,
       hidden: run.added == 0 || before == null ? 0 : await _set.hidden(before),
       older: _older,
@@ -369,6 +384,7 @@ final class MyGames extends ChangeNotifier {
       final id = _queue.first.id;
       switch (await _set.retry(id)) {
         case Added(:final added):
+          run.before++;
           run.added += added;
           _set.acknowledge(id);
           _queue = _queue.sublist(1);
@@ -616,6 +632,7 @@ final class MyGames extends ChangeNotifier {
         ? await _done(run)
         : MyGamesPaused(
             left: _queue.length,
+            reviewed: run.reviewed,
             added: run.added,
             missed: run.missed,
           );
@@ -649,7 +666,10 @@ final class MyGames extends ChangeNotifier {
 /// What one run of the review came to so far: from a start, or a start that
 /// carries on, until it is done, paused or failed.
 final class _Run {
-  _Run({this.added = 0, this.missed = const GamesMissed()});
+  _Run({this.before = 0, this.added = 0, this.missed = const GamesMissed()});
+
+  /// Games reviewed since the download in the runs this one carries on.
+  int before;
 
   /// Puzzles added, those from before a pause or a failure too.
   int added;
@@ -659,6 +679,8 @@ final class _Run {
   int done = 0;
   int total = 0;
 
+  int get reviewed => before + done;
+
   MyGamesReviewing reviewing({bool pausing = false}) => MyGamesReviewing(
     done: done,
     total: total,
@@ -667,6 +689,11 @@ final class _Run {
     missed: missed,
   );
 
-  MyGamesFailed failed(MyGamesProblem problem, String detail) =>
-      MyGamesFailed(problem, detail: detail, added: added);
+  MyGamesFailed failed(MyGamesProblem problem, String detail) => MyGamesFailed(
+    problem,
+    detail: detail,
+    reviewed: reviewed,
+    added: added,
+    missed: missed,
+  );
 }

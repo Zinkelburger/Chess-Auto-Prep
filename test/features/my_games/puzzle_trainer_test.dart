@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:chess_auto_prep/app/mode.dart';
 import 'package:chess_auto_prep/chess/pgn/game_tree.dart';
+import 'package:chess_auto_prep/chess/tactics/puzzle.dart';
 import 'package:chess_auto_prep/chess/tactics/puzzle_queue.dart';
 import 'package:chess_auto_prep/chess/tactics/puzzle_run.dart';
 import 'package:chess_auto_prep/features/my_games/puzzle_state.dart';
@@ -155,6 +156,91 @@ void main() {
       async.elapse(Duration.zero);
       expect(gameOnDisk(1), contains('[StarRating "3"]'));
     }),
+  );
+
+  test(
+    'a puzzle whose position is written short is gone back to, and one picked '
+    'from the list after it is the one that comes up',
+    () => sitting((async) {
+      begin(async);
+      final short = w.trainer.up!.puzzle;
+      expect(short.index, 1);
+      unawaited(w.trainer.next());
+      async.flushMicrotasks();
+      expect(w.trainer.up!.puzzle.index, 0);
+      unawaited(w.trainer.previous());
+      async.flushMicrotasks();
+      expect(w.trainer.up!.puzzle.index, 1);
+      unawaited(w.trainer.show(w.tactics.at(3)!));
+      async.flushMicrotasks();
+      expect(w.trainer.up!.puzzle.index, 3);
+    }, set: tacticsSet.replaceFirst('b KQkq - 0 1"]', 'b KQkq -"]')),
+  );
+
+  test(
+    'coming back while the set cannot be read leaves the sitting waiting',
+    () => sitting((async) {
+      begin(async);
+      w.trainer.play('d7d5');
+      final results = Map.of(w.trainer.run!.outcomes);
+      async.elapse(Duration.zero);
+      unawaited(w.requests.open(kidMain));
+      async.flushMicrotasks();
+      w.trainer.putDown();
+      final set = w.store.documents[tacticsRef]!;
+      w.store.documents[tacticsRef] = const Unreadable('busy');
+      unawaited(w.tactics.load());
+      async.flushMicrotasks();
+      expect(w.tactics.state, isA<SetUnreadable>());
+
+      w.trainer.comeBack();
+      async.flushMicrotasks();
+      expect(w.trainer.recap, isNull);
+      expect(w.trainer.run?.outcomes, results);
+
+      w.store.documents[tacticsRef] = set;
+      unawaited(w.tactics.load());
+      async.flushMicrotasks();
+      unawaited(w.trainer.continueSession());
+      async.flushMicrotasks();
+      expect(w.trainer.up?.puzzle.index, 1);
+    }),
+  );
+
+  test(
+    'the list is back once the board has the set that could not be read',
+    () => sitting((async) {
+      unawaited(w.requests.open(tacticsRef, game: 1));
+      async.flushMicrotasks();
+      unawaited(w.requests.open(kidMain));
+      async.flushMicrotasks();
+      final set = w.store.documents[tacticsRef]!;
+      w.store.documents[tacticsRef] = const Unreadable('busy');
+      unawaited(w.tactics.load());
+      async.flushMicrotasks();
+      expect(w.tactics.state, isA<SetUnreadable>());
+
+      w.store.documents[tacticsRef] = set;
+      unawaited(w.requests.open(tacticsRef, game: 1));
+      async.flushMicrotasks();
+      expect(w.session.source, tacticsRef);
+      expect(w.tactics.state, isA<SetReady>());
+    }),
+  );
+
+  test(
+    'a puzzle the set holds damaged is played, and said not to be saved',
+    () => sitting((async) {
+      begin(async);
+      w.trainer.play('e7e5');
+      async.elapse(replyDelay);
+      w.trainer.play('b8c6');
+      expect(w.trainer.up!.decided, Outcome.solved);
+      expect(w.trainer.up!.saveProblem, contains('not read whole'));
+      async.elapse(Duration.zero);
+      expect(gameOnDisk(1), isNot(contains('ReviewCount')));
+      expect(w.tactics.at(1)!.stats.standing, PuzzleStanding.unseen);
+    }, set: tacticsSet.replaceFirst('2. Nf3 Nc6 *', '2. Nf3 Nc6 3. Qz9 *')),
   );
 
   test(

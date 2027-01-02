@@ -78,6 +78,22 @@ void main() {
     expect((await sources.gameOf(puzzle))!.text, _savedGame);
   });
 
+  test('a site\'s game that came in a PGN file is found there, with an account '
+      'on that site or none', () async {
+    const text = '$_otherGame\n\n$_savedGame\n';
+    final file = w.gamesCache.refFor(GameSite.pgn, 'Me');
+    w.store.documents[file] = Opened(text, scriptedRevision(text));
+    w.accounts.accounts[GameSite.pgn] = const Account('Me');
+    final puzzle = w.tactics.at(0)!;
+    for (final online in [true, false]) {
+      if (!online) w.accounts.accounts.remove(GameSite.lichess);
+      final place = await sources.placeOf(puzzle);
+      expect(place?.file.path, file.path, reason: 'online: $online');
+      expect((place?.game, place?.ply), (1, 6));
+    }
+    expect((await sources.gameOf(puzzle))!.text, _savedGame);
+  });
+
   test('a saved-games file that cannot be read answers with the puzzle\'s '
       'own record of the game', () async {
     w.store.documents[w.gamesCache.refFor(GameSite.lichess, 'Me')] =

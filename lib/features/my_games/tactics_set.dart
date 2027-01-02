@@ -335,7 +335,9 @@ final class TacticsSet extends ChangeNotifier {
 
   void _show(Chapter set) {
     final lines = set.lines;
-    if (identical(lines, _readFrom)) return;
+    // The same games again say nothing new, unless they could not be read in
+    // between.
+    if (identical(lines, _readFrom) && _state is SetReady) return;
     _readFrom = lines;
     _mistakes.value = mistakesIn(set.preamble);
     _become(SetReady(puzzlesOf(lines)));

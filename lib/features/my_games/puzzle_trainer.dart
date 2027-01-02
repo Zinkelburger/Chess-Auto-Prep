@@ -4,7 +4,6 @@ import 'package:flutter/foundation.dart';
 
 import '../../chess/fen.dart';
 import '../../chess/pgn/chapter_edits.dart' show playedAlready;
-import '../../chess/pgn/game_text.dart' show tagValue;
 import '../../chess/pgn/game_tree.dart';
 import '../../chess/pgn/tree_edit.dart' show positionOf;
 import '../../chess/pv_text.dart';
@@ -218,9 +217,11 @@ final class PuzzleTrainer extends ChangeNotifier {
     if (recap == null) _parked = false;
   }
 
-  /// Returns to a parked session without discarding its results.
+  /// Returns to a parked session without discarding its results. It waits on
+  /// while the set cannot be read, which says nothing of its puzzles.
   Future<void> continueSession() async {
     if (_disposed || _suspended || _run == null || _up != null) return;
+    if (_set.state is SetLoading || _set.state is SetUnreadable) return;
     final run = _run!;
     final available = {for (final puzzle in _set.puzzles) puzzle.fen};
     final wanted = _left?.up.puzzle.fen ?? run.seen.lastOrNull;
@@ -743,9 +744,10 @@ final class PuzzleTrainer extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Whether the set on the board still has [puzzle].
+  /// Whether the set on the board still has [puzzle]. Positions are compared,
+  /// not headers: one written by hand may leave its move counters out.
   bool _holds(Puzzle puzzle) => (_session.chapter?.lines ?? const []).any(
-    (line) => tagValue(line.tags, 'FEN') == puzzle.fen.value,
+    (line) => line.tree?.rootFen == puzzle.fen,
   );
 
   /// Whether [a] and [b] ask the same thing: another puzzle can be set at
